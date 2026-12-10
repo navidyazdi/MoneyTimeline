@@ -2,7 +2,7 @@
  * Money Timeline - calculation engine.
  * Pure functions only: no screen, no storage. Everything is recalculated from the raw plan on every change.
  * The app inlines this file at build time; the tests load it directly in Node.
- * Copyright (c) 2026 Navid. MIT License.
+ * Copyright (c) 2026 Navid Yazdi. MIT License.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

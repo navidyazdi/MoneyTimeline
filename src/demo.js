@@ -1,7 +1,7 @@
 /*
  * Money Timeline - demo plan: a made-up family of four (two working parents, a toddler and a baby on the way)
  * that uses every feature, for showing the app to someone. All dates are relative to the day it is loaded.
- * Copyright (c) 2026 Navid. MIT License.
+ * Copyright (c) 2026 Navid Yazdi. MIT License.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

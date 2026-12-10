@@ -5,7 +5,7 @@
  *   provider.put(cfg, name, text, ctx)  provider.get(cfg, name, ctx) -> text | null  provider.test(cfg, ctx)
  *   ctx = { fetch, onConfig(patch) }: when a provider gets a new access token (or creates its folder) it updates
  *   cfg in place and calls ctx.onConfig(patch), so the caller can keep it.
- * Copyright (c) 2026 Navid. MIT License.
+ * Copyright (c) 2026 Navid Yazdi. MIT License.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

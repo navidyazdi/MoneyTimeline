@@ -1,6 +1,6 @@
 # Money Timeline
 
-Personal money planner: month by month what comes in, what goes out and what you'll have. MIT License, (c) 2026 Navid.
+Personal money planner: see month by month what comes in, what goes out and what you'll have.
 
 ## Download
 
@@ -131,3 +131,7 @@ docker run --rm -v "D:/Financial Model:/w" -w /w/app node:24-alpine sh -c "node 
 ```
 
 The command above updates the local page file.
+
+## License
+
+MIT © 2026 Navid Yazdi. See [LICENSE](LICENSE).

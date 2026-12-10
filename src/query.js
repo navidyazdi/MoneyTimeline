@@ -7,7 +7,7 @@
  *   SELECT latest(total) AS 'Total' FROM balances TIMESERIES COMPARE WITH 'Bigger house'
  *   SELECT sum(amount) FROM bank WHERE amount < 0 FACET category SINCE 6 MONTHS AGO
  *
- * Copyright (c) 2026 Navid. MIT License.
+ * Copyright (c) 2026 Navid Yazdi. MIT License.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

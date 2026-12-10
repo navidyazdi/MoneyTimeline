@@ -57,3 +57,22 @@ test('the README download links point at files the release really has, and the l
   assert.match(fs.readFileSync(path.join(root, 'LICENSE'), 'utf8'), /^MIT License\s+Copyright \(c\) 2026 Navid/);
   assert.match(fs.readFileSync(path.join(root, 'src/app/info.js'), 'utf8'), /repo: 'https:\/\/github\.com\/navidyazdi\/MoneyTimeline'/);
 });
+
+// Bug found 2026-12-11 on GitHub: two test files ran the build at the same time, and one read
+// dist/money-timeline-demo.html while the other build had just emptied it. Built files are now put in place whole.
+test('a page is never seen empty or half-written while builds run at the same time', async () => {
+  const { spawn } = require('node:child_process');
+  const pages = ['dist/money-timeline.html', 'dist/money-timeline-demo.html', 'dist/pwa/index.html'].map(f => path.join(root, f));
+  const run = () => new Promise((resolve, reject) => spawn(process.execPath, [path.join(root, 'scripts/build.mjs')], { cwd: root, stdio: 'ignore' }).on('exit', c => c === 0 ? resolve() : reject(new Error('build ' + c))));
+  let done = false, reads = 0;
+  const builds = Promise.all([run(), run(), run()]).finally(() => { done = true; });
+  const bad = [];
+  while (!done) {
+    for (const p of pages) { let t = ''; try { t = fs.readFileSync(p, 'utf8'); } catch (e) { continue; } reads++; if (!t.trimEnd().endsWith('</script>') || t.length < 1e6) bad.push(path.basename(p) + ' (' + t.length + ' bytes)'); }
+    await new Promise(r => setImmediate(r));
+  }
+  await builds;
+  assert.ok(reads > 10, 'the pages were read while the builds ran');
+  assert.deepEqual(bad, []);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'dist')).filter(f => f.endsWith('.tmp')), [], 'no temporary files left');
+});

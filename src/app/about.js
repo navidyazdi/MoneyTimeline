@@ -92,7 +92,7 @@
       <article class="card">
         <div class="card-head"><div><h2>What\u2019s new</h2></div></div>
         <dl translate="no" class="about-dl changelog${show < CHANGELOG.length ? raw(' faded" data-action="changelog-all" title="Click to read all versions') : ''}">${CHANGELOG.slice(0, show + (show < CHANGELOG.length ? 2 : 0)).map(([v, d, txt]) => html`<dt>${v} <span class="muted">${fmtDate(d)}</span></dt><dd><div class="cl-text">${txt}</div><button type="button" class="linkbtn cl-more" data-action="cl-more" hidden>Show more</button></dd>`)}</dl>
-        ${CHANGELOG.length > 3 ? html`<button class="btn small ghost" data-action="changelog-all">${state.showAllChangelog ? 'Show the latest only' : `Show all ${CHANGELOG.length} versions`}</button>` : ''}
+        <div class="ag-actions">${CHANGELOG.length > 3 ? html`<button class="btn small ghost" data-action="changelog-all">${state.showAllChangelog ? 'Show the latest only' : `Show all ${CHANGELOG.length} versions`}</button>` : ''}${APP.repo ? html`<a class="btn small ghost" id="allVersions" href="${APP.repo + '/blob/main/CHANGELOG.md'}" target="_blank" rel="noopener noreferrer">Every version on GitHub</a>` : ''}</div>
       </article>
       <article class="card">
         <div class="card-head"><div><h2>How the numbers work</h2><p class="sub">Every \u201c?\u201d in the app, in one place.</p></div></div>

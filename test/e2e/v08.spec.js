@@ -20,7 +20,7 @@ test('version numbers are below 1', async ({ page, request }) => {
   await page.locator('[data-action="changelog-all"]').last().click();   // the older versions are folded away
   const versions = await page.locator('#aboutCard .changelog dt').allTextContents();
   const nums = versions.map(v => (v.match(/^(\d+)\.\d+\.\d+/) || [])[1]).filter(Boolean);
-  expect(nums.length).toBeGreaterThan(10);
+  expect(nums.length).toBeGreaterThan(3);   // the app keeps the newest 5; every version is in CHANGELOG.md
   expect(nums.every(n => n === '0')).toBeTruthy();
 });
 

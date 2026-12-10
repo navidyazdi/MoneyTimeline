@@ -86,7 +86,7 @@ test('about: the check stands out at the top, the latest 3 versions show and the
   expect(Number(await dl.locator('dd').nth(3).evaluate(e => getComputedStyle(e).opacity))).toBeLessThan(1);
   await dl.click();
   await expect(dl).not.toHaveClass(/faded/);
-  expect(await dl.locator('dt').count()).toBeGreaterThan(10);
+  expect(await dl.locator('dt').count()).toBeGreaterThan(3);
 });
 
 test('settings: date format, settings export and import, and back to the standard settings', async ({ page, request }) => {

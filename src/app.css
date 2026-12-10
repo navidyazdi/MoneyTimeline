@@ -1041,7 +1041,7 @@ th[aria-sort="ascending"] .sort-btn .arr, th[aria-sort="descending"] .sort-btn .
 .about-dl dd { margin: 0; max-width: 72ch; }
 .privacy-list { margin: 0; padding-left: 1.2em; font-size: 13.5px; max-width: 72ch; }
 .privacy-list li { margin: 0 0 7px; }
-#privacyCard a.btn { text-decoration: none; }
+a.btn { text-decoration: none; }
 @media (max-width: 560px) { .about-dl { grid-template-columns: minmax(0, 1fr); } .about-dl dd { margin-bottom: 6px; } }
 .changelog.faded { cursor: pointer; }
 .cl-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }

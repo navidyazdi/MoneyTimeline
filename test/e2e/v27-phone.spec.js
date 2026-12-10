@@ -208,3 +208,15 @@ test('on a computer About has the privacy points and the advice line too, withou
   await expect(page.locator('#privacyCard a')).toHaveCount(0);
   await expect(page.locator('#notAdvice')).toBeVisible();
 });
+
+// 2026-12-11: About shows the newest versions only and links to every version on GitHub
+test('About shows the newest versions and links to the full list on GitHub', async ({ page, request }) => {
+  await usePlan(page, request);
+  await page.goto('/#about');
+  const dl = page.locator('#aboutCard .changelog');
+  await page.locator('button[data-action="changelog-all"]').click();
+  const n = await dl.locator('dt').count();
+  expect(n).toBeGreaterThan(1);
+  expect(n).toBeLessThanOrEqual(5);
+  await expect(page.locator('#allVersions')).toHaveAttribute('href', 'https://github.com/navidyazdi/MoneyTimeline/blob/main/CHANGELOG.md');
+});

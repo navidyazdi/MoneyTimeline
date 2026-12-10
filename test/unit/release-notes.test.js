@@ -29,3 +29,16 @@ test('release notes: the version, the date day first, the changes and the downlo
   assert.throws(() => releaseNotes(fake, '9.9.9'), /no CHANGELOG entry for 9\.9\.9/);
   assert.throws(() => releaseNotes('nothing here', '1.2.3'), /No CHANGELOG list/);
 });
+
+// 2026-12-11: the app keeps only the newest versions (smaller page); every version is in CHANGELOG.md
+test('the app keeps at most 5 versions, and CHANGELOG.md has each of them, word for word, plus all older ones', async () => {
+  const { changelog, dayFirst } = await import('../../scripts/release-notes.mjs');
+  const list = changelog(html);
+  assert.ok(list.length >= 1 && list.length <= 5, `src/app/info.js has ${list.length} versions: keep at most 5 and move older ones to CHANGELOG.md only`);
+  const md = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n');
+  const heads = [...md.matchAll(/^## (\d+\.\d+\.\d+) \((.+)\)$/gm)].map(m => m[1]);
+  assert.equal(heads[0], pkg.version, 'CHANGELOG.md starts with the current version');
+  assert.equal(new Set(heads).size, heads.length, 'each version once');
+  assert.ok(heads.length > list.length, 'the older versions are kept in CHANGELOG.md');
+  for (const [v, d, t] of list) assert.ok(md.includes(`## ${v} (${dayFirst(d)})\n\n${t}\n`), v + ' is in CHANGELOG.md with the same date and text');
+});

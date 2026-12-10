@@ -1,0 +1,1717 @@
+/*
+ * Money Timeline - calculation engine.
+ * Pure functions only: no screen, no storage. Everything is recalculated from the raw plan on every change.
+ * The app inlines this file at build time; the tests load it directly in Node.
+ * Copyright (c) 2026 Navid. MIT License.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MTEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ---------- dates and numbers ---------- */
+  const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const num = v => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : 0; };
+  const okMonth = s => MONTH_RE.test(String(s || ''));
+  const mIdx = s => { const p = String(s).split('-').map(Number); return p[0] * 12 + (p[1] - 1); };   // months since year 0
+  const mKey = i => Math.floor(i / 12) + '-' + String((i % 12) + 1).padStart(2, '0');
+  const idxOr = (s, f) => okMonth(s) ? mIdx(s) : f;
+  const daysIn = mi => new Date(Math.floor(mi / 12), (mi % 12) + 1, 0).getDate();
+  const dayOf = it => { const n = Math.round(num(it && it.day)); return n >= 1 && n <= 31 ? n : 0; };
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoOf = (y, m, d) => y + '-' + pad2(m + 1) + (d ? '-' + pad2(d) : '');   // m is 0-based; no d gives YYYY-MM
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const utcDays = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+  const addDays = (iso, n) => { const t = new Date((utcDays(iso) + n) * 864e5); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+
+  /* ---------- vocabulary ---------- */
+  const FIN_KINDS = ['income', 'expense', 'loan', 'debt', 'once', 'saving', 'goal'];
+  const ALL_KINDS = FIN_KINDS.concat(['event', 'asset']);
+  const EVERY = { 1: 'Monthly', 2: 'Every 2 months', 3: 'Quarterly', 6: 'Twice a year', 12: 'Yearly' };
+  const LOAN_MODES = ['balance', 'linear', 'interest', 'until'];
+  const LOCALES = ['en-US', 'de-DE', 'fr-FR'];
+  const HORIZONS = [12, 18, 24, 36, 48, 60];
+  const EV_LABELS = { birthday: 'Birthday', trip: 'Trip', holiday: 'Holiday', other: 'Other' };
+
+  function normSettings(d, now) {
+    d = d || {};
+    const today = now || new Date();
+    const start = okMonth(d.startMonth) ? d.startMonth : mKey(today.getFullYear() * 12 + today.getMonth());
+    return {
+      currency: /^[A-Z]{3}$/.test(d.currency) ? d.currency : 'EUR',
+      locale: LOCALES.includes(d.locale) ? d.locale : 'en-US',
+      startMonth: start,
+      // balances are as of the morning of this day of the start month
+      startDay: Math.max(1, Math.min(daysIn(mIdx(start)), Math.round(num(d.startDay)) || 1)),
+      // money going out without a day of the month: 'first' counts it on the 1st (the safe side), 'last' on the last day
+      noDayOut: d.noDayOut === 'last' ? 'last' : 'first',
+      horizon: HORIZONS.includes(+d.horizon) ? +d.horizon : 24,
+      openingCurrent: num(d.openingCurrent),
+      openingSavings: num(d.openingSavings),
+      buffer: Math.max(0, num(d.buffer)),
+      pots: d.pots && typeof d.pots === 'object' ? Object.assign({}, d.pots) : {},
+      history: Array.isArray(d.history) ? d.history.filter(h => h && DATE_RE.test(h.date || '')) : [],
+      categories: normCategories(d.categories),
+      example: !!d.example,
+    };
+  }
+
+  /* ---------- spending categories ---------- */
+  const DEFAULT_CATS = ['Housing', 'Car & transport', 'Subscriptions', 'Groceries', 'Insurance', 'Utilities', 'Travel', 'Furniture & home', 'Going out', 'Health', 'Gifts', 'Education', 'Other'];
+  // named by the app itself, so they can't be renamed or hidden
+  const SYSTEM_CATS = ['Loans & debts', 'Income', 'Ignore (transfer)'];
+  const catName = s => String(s == null ? '' : s).trim().slice(0, 60);
+  // { hidden: names left out of the suggestions, added: your own names not used yet, budgets: {name: per month} }
+  function normCategories(d) {
+    d = d && typeof d === 'object' ? d : {};
+    const names = a => Array.isArray(a) ? Array.from(new Set(a.map(catName).filter(Boolean))) : [];
+    const budgets = {};
+    if (d.budgets && typeof d.budgets === 'object') Object.keys(d.budgets).forEach(k => { const v = num(d.budgets[k]); if (catName(k) && v > 0) budgets[catName(k)] = Math.round(v * 100) / 100; });
+    return { hidden: names(d.hidden), added: names(d.added), budgets };
+  }
+  // the categories items use: regular costs, one-time spending, spent goals and agenda costs
+  function categoriesOf(items) {
+    const out = new Map();
+    (items || []).forEach(it => {
+      const k = it.kind === 'event' ? it.costCategory : (it.kind === 'expense' || (it.kind === 'once' && it.dir !== 'in') || (it.kind === 'goal' && it.spend)) ? it.category : null;
+      if (k) out.set(k, (out.get(k) || 0) + 1);
+    });
+    return out;
+  }
+  // Rename a category in a list of items. Renaming to a name that is already used merges the two.
+  function renameCategory(items, from, to) {
+    return items.map(it => {
+      if (it.category !== from && it.costCategory !== from) return it;
+      const x = Object.assign({}, it);
+      if (x.category === from) x.category = to;
+      if (x.costCategory === from) x.costCategory = to;
+      return x;
+    });
+  }
+  function renameInCategories(cats, from, to) {
+    const c = normCategories(cats);
+    const swap = a => Array.from(new Set(a.map(n => n === from ? to : n)));
+    const budgets = Object.assign({}, c.budgets);
+    // when merging, the budget of the category you merge into wins; otherwise it moves along
+    if (budgets[from] != null) { if (budgets[to] == null) budgets[to] = budgets[from]; delete budgets[from]; }
+    return { hidden: swap(c.hidden).filter(n => n !== to), added: swap(c.added), budgets };
+  }
+
+  /* ---------- amounts that change over time ---------- */
+  // Yearly increase: the amount you enter is today's amount; it rises by growth% in the chosen month each year after the plan start.
+  function growthFactor(it, m, S) {
+    const g = num(it.growth) / 100;
+    if (!g) return 1;
+    const t = (Math.round(num(it.growthMonth)) || 1) - 1;
+    const R = Math.max(idxOr(it.start, S), S);
+    if (m <= R) return 1;
+    return Math.pow(1 + g, Math.floor((m - t) / 12) - Math.floor((R - t) / 12));
+  }
+  const yearAmountsOf = it => Array.isArray(it.yearAmounts) ? it.yearAmounts.filter(x => x && Math.round(num(x.year)) > 1900 && num(x.amount) > 0).map(x => ({ year: Math.round(num(x.year)), amount: num(x.amount) })).sort((a, b) => a.year - b.year) : [];
+  // Amount of one payment in month m. Known amounts per year (for example car tax or health insurance, which change
+  // every January) win; years after the last known one grow by the yearly increase; before that, today's amount applies.
+  function amountAt(it, m, S) {
+    const known = yearAmountsOf(it);
+    if (known.length) {
+      const t = (Math.round(num(it.growthMonth)) || 1) - 1;
+      const priceYear = (m % 12) >= t ? Math.floor(m / 12) : Math.floor(m / 12) - 1;
+      const k = known.filter(x => x.year <= priceYear).pop();
+      if (k) return k.amount * Math.pow(1 + num(it.growth) / 100, priceYear - k.year);
+    }
+    return num(it.amount) * growthFactor(it, m, S);
+  }
+  const payMonthsOf = it => Array.isArray(it.payMonths) ? Array.from(new Set(it.payMonths.map(x => Math.round(num(x))).filter(x => x >= 1 && x <= 12))).sort((a, b) => a - b) : [];
+  // the day an item lands on in month mi (0 = no day set), moved off a weekend when asked
+  function dayIn(it, mi) {
+    const d0 = dayOf(it);
+    if (!d0) return 0;
+    const dim = daysIn(mi);
+    let d = Math.min(d0, dim);
+    if (it.weekend === 'before' || it.weekend === 'after') {
+      const dow = new Date(Math.floor(mi / 12), mi % 12, d).getDay();
+      if (dow === 6 || dow === 0) {
+        const back = dow === 6 ? 1 : 2, fwd = dow === 6 ? 2 : 1;
+        if (it.weekend === 'before') d = d - back >= 1 ? d - back : d + fwd;
+        else d = d + fwd <= dim ? d + fwd : d - back;
+      }
+    }
+    return d;
+  }
+
+  // Items without a day. Everyday costs (groceries, energy, eating out, transport) can be spread evenly over the
+  // month, day by day. Anything else counts on one day, so the day view never looks better than reality:
+  // money going out on the 1st, money coming in and transfers to savings on the last day.
+  function spreads(it) {
+    if (!it || it.kind !== 'expense' || dayOf(it)) return false;
+    if (typeof it.spread === 'boolean') return it.spread;
+    // default: monthly costs that aren't a budget pot
+    return !it.pot && !payMonthsOf(it).length && !(EVERY[it.every] && +it.every > 1);
+  }
+  const lastDayKinds = it => it.kind === 'income' || it.kind === 'saving' || it.kind === 'goal' || (it.kind === 'once' && it.dir === 'in') || (it.kind === 'expense' && !!it.pot);
+  // the day an item counts on in month mi; 0 = spread over the month.
+  // late (the setting "money going out without a day: at the end of the month"): money out without a day counts on the last day too
+  function effDay(it, mi, late) {
+    const d = it.kind === 'once' || it.virtual || it.ownDay ? Math.min(dayOf(it), daysIn(mi)) : dayIn(it, mi);
+    if (d) return d;
+    if (spreads(it)) return 0;
+    return late || lastDayKinds(it) ? daysIn(mi) : 1;
+  }
+
+  /* ---------- schedules ---------- */
+  function recurAmounts(it, S, H) {
+    const vals = new Array(H).fill(0);
+    const s = idxOr(it.start, S);
+    const e = okMonth(it.end) ? mIdx(it.end) : Infinity;
+    const months = payMonthsOf(it);
+    const every = EVERY[it.every] ? +it.every : 1;
+    const due = m => m >= s && m <= e && (months.length ? months.includes((m % 12) + 1) : (m - s) % every === 0);
+    for (let i = 0; i < H; i++) { const m = S + i; if (due(m)) vals[i] = amountAt(it, m, S); }
+    const perYear = months.length ? months.length : 12 / every;
+    const perMonthAt = m => (m >= s && m <= e) ? amountAt(it, m, S) * perYear / 12 : 0;
+    return { vals, s, e, every, amt: num(it.amount), perMonthAt, months };
+  }
+  function extraAt(it, m) {
+    let x = 0;
+    if (num(it.extraMonthly) > 0 && m >= idxOr(it.extraFrom, -Infinity)) x += num(it.extraMonthly);
+    if (Array.isArray(it.extras)) it.extras.forEach(e => { if (e && okMonth(e.month) && mIdx(e.month) === m) x += num(e.amount); });
+    return x;
+  }
+  // Loans. balance = fixed payment (annuity); linear = fixed principal plus interest until the last month;
+  // interest = interest only, with the balance repaid in the last month if one is set; until = fixed payments, balance unknown.
+  // S0 is the first month a payment can fall in (the month after the start when this month's installment is already paid).
+  function loanSchedule(it, S, H, S0, noExtras) {
+    if (S0 == null) S0 = S;
+    const pay = new Array(H).fill(0), bal = new Array(H).fill(0);
+    const mode = LOAN_MODES.includes(it.mode) ? it.mode : 'balance';
+    const P = num(it.payment);
+    const first = Math.max(idxOr(it.start, S), S0);
+    // balanceFrom 'start': the balance is what was owed at the first payment, which may be before the plan; then the
+    // loan runs from that month and the plan counts it from its own start (bug found 2026-11-08: a loan that started
+    // last year was counted as if it started today)
+    const fromStart = it.balanceFrom === 'start' && okMonth(it.start) && mIdx(it.start) < S0 && it.mode !== 'until';
+    let startBal = 0, endMi = null, never = false, totalInterest = 0, firstPay = 0;
+    if (mode === 'until') {
+      const last = idxOr(it.end, first);
+      const count = Math.max(0, last - first + 1);
+      startBal = P * count;
+      let b = startBal;
+      for (let i = 0; i < H && S + i < first; i++) bal[i] = startBal;
+      for (let m = first; m <= last; m++) {
+        b -= P;
+        const i = m - S;
+        if (i >= H) break;
+        if (i >= 0) { pay[i] = P; bal[i] = Math.max(0, b); }
+      }
+      endMi = count > 0 ? last : null;
+      firstPay = count > 0 ? P : 0;
+    } else {
+      let b = num(it.balance);
+      startBal = b;
+      const r = Math.max(0, num(it.rate)) / 1200;
+      const last = okMonth(it.end) ? mIdx(it.end) : null;
+      const m0 = fromStart ? mIdx(it.start) : first;   // the loan's own first payment
+      const nLin = mode === 'linear' ? Math.max(1, (last != null ? last : m0) - m0 + 1) : 0;
+      const princLin = nLin ? b / nLin : 0;
+      for (let i = 0; i < H && S + i < first; i++) bal[i] = b;
+      let m = m0, n = 0, seen = false;
+      while (b > 0.005 && n < 1200) {
+        // before the plan (a loan that started earlier): the payments already happened; what is owed at the plan's
+        // first payment month is the balance the plan starts with
+        if (m >= S0 && !seen) { seen = true; startBal = b; n = 0; }
+        const interest = b * r;
+        let due;
+        if (mode === 'linear') due = Math.min(princLin, b) + interest;
+        else if (mode === 'interest') due = interest + (last != null && m >= last ? b : 0);
+        else due = P;
+        const extra = noExtras ? 0 : extraAt(it, m);
+        const p = Math.max(0, Math.min(due + extra, b + interest));
+        if (m >= S0) totalInterest += interest;
+        b = b + interest - p;
+        if (m >= S0 && n === 0) firstPay = p;
+        const i = m - S;
+        if (i >= 0 && i < H) { pay[i] = p; bal[i] = Math.max(0, b); }
+        if (b <= 0.005) { endMi = m; break; }
+        m++; n++;
+      }
+      if (!seen) startBal = 0;   // paid off before the plan starts
+      if (b > 0.005) { never = true; endMi = null; }
+    }
+    return { pay, bal, startBal, endMi, never, totalInterest, first, firstPay, mode };
+  }
+  // What a loan still owes after its own payment in month mi (with its other extra repayments): the one-off repayment
+  // that pays it off that month (asked 2026-11-10, for "Pay off the rest" in the loan window). P is the plan's start.
+  // { rest, done } (done: paid off by then), or null for a month before the plan or a loan whose balance isn't known
+  function loanRestAt(it, P, mi) {
+    if (!it || it.mode === 'until' || !(mi >= P) || !(num(it.balance) > 0)) return null;
+    const s = loanSchedule(it, P, mi - P + 1, P);
+    if (s.endMi != null && s.endMi <= mi) return { rest: 0, done: true };
+    return { rest: Math.max(0, Math.round(s.bal[mi - P] * 100) / 100), done: false };
+  }
+  // Debts: one payment, equal monthly parts, or not scheduled yet. Sd is the first month a payment can still fall in.
+  // 'custom': your own list of payments (dates and amounts). o = { sd, late }: the plan's start day and the late-day setting.
+  function debtPayments(it) {
+    if (!Array.isArray(it.payments)) return [];
+    return it.payments.filter(p => p && okMonth(p.month) && num(p.amount) > 0).map(p => ({ month: p.month, mi: mIdx(p.month), day: dayOf(p), amount: num(p.amount) }))
+      .sort((a, b) => a.mi - b.mi || a.day - b.day);
+  }
+  function customDebt(it, S, H, Sd, o) {
+    const A = num(it.amount), sd = o.sd || 1;
+    const pay = new Array(H).fill(0), bal = new Array(H).fill(0);
+    const list = debtPayments(it);
+    let left = A, startBal = A, over = 0;
+    const paid = [];
+    for (const p of list) {
+      const amt = Math.min(p.amount, Math.max(0, left));
+      over += p.amount - amt;
+      left -= amt;
+      const day = p.day || (o.late ? daysIn(p.mi) : 1);
+      const before = p.mi < Sd || (p.mi === S && sd > 1 && day < sd);   // already paid when the plan starts
+      paid.push({ mi: p.mi, day: p.day, amount: amt, before });
+      if (before) startBal -= amt;
+    }
+    startBal = Math.max(0, startBal);
+    let b = startBal, k = 0;
+    const live = paid.filter(p => !p.before);
+    for (let i = 0; i < H; i++) {
+      while (k < live.length && live[k].mi <= S + i) { if (live[k].mi >= S) pay[i] += live[k].amount; b = Math.max(0, b - live[k].amount); k++; }
+      bal[i] = b;
+    }
+    const open = left > 0.005;
+    const last = list.length ? list[list.length - 1].mi : null;
+    return { pay, bal, startBal, endMi: !open && last != null && last >= Sd ? last : null, firstMi: list.length ? list[0].mi : null, open, parts: Math.max(1, list.length), custom: true, paid, left: Math.max(0, left), over };
+  }
+  function debtSchedule(it, S, H, Sd, o) {
+    if (Sd == null) Sd = S;
+    if (it.plan === 'custom') {
+      if (debtPayments(it).length) return customDebt(it, S, H, Sd, o || {});
+      return { pay: new Array(H).fill(0), bal: new Array(H).fill(num(it.amount)), startBal: num(it.amount), endMi: null, firstMi: null, open: true, parts: 1, custom: true, paid: [], left: num(it.amount), over: 0 };
+    }
+    const A = num(it.amount);
+    const pay = new Array(H).fill(0), bal = new Array(H).fill(0);
+    let startBal = A, endMi = null, firstMi = null, open = false, parts = 1;
+    if (it.plan === 'later' || !okMonth(it.month)) {
+      open = true;
+      bal.fill(A);
+    } else {
+      const m0 = mIdx(it.month);
+      parts = it.plan === 'split' ? Math.max(1, Math.round(num(it.parts)) || 1) : 1;
+      const per = A / parts;
+      firstMi = m0;
+      endMi = m0 + parts - 1;
+      startBal = Math.max(0, A - per * Math.max(0, Math.min(parts, Sd - m0)));
+      let b = startBal;
+      for (let i = 0; i < H; i++) {
+        const m = S + i;
+        if (m >= Math.max(m0, Sd) && m <= endMi) { pay[i] = per; b = Math.max(0, b - per); }
+        bal[i] = b;
+      }
+      if (endMi < Sd) endMi = null;
+    }
+    return { pay, bal, startBal, endMi, firstMi, open, parts };
+  }
+  // Savings goals: save towards a target by a month; contributions are transfers to savings
+  function goalSchedule(it, S, H) {
+    const target = num(it.target), have = Math.min(num(it.have), target);
+    // a deadline before the plan start means the goal is over: nothing more is set aside
+    const dl = idxOr(it.deadline, S);
+    const n = Math.max(0, dl - S + 1);
+    const needed = n ? Math.max(0, (target - have) / n) : 0;
+    const per = n ? (num(it.monthly) > 0 ? num(it.monthly) : needed) : 0;
+    const contrib = new Array(H).fill(0), progress = new Array(H).fill(0);
+    let p = have;
+    for (let i = 0; i < H; i++) {
+      const m = S + i;
+      if (m <= dl && p < target - 0.005) { const c = Math.min(per, target - p); contrib[i] = c; p += c; }
+      progress[i] = p;
+    }
+    let reachedMi = null;
+    if (have >= target - 0.005) reachedMi = S;
+    else if (per > 0 && n) { const k = Math.ceil((target - have) / per - 1e-9); if (S + k - 1 <= dl) reachedMi = S + k - 1; }
+    const achieved = Math.min(target, have + per * n);
+    return { target, have, dl, n, needed, per, contrib, progress, reachedMi, achieved, short: Math.max(0, target - achieved) };
+  }
+  // Agenda: every occurrence of the events between two dates (yearly events repeat; ranges keep their length)
+  function occurrences(items, fromIso, toIso) {
+    const out = [];
+    for (const it of items) {
+      if (it.kind !== 'event' || !DATE_RE.test(it.start || '')) continue;
+      const dur = DATE_RE.test(it.end || '') && it.end >= it.start ? utcDays(it.end) - utcDays(it.start) : 0;
+      if (it.repeat === 'yearly') {
+        const y0 = Math.max(+it.start.slice(0, 4), +fromIso.slice(0, 4) - 1), y1 = +toIso.slice(0, 4);
+        for (let y = y0; y <= y1; y++) {
+          let md = it.start.slice(5);
+          if (md === '02-29' && !isLeap(y)) md = '02-28';
+          const s = y + '-' + md, e = dur ? addDays(s, dur) : s;
+          if (e >= fromIso && s <= toIso) out.push({ item: it, start: s, end: e });
+        }
+      } else {
+        const s = it.start, e = dur ? it.end : it.start;
+        if (e >= fromIso && s <= toIso) out.push({ item: it, start: s, end: e });
+      }
+    }
+    return out.sort((a, b) => a.start.localeCompare(b.start) || String(a.item.name).localeCompare(String(b.item.name)));
+  }
+
+  // Calendar heatmap: 0 for nothing, then 1..4 by quartile of the days that have something
+  function heatLevels(values) {
+    const nz = values.filter(v => v > 0).sort((a, b) => a - b);
+    if (!nz.length) return values.map(() => 0);
+    const q = p => nz[Math.floor(p * (nz.length - 1))];   // bug found by the test: with n * p the busiest days never got the darkest color
+    const t = [q(0.25), q(0.5), q(0.75)];
+    return values.map(v => !(v > 0) ? 0 : v <= t[0] ? 1 : v <= t[1] ? 2 : v <= t[2] ? 3 : 4);
+  }
+  // Tasks: an event you do once within its dates (a tax return: March 1 until May 1). Done is kept per occurrence,
+  // by its start date, so a yearly task comes back next year.
+  // a one-time item is past when its date is before today (month only: its month is before this month)
+  const onceIsPast = (it, today) => {
+    if (!it || !okMonth(it.month) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) return false;
+    const d = dayOf(it);
+    if (!d) return it.month < String(today).slice(0, 7);
+    return it.month + '-' + pad2(Math.min(d, daysIn(mIdx(it.month)))) < today;
+  };
+  const isTask = it => !!(it && it.kind === 'event' && (it.task || it.type === 'task'));
+  const occDone = o => isTask(o.item) && Array.isArray(o.item.doneOn) && o.item.doneOn.includes(o.start);
+  // What needs your attention on `today`: events in the next `days` days, events whose reminder has started,
+  // and open tasks (also overdue ones, up to `overdueDays` back). Done tasks are left out, or with includeDone
+  // kept where they were with status 'done' (so they can stay in view, struck through).
+  // status: 'overdue' (a task past its last day), 'open' (a task you can do now), 'soon' (still to come), 'done'
+  function attention(items, today, o) {
+    o = o || {};
+    const days = o.days == null ? 14 : o.days, overdue = o.overdueDays == null ? 90 : o.overdueDays;
+    const remindOf = it => it.remind === '' || it.remind == null || !Number.isFinite(+it.remind) ? null : Math.max(0, Math.round(+it.remind));
+    const ahead = Math.max(days, 0, ...items.filter(i => i && i.kind === 'event').map(i => remindOf(i) || 0));
+    return occurrences(items, addDays(today, -overdue), addDays(today, ahead)).filter(x => o.includeDone || !occDone(x)).map(x => {
+      const task = isTask(x.item), r = remindOf(x.item), done = occDone(x);
+      const reminded = r != null && addDays(x.start, -r) <= today;
+      let status = 'soon';
+      if (task && x.end < today) status = 'overdue';
+      else if (task && x.start <= today) status = 'open';
+      else if (x.start < today) return null;              // an event that already started is not "coming up"
+      if (status === 'soon' && x.start > addDays(today, days) && !reminded) return null;
+      if (done) status = 'done';
+      return Object.assign({}, x, { task, status, reminded });
+    }).filter(Boolean);
+  }
+
+  /* ---------- projection ---------- */
+  // an asset's value in month mi: its value at the plan's start (or in the month you get it), growing (or losing value,
+  // with a negative growth) by its yearly percentage; nothing before you have it or after you sell it
+  function assetValue(it, mi, S) {
+    if (!it || it.kind !== 'asset' || it.active === false) return 0;
+    const from = okMonth(it.start) ? mIdx(it.start) : null, to = okMonth(it.end) ? mIdx(it.end) : null;
+    if ((from != null && mi < from) || (to != null && mi > to)) return 0;
+    const base = from != null && from > S ? from : S;
+    return Math.max(0, num(it.amount) * Math.pow(1 + num(it.growth) / 100, (mi - base) / 12));
+  }
+
+  function compute(st, rawItems) {
+    const S = mIdx(st.startMonth), H = st.horizon;
+    const sd = st.startDay || 1, dim0 = daysIn(S);
+    const late = st.noDayOut === 'last';
+    const eDay = (it, mi) => effDay(it, mi, late);
+    const z = () => new Array(H).fill(0);
+    const months = Array.from({ length: H }, (_, i) => S + i);
+    const lastMi = S + H - 1;
+    const T = { income: z(), extra: z(), costs: z(), budget: z(), loans: z(), debts: z(), spend: z(), potSpend: z(), saved: z() };
+    const rows = [], debtLines = [], debtExcluded = [], excludedBal = [], events = [], info = {}, goals = [];
+    // a debt counts in debt totals, unless it is left out of them like a loan (asked 2026-11-10); its payments still count
+    const debtLine = (it, sch) => {
+      if (it.excludeDebt) { debtExcluded.push(it); excludedBal.push(sch.bal); }
+      else debtLines.push({ item: it, startBal: sch.startBal, bal: sch.bal, endMi: sch.endMi, open: sch.open, interest: 0 });
+    };
+    const undated = [];   // money in or out with no date at all (a one-time item without a month, a debt paid "later"): in no month
+    const catSpan = Math.min(12, H);
+    const cats = new Map(), catsByMonth = months.map(() => new Map());
+    const addCat = (cat, i, v) => { if (!v) return; catsByMonth[i].set(cat, (catsByMonth[i].get(cat) || 0) + v); if (i < catSpan) cats.set(cat, (cats.get(cat) || 0) + v); };
+    // budget pots: regular costs marked as pots keep what isn't spent
+    const pots = rawItems.filter(it => it.kind === 'expense' && it.pot && it.active !== false);
+    const potIds = new Set(pots.map(it => it.id));
+    const acctOf = a => { a = a || 'current'; if (a.startsWith('pot:')) return potIds.has(a.slice(4)) ? a : 'current'; return a === 'savings' ? 'savings' : 'current'; };
+    // When the plan starts mid-month, only what is still to come in that month counts: dated items on or after the
+    // start day, and the remaining share of items without a day (they are spread evenly over the month, day by day).
+    const restShare = (dim0 - sd + 1) / dim0;
+    // In a first month that starts mid-month (after a check-in) only what is still to come counts. Money without a day
+    // counts on the 1st (or the last day): on the 1st it was already paid, and is in the balances you entered.
+    const firstShare = (it, group, mi) => {
+      if (sd <= 1 || mi !== S) return 1;
+      const d = eDay(it, S);
+      if (d) return d >= sd ? 1 : 0;
+      return restShare;
+    };
+    // loans, debts and goals keep their schedule; only the money moving in the first month is scaled
+    const firstCash = (it, arr) => { const out = arr.slice(); if (sd > 1 && !eDay(it, S)) out[0] *= restShare; return out; };
+    const firstAfter = it => (sd > 1 && eDay(it, S) < sd) ? S + 1 : S;
+    // agenda events with a cost become one-time spending on the event's date
+    const items = rawItems.slice();
+    const winFrom = isoOf(Math.floor(S / 12), S % 12, 1), winTo = isoOf(Math.floor(lastMi / 12), lastMi % 12, daysIn(lastMi));
+    rawItems.forEach(it => {
+      if (it.kind !== 'event' || !(num(it.cost) > 0) || it.countCost === false) return;
+      occurrences([it], winFrom, winTo).forEach(o => items.push({ id: 'evc-' + it.id + '-' + o.start, kind: 'once', dir: 'out', name: it.name, amount: num(it.cost), month: o.start.slice(0, 7), day: +o.start.slice(8, 10), account: it.costFrom || 'current', category: it.costCategory || EV_LABELS[it.type] || 'Other', important: !!it.important, active: true, virtual: true, src: it.id }));
+    });
+
+    // a loan's money coming in (optional) is money in on that date
+    rawItems.forEach(it => {
+      const r = it.kind === 'loan' && it.received;
+      if (!r || !okMonth(r.month) || !(num(r.amount) > 0)) return;
+      items.push({ id: 'loanin-' + it.id, kind: 'once', dir: 'in', name: (it.name || 'Loan') + ' (loan paid out)', amount: num(r.amount), month: r.month, day: dayOf(r), account: 'current', important: !!it.important, active: it.active !== false, loanIn: true, src: it.id });
+    });
+
+    for (const it of items) {
+      if (!FIN_KINDS.includes(it.kind)) continue;
+      const on = it.active !== false;
+      if (it.kind === 'income' || it.kind === 'expense' || it.kind === 'saving') {
+        const r = recurAmounts(it, S, H);
+        info[it.id] = { s: r.s, e: r.e, perMonth: r.perMonthAt(Math.max(S, r.s)), perMonthAt: r.perMonthAt, months: r.months };
+        if (!on) continue;
+        const key = it.kind === 'income' ? 'income' : it.kind === 'saving' ? 'saved' : it.pot ? 'budget' : 'costs';
+        // full0: the whole amount of the first month, before only the part still to come is counted
+        const full0 = r.vals[0];
+        r.vals[0] *= firstShare(it, key, S);
+        r.vals.forEach((v, i) => { T[key][i] += v; if (key === 'costs' || key === 'budget') addCat(it.category || 'Other', i, v); });
+        rows.push({ item: it, group: key, values: r.vals, full0, acct: key === 'budget' ? 'pot:' + it.id : 'current' });
+        const day = dayOf(it);
+        if (r.s > S && r.s < S + H) events.push({ mi: r.s, day, type: 'start', item: it, amount: amountAt(it, r.s, S) });
+        if (r.e !== Infinity && r.e >= S && r.e < S + H - 1) events.push({ mi: r.e, day, type: 'end', item: it, amount: r.perMonthAt(r.e) });
+      } else if (it.kind === 'once') {
+        const vals = z();
+        const m = idxOr(it.month, NaN), i = m - S;
+        const amt = num(it.amount);
+        const acct = acctOf(it.account);
+        if (!it.virtual) info[it.id] = { mi: m };
+        if (!on) continue;
+        const group = it.dir === 'in' ? 'extra' : 'spend';
+        if (!okMonth(it.month) && !it.virtual && amt > 0) undated.push({ item: it, group, acct, amount: amt });
+        if (i >= 0 && i < H) {
+          const v = amt * firstShare(it, group, m);
+          if (v) {
+            vals[i] = v;
+            if (group === 'extra') T.extra[i] += v;
+            else { T.spend[i] += v; if (acct.startsWith('pot:')) T.potSpend[i] += v; else addCat(it.category || 'Other', i, v); }
+            events.push({ mi: m, day: dayOf(it), type: it.dir === 'in' ? 'in' : 'out', item: it, amount: v });
+          }
+        }
+        rows.push({ item: it, group, values: vals, full0: i === 0 && vals[0] ? amt : vals[0], acct });
+      } else if (it.kind === 'loan') {
+        const S0 = firstAfter(it);
+        const sch = loanSchedule(it, S, H, S0);
+        const base = loanSchedule(it, S, H, S0, true);
+        sch.baseEnd = base.endMi; sch.baseNever = base.never; sch.baseInterest = base.totalInterest;
+        info[it.id] = sch;
+        if (!on) continue;
+        const cash = firstCash(it, sch.pay);
+        cash.forEach((v, i) => { T.loans[i] += v; addCat('Loans & debts', i, v); });
+        rows.push({ item: it, group: 'loans', values: cash, full0: sch.pay[0], acct: 'current' });
+        // a loan marked "leave out of debt totals" (e.g. a mortgage) still costs money each month but isn't counted as debt
+        if (it.excludeDebt) { debtExcluded.push(it); excludedBal.push(sch.bal); }
+        else debtLines.push({ item: it, startBal: sch.startBal, bal: sch.bal, endMi: sch.endMi, open: sch.never, interest: sch.mode !== 'until' && !sch.never ? sch.totalInterest : 0 });
+        const day = dayOf(it);
+        if (sch.first > S && sch.first < S + H) events.push({ mi: sch.first, day, type: 'start', item: it, amount: sch.firstPay });
+        if (sch.endMi != null && sch.endMi >= S && sch.endMi < S + H) events.push({ mi: sch.endMi, day, type: 'payoff', item: it, amount: num(it.payment) || sch.firstPay });
+      } else if (it.kind === 'debt') {
+        const day = dayOf(it);
+        const Sd = (sd > 1 && okMonth(it.month) && mIdx(it.month) <= S && eDay(it, S) < sd) ? S + 1 : S;
+        const sch = debtSchedule(it, S, H, Sd, { sd, late });
+        info[it.id] = sch;
+        if (!on) continue;
+        if (sch.custom) {
+          // one row per payment, each on its own day
+          sch.paid.forEach(p => {
+            if (p.before) return;
+            const i = p.mi - S;
+            if (i < 0 || i >= H) return;
+            const vals = z();
+            vals[i] = p.amount; T.debts[i] += p.amount; addCat('Loans & debts', i, p.amount);
+            rows.push({ item: Object.assign({}, it, { day: p.day || undefined, weekend: undefined, ownDay: true }), group: 'debts', values: vals, full0: vals[0], acct: 'current' });
+            events.push({ mi: p.mi, day: p.day || 0, type: 'repay', item: it, amount: p.amount });
+          });
+          if (sch.open && sch.left > 0.005) undated.push({ item: it, group: 'debts', acct: 'current', amount: sch.left });
+          debtLine(it, sch);
+          continue;
+        }
+        const cash = firstCash(it, sch.pay);
+        cash.forEach((v, i) => { T.debts[i] += v; addCat('Loans & debts', i, v); });
+        rows.push({ item: it, group: 'debts', values: cash, full0: sch.pay[0], acct: 'current' });
+        if (sch.open && num(it.amount) > 0) undated.push({ item: it, group: 'debts', acct: 'current', amount: num(it.amount) });
+        debtLine(it, sch);
+        if (!sch.open && sch.firstMi != null) {
+          if (sch.parts === 1) {
+            if (sch.firstMi >= Sd && sch.firstMi < S + H) events.push({ mi: sch.firstMi, day, type: 'repay', item: it, amount: num(it.amount) });
+          } else {
+            if (sch.firstMi >= Sd && sch.firstMi < S + H) events.push({ mi: sch.firstMi, day, type: 'repay-start', item: it, amount: num(it.amount) / sch.parts, parts: sch.parts });
+            if (sch.endMi != null && sch.endMi > sch.firstMi && sch.endMi < S + H) events.push({ mi: sch.endMi, day, type: 'payoff', item: it, amount: num(it.amount) / sch.parts, isDebt: true });
+          }
+        }
+      } else if (it.kind === 'goal') {
+        const g = goalSchedule(it, S, H);
+        info[it.id] = g;
+        if (!on) continue;
+        goals.push({ item: it, g });
+        const cash = firstCash(it, g.contrib);
+        cash.forEach((v, i) => { T.saved[i] += v; });
+        rows.push({ item: it, group: 'saved', values: cash, full0: g.contrib[0], acct: 'current' });
+        if (g.reachedMi != null && g.reachedMi > S && g.reachedMi < S + H) events.push({ mi: g.reachedMi, day: 0, type: 'goal', item: it, amount: g.target });
+        if (it.spend && g.n && g.dl < S + H) {
+          const vals = z(), i = g.dl - S, v = g.achieved;
+          vals[i] = v; T.spend[i] += v; addCat(it.category || 'Savings goals', i, v);
+          rows.push({ item: Object.assign({}, it, { kind: 'once', dir: 'out', account: 'savings', virtual: true, src: it.id }), group: 'spend', values: vals, acct: 'savings' });
+          events.push({ mi: g.dl, day: 0, type: 'out', item: Object.assign({}, it, { account: 'savings', category: it.category || 'Savings goal' }), amount: v });
+        }
+      }
+    }
+
+    // money moving between your current account, savings and budget pots
+    const curD = z(), savD = z(), potD = {};
+    pots.forEach(p => { potD[p.id] = z(); });
+    rows.forEach(r => {
+      const fx = effectOf(r.group, r.acct);
+      r.values.forEach((v, i) => {
+        if (!v) return;
+        curD[i] += fx.cur * v; savD[i] += fx.sav * v;
+        if (fx.pot && potD[fx.pot]) potD[fx.pot][i] += fx.potSign * v;
+      });
+    });
+    const current = z(), savings = z(), potTotal = z(), total = z(), totalIn = z(), totalOut = z(), leftover = z(), debt = z(), setAside = z();
+    const potBal = {};
+    pots.forEach(p => { potBal[p.id] = z(); });
+    let cur = st.openingCurrent, sav = st.openingSavings;
+    const potRun = {};
+    pots.forEach(p => { potRun[p.id] = num((st.pots || {})[p.id]); });
+    const openPots = pots.reduce((a, p) => a + potRun[p.id], 0);
+    for (let i = 0; i < H; i++) {
+      totalIn[i] = T.income[i] + T.extra[i];
+      totalOut[i] = T.costs[i] + T.loans[i] + T.debts[i] + T.spend[i];
+      setAside[i] = T.saved[i] + T.budget[i];
+      leftover[i] = curD[i];
+      cur += curD[i]; sav += savD[i];
+      let pt = 0;
+      pots.forEach(p => { potRun[p.id] += potD[p.id][i]; potBal[p.id][i] = potRun[p.id]; pt += potRun[p.id]; });
+      current[i] = cur; savings[i] = sav; potTotal[i] = pt; total[i] = cur + sav + pt;
+      debt[i] = debtLines.reduce((a, d) => a + d.bal[i], 0);
+    }
+    // net worth: your money, plus what you own (assets), minus everything you owe (also loans left out of debt totals)
+    const assetItems = rawItems.filter(it => it.kind === 'asset' && it.active !== false);
+    const assets = z(), debtAll = z(), netWorth = z();
+    for (let i = 0; i < H; i++) {
+      assets[i] = assetItems.reduce((a, it) => a + assetValue(it, S + i, S), 0);
+      debtAll[i] = debt[i] + excludedBal.reduce((a, b) => a + (b[i] || 0), 0);
+      netWorth[i] = total[i] + assets[i] - debtAll[i];
+    }
+    assetItems.forEach(it => { info[it.id] = { valueAt: mi => assetValue(it, mi, S) }; });
+    const openTotal = st.openingCurrent + st.openingSavings + openPots;
+    const debtNow = debtLines.reduce((a, d) => a + d.startBal, 0);
+    const interestToGo = debtLines.reduce((a, d) => a + d.interest, 0);
+    const live = debtLines.filter(d => d.startBal > 0.5);
+    let debtFree = null;
+    const debtOpen = live.filter(d => d.open).length;
+    if (live.length && !debtOpen) debtFree = Math.max(...live.map(d => d.endMi == null ? S : d.endMi));
+
+    // the safety buffer is only a warning line: it never changes any amount
+    const buf = st.buffer;
+    let lo = 0; for (let i = 1; i < H; i++) if (total[i] < total[lo]) lo = i;
+    const firstBelow = buf > 0 ? total.findIndex(v => v < buf) : -1;
+    const belowCount = buf > 0 ? total.filter(v => v < buf).length : 0;
+    const firstNeg = total.findIndex(v => v < 0);
+    const firstCurNeg = current.findIndex(v => v < 0);
+    if (firstNeg >= 0) events.push({ mi: S + firstNeg, day: 0, type: 'neg', amount: total[firstNeg] });
+    if (firstBelow >= 0 && firstBelow !== firstNeg) events.push({ mi: S + firstBelow, day: 0, type: 'below', amount: total[firstBelow] });
+    if (firstCurNeg >= 0 && firstCurNeg !== firstNeg) events.push({ mi: S + firstCurNeg, day: 0, type: 'curneg', amount: current[firstCurNeg] });
+    pots.forEach(p => { const k = potBal[p.id].findIndex(v => v < -0.5); if (k >= 0) events.push({ mi: S + k, day: 0, type: 'potneg', item: p, amount: potBal[p.id][k] }); });
+    const order = { neg: 0, below: 1, curneg: 2, potneg: 3, in: 4, out: 5, repay: 6, 'repay-start': 7, payoff: 8, goal: 9, start: 10, end: 11 };
+    events.sort((a, b) => a.mi - b.mi || (a.day || 0) - (b.day || 0) || order[a.type] - order[b.type]);   // bug found: by type before day put 18 Dec above 3 Dec
+
+    const years = [];
+    for (let i = 0; i < H; i++) {
+      const y = Math.floor((S + i) / 12);
+      let Y = years[years.length - 1];
+      if (!Y || Y.year !== y) { Y = { year: y, firstMi: S + i, lastMi: S + i, months: 0, inn: 0, out: 0, saved: 0, left: 0, end: 0, debt: 0 }; years.push(Y); }
+      Y.months++; Y.lastMi = S + i; Y.inn += totalIn[i]; Y.out += totalOut[i]; Y.saved += setAside[i]; Y.left += leftover[i]; Y.end = total[i]; Y.debt = debt[i];
+    }
+
+    return { S, H, sd, late, months, T, rows, undated, debtLines, events, info, cats, catsByMonth, catSpan, current, savings, potTotal, potBal, pots, goals, total, totalIn, totalOut, setAside, leftover, debt, openTotal, openCur: st.openingCurrent, openSav: st.openingSavings, openPots, openPotMap: Object.assign({}, st.pots || {}), debtNow, interestToGo, debtFree, debtOpen, debtExcluded, assets, debtAll, netWorth, hasAssets: assetItems.length > 0, excludedLines: debtExcluded.map((it, k) => ({ item: it, bal: excludedBal[k] })), lo, buffer: buf, belowCount, years };
+  }
+
+  // How a row moves money: { cur, sav, pot (id), potSign }
+  function effectOf(group, acct) {
+    const a = acct || 'current';
+    const pot = a.startsWith('pot:') ? a.slice(4) : null;
+    switch (group) {
+      case 'income': return { cur: 1, sav: 0 };
+      case 'extra': return pot ? { cur: 0, sav: 0, pot, potSign: 1 } : a === 'savings' ? { cur: 0, sav: 1 } : { cur: 1, sav: 0 };
+      case 'spend': return pot ? { cur: 0, sav: 0, pot, potSign: -1 } : a === 'savings' ? { cur: 0, sav: -1 } : { cur: -1, sav: 0 };
+      case 'saved': return { cur: -1, sav: 1 };
+      case 'budget': return { cur: -1, sav: 0, pot, potSign: 1 };
+      default: return { cur: -1, sav: 0 };
+    }
+  }
+  const dayOfRow = (r, mi) => r.item.kind === 'once' || r.item.virtual || r.item.ownDay ? dayOf(r.item) : dayIn(r.item, mi);
+  // Day-level view of one month. Dated items land on their day; items without a day are spread evenly over the
+  // month, so on any day you see the share used so far (in the first month of a mid-month plan: over the days left).
+  function runningFor(c, i) {
+    const mi = c.S + i, dim = daysIn(mi);
+    const d0 = i === 0 && c.sd > 1 ? c.sd - 1 : 0;
+    const startCur = i === 0 ? c.openCur : c.current[i - 1];
+    const startSav = i === 0 ? c.openSav : c.savings[i - 1];
+    const startPot = i === 0 ? c.openPots : c.potTotal[i - 1];
+    const evs = [];
+    for (const r of c.rows) {
+      const v = r.values[i];
+      if (!(v > 0)) continue;
+      const fx = effectOf(r.group, r.acct);
+      const d = effDay(r.item, mi, c.late), nodate = !!d && !dayOfRow(r, mi);   // nodate: no day set, counted on the 1st or the last day
+      // full: the whole amount for the month; amt: what counts (in a mid-month first month only the part still to come)
+      evs.push({ name: r.item.name, group: r.group, acct: r.acct, item: r.item, amt: v, full: i === 0 && r.full0 > v ? r.full0 : v, cur: fx.cur * v, sav: fx.sav * v, pot: fx.pot ? fx.potSign * v : 0, day: d ? Math.min(d, dim) : 0, nodate });
+    }
+    evs.sort((a, b) => a.day - b.day || b.amt - a.amt);
+    const dated = evs.filter(e => e.day > 0), und = evs.filter(e => !e.day);
+    const undCur = und.reduce((a, e) => a + e.cur, 0), undSav = und.reduce((a, e) => a + e.sav, 0), undPot = und.reduce((a, e) => a + e.pot, 0);
+    const frac = d => Math.max(0, Math.min(1, (d - d0) / (dim - d0)));
+    let cur = startCur, sav = startSav, pot = startPot;
+    for (const e of dated) { cur += e.cur; sav += e.sav; pot += e.pot; e.curAfter = cur + undCur * frac(e.day); e.savAfter = sav + undSav * frac(e.day); }
+    return { startCur, startSav, startPot, dim, d0, frac, rows: evs, dated, und, undCur, undSav, undPot };
+  }
+  const portion = (e, d, run) => e.day ? (e.day <= d ? 1 : 0) : run.frac(d);
+  // balance at the end of day `day`
+  function balanceAt(run, day) {
+    const f = run.frac(day);
+    let cur = run.startCur + run.undCur * f, sav = run.startSav + run.undSav * f, pot = run.startPot + run.undPot * f;
+    for (const e of run.dated) { if (e.day <= day) { cur += e.cur; sav += e.sav; pot += e.pot; } }
+    return { cur, sav, pot, total: cur + sav + pot };
+  }
+
+  // How far a loan or debt is paid off. `original` is what it was when it started (optional; loans and debts can
+  // start before the plan), `startBal` what is owed at the plan start, `left` what is owed now.
+  function payoffProgress(original, startBal, left) {
+    const total = Math.max(num(original), num(startBal));
+    const paid = Math.max(0, total - Math.max(0, num(left)));
+    return { total, paid, frac: total > 0 ? Math.min(1, paid / total) : 1, before: Math.max(0, total - num(startBal)) };
+  }
+
+  /* ---------- monthly check-in ---------- */
+  // What the plan expects you to have on the morning of a date (null when the date is outside the plan)
+  function projectedAt(c, iso) {
+    const mi = mIdx(iso.slice(0, 7)), i = mi - c.S, d = +iso.slice(8, 10);
+    if (i < 0 || i >= c.H || (i === 0 && d < c.sd)) return null;
+    const run = runningFor(c, i), b = balanceAt(run, d - 1);
+    // each pot on its own, with the same day rules
+    const pots = {};
+    c.pots.forEach(pt => {
+      let v = i === 0 ? num((c.openPotMap || {})[pt.id]) : c.potBal[pt.id][i - 1];
+      c.rows.forEach(r => {
+        if (r.acct !== 'pot:' + pt.id || !r.values[i]) return;
+        const fx = effectOf(r.group, r.acct), dd = effDay(r.item, mi, c.late);
+        v += fx.potSign * r.values[i] * (dd ? (dd <= d - 1 ? 1 : 0) : run.frac(d - 1));
+      });
+      pots[pt.id] = v;
+    });
+    return { cur: b.cur, sav: b.sav, pot: b.pot, total: b.total, pots };
+  }
+  // What a loan still owes on the morning of a date, according to the plan
+  function loanBalanceAt(c, it, iso) {
+    const s = c.info[it.id];
+    if (!s || !s.bal) return num(it.balance);
+    const mi = mIdx(iso.slice(0, 7)), i = mi - c.S, d = +iso.slice(8, 10);
+    const ed = effDay(it, mi, c.late), paidThisMonth = ed > 0 && ed < d;
+    if (i < 0 || (i === 0 && !paidThisMonth)) return s.startBal;
+    if (i >= c.H) return s.bal[c.H - 1];
+    return paidThisMonth ? s.bal[i] : s.bal[i - 1];
+  }
+  // Should the page ask for a check-in? When the plan start is more than a week old, unless you checked in during
+  // the last 25 days (whatever date you entered) or asked to be reminded later. `today` is an ISO date, `now` a time in ms.
+  function checkinDue(st, hasItems, today, now, laterIso, isExample) {
+    if (!hasItems || !DATE_RE.test(today || '')) return false;
+    const S = mIdx(st.startMonth), T = mIdx(today.slice(0, 7)), d = +today.slice(8, 10);
+    const startOld = T > S || (T === S && d > (st.startDay || 1) + 6 && !isExample);
+    if (!startOld) return false;
+    const lastAt = (st.history || []).reduce((a, h) => (h && h.at || '') > a ? h.at : a, '');
+    if (lastAt && (now - Date.parse(lastAt)) / 864e5 <= 25) return false;
+    return !(laterIso && laterIso >= today);
+  }
+  const checkinLoans = items => items.filter(it => it.kind === 'loan' && it.active !== false && it.mode !== 'until');
+  // Start the plan again from real balances on a date. `actual` = { cur, sav, pots: {id: amount}, loans: {id: balance} }.
+  // Yearly increases are baked into the amounts, loan balances and goal progress move to the new start.
+  function applyCheckin(st, items, c, iso, actual, nowIso) {
+    const newMi = mIdx(iso.slice(0, 7)), newDay = +iso.slice(8, 10);
+    const p = projectedAt(c, iso);
+    const pots = Object.assign({}, actual.pots || {});
+    const actPots = Object.values(pots).reduce((a, v) => a + num(v), 0);
+    const entry = { date: iso, at: nowIso || new Date().toISOString(), planned: !!p, plannedCur: p ? p.cur : 0, plannedSav: p ? p.sav : 0, plannedPots: p ? p.pot : 0, plannedTotal: p ? p.total : 0, actualCur: num(actual.cur), actualSav: num(actual.sav), actualPots: actPots, actualTotal: num(actual.cur) + num(actual.sav) + actPots };
+    const loans = actual.loans || {};
+    const newItems = items.map(it => {
+      const x = Object.assign({}, it);
+      if ((x.kind === 'income' || x.kind === 'expense' || x.kind === 'saving') && (num(x.growth) || yearAmountsOf(x).length)) x.amount = Math.round(amountAt(it, newMi, c.S) * 100) / 100;
+      if (x.kind === 'loan' && x.active !== false && x.mode !== 'until') {
+        x.balance = Math.max(0, Math.round(num(loans[it.id] != null ? loans[it.id] : loanBalanceAt(c, it, iso)) * 100) / 100);
+        if (idxOr(x.start, newMi) < newMi) x.start = mKey(newMi);
+      }
+      if (x.kind === 'goal' && x.active !== false) {
+        const g = c.info[it.id], i = newMi - c.S;
+        if (g && g.progress) x.have = Math.round((i <= 0 ? g.have : g.progress[Math.min(i, c.H) - 1]) * 100) / 100;
+      }
+      return x;
+    });
+    const newSettings = Object.assign({}, st, { startMonth: mKey(newMi), startDay: newDay, openingCurrent: num(actual.cur), openingSavings: num(actual.sav), pots, history: (st.history || []).filter(h => h.date !== iso).concat([entry]), example: false });   // checking in again for the same date replaces the earlier one
+    return { settings: newSettings, items: newItems, entry };
+  }
+
+  /* ---------- bank exports (CSV): reading them, recognizing the bank, turning rows into transactions ---------- */
+  function parseCsv(text) {
+    text = String(text).replace(/^﻿/, '');
+    const first = text.split(/\r?\n/)[0] || '';
+    const delim = [';', ',', '\t'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(v => v.trim())) rows.push(row); row = []; }
+      else cur += ch;
+    }
+    row.push(cur); if (row.some(v => v.trim())) rows.push(row);
+    return rows.map(r => r.map(v => v.trim()));
+  }
+  const DATE_FORMATS = {
+    'YYYYMMDD': s => /^\d{8}$/.test(s) ? [s.slice(0, 4), s.slice(4, 6), s.slice(6, 8)] : null,
+    'YYYY-MM-DD': s => { const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); return m ? [m[1], m[2], m[3]] : null; },
+    'DD-MM-YYYY': s => { const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); return m ? [m[3], m[2], m[1]] : null; },
+    'MM/DD/YYYY': s => { const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); return m ? [m[3], m[1], m[2]] : null; },
+  };
+  function toIso(fmt, s) {
+    const p = DATE_FORMATS[fmt] && DATE_FORMATS[fmt](String(s).trim());
+    if (!p) return '';
+    const y = +p[0], mo = +p[1], d = +p[2];
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y * 12 + mo - 1))) return '';
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  // A date the person typed: "21-10-2026", "21 oct", "Oct 21, 2026", "2026-10-21", "today", "tomorrow".
+  // kind 'date' -> "YYYY-MM-DD" (or "YYYY-MM" when whole months are allowed), 'month' -> "YYYY-MM",
+  // 'dom' -> "1".."31". '' when it can't be read. The day always comes first: 1/2/2026 is 1 February, never January 2.
+  const MONTH_WORDS = ['jan', 'feb', 'mar|mrt|maa', 'apr', 'may|mei', 'jun', 'jul', 'aug', 'sep', 'oct|okt', 'nov', 'dec'];
+  const monthWord = w => { w = w.toLowerCase(); if (w.length < 3) return 0; const i = MONTH_WORDS.findIndex(m => m.split('|').some(a => w.startsWith(a))); return i + 1; };
+  function parseTypedDate(s, o) {
+    o = o || {};
+    const kind = o.kind || 'date', today = o.today || '2000-01-01';
+    s = String(s == null ? '' : s).trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/,/g, ' ');
+    if (!s) return '';
+    if (kind === 'dom') { const m = s.match(/^(?:the\s+)?(\d{1,2})$/); return m && +m[1] >= 1 && +m[1] <= 31 ? String(+m[1]) : ''; }
+    const ty = +today.slice(0, 4), tm = +today.slice(5, 7), td = +today.slice(8, 10);
+    if (kind === 'date' && /^(today|vandaag)$/.test(s)) return today;
+    if (kind === 'date' && /^(tomorrow|morgen)$/.test(s)) { const d = new Date(ty, tm - 1, td + 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    if (kind === 'month' && /^(this month|deze maand)$/.test(s)) return today.slice(0, 7);
+    const year = y => { y = +y; return y < 100 ? 2000 + y : y; };
+    const okDay = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y * 12 + mo - 1);
+    const date = (y, mo, d) => okDay(y, mo, d) ? y + '-' + pad2(mo) + '-' + pad2(d) : '';
+    const month = (y, mo) => mo >= 1 && mo <= 12 && y >= 1900 && y <= 2200 ? y + '-' + pad2(mo) : '';
+    const parts = s.split(/[\s\-/.]+/).filter(Boolean);
+    const words = parts.map(p => /^\d+$/.test(p) ? null : monthWord(p));
+    if (words.some(w => w === 0)) return '';
+    const wi = words.findIndex(w => w);
+    const nums = parts.filter(p => /^\d+$/.test(p));
+    let y = 0, mo = 0, d = 0;
+    if (wi >= 0) {                                          // "21 oct 2026", "oct 21 2026", "oct 2026"
+      mo = words[wi];
+      if (nums.length === 2) { const a = nums[0], b = nums[1]; if (a.length === 4) { y = +a; d = +b; } else { d = +a; y = year(b); } }
+      else if (nums.length === 1) { if (nums[0].length === 4 || (kind === 'month' && nums[0].length === 2 && +nums[0] > 31)) y = year(nums[0]); else d = +nums[0]; }
+      else if (nums.length) return '';
+    } else {
+      if (nums.length !== parts.length) return '';
+      if (nums.length === 1 && /^\d{8}$/.test(nums[0])) { const n = nums[0]; y = +n.slice(0, 4); mo = +n.slice(4, 6); d = +n.slice(6); }
+      else if (nums.length === 3) {
+        if (nums[0].length === 4) { y = +nums[0]; mo = +nums[1]; d = +nums[2]; }
+        else { d = +nums[0]; mo = +nums[1]; y = year(nums[2]); }
+      } else if (nums.length === 2) {
+        if (nums[0].length === 4) { y = +nums[0]; mo = +nums[1]; }       // 2026-10
+        else if (nums[1].length === 4) { mo = +nums[0]; y = +nums[1]; }  // 10/2026
+        else if (kind === 'month') return '';
+        else { d = +nums[0]; mo = +nums[1]; }                            // 21-10
+      } else if (nums.length === 1 && kind === 'date' && nums[0].length <= 2) d = +nums[0];   // "21": this month
+      else return '';
+    }
+    if (kind === 'month') return d ? '' : month(y || ty, mo);
+    if (!mo) mo = tm;
+    if (!d) return o.whole && y ? month(y, mo) : '';
+    return date(y || ty, mo, d);
+  }
+  // "1.234,56", "-45,20", "+3750.00", "(12.50)" -> numbers
+  function csvAmount(s) {
+    s = String(s).trim();
+    if (!s) return NaN;
+    const neg = /^\(.*\)$/.test(s) || /^[-−]|-$/.test(s);
+    s = s.replace(/[^\d.,]/g, '');
+    // money has at most two decimals: groups of three digits after one kind of mark are thousands, "1.234" and
+    // "1,234" both 1234 (found in a review, 2026-11-05: they became 1.234)
+    if (/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(s)) s = s.replace(/[.,]/g, '');
+    const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc > ld) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? (neg ? -n : n) : NaN;
+  }
+  // Exports of banks in the Netherlands. Banks with a header row are recognized by their column names; a few send
+  // files without one, so they are recognized by what the first row looks like and get column names here.
+  const has = (h, name) => h.includes(name);
+  const BANKS = [
+    { id: 'ing', name: 'ING', test: h => has(h, 'naam / omschrijving') && has(h, 'af bij'), fmt: 'YYYYMMDD',
+      cols: { date: 'datum', amount: 'bedrag (eur)', sign: 'af bij', name: 'naam / omschrijving', desc: 'mededelingen', account: 'tegenrekening', type: 'mutatiesoort' } },
+    { id: 'rabobank', name: 'Rabobank', test: h => has(h, 'naam tegenpartij') && has(h, 'omschrijving-1'), fmt: 'YYYY-MM-DD',
+      cols: { date: 'datum', amount: 'bedrag', name: 'naam tegenpartij', desc: 'omschrijving-1', account: 'tegenrekening iban/bban', type: 'code' } },
+    { id: 'revolut', name: 'Revolut', test: h => has(h, 'started date') && has(h, 'state'), fmt: 'YYYY-MM-DD',
+      cols: { date: 'started date', amount: 'amount', fee: 'fee', desc: 'description', type: 'type' }, skip: { col: 'state', re: /^(reverted|declined|failed|pending)$/i } },
+    { id: 'bunq', name: 'bunq', test: h => has(h, 'counterparty') && has(h, 'interest date'), fmt: 'YYYY-MM-DD',
+      cols: { date: 'date', amount: 'amount', name: 'name', desc: 'description', account: 'counterparty' } },
+    { id: 'knab', name: 'Knab', test: h => has(h, 'creditdebet') && has(h, 'tegenrekeninghouder'), fmt: 'DD-MM-YYYY',
+      cols: { date: 'transactiedatum', amount: 'bedrag', sign: 'creditdebet', name: 'tegenrekeninghouder', desc: 'omschrijving', account: 'tegenrekeningnummer', type: 'betaalwijze' } },
+    { id: 'abnamro', name: 'ABN AMRO', fmt: 'YYYYMMDD',
+      headerless: r => r.length >= 8 && /^[A-Z]{3}$/.test(r[1]) && /^\d{8}$/.test(r[2]) && /^\d{8}$/.test(r[5]),
+      header: ['Rekeningnummer', 'Muntsoort', 'Transactiedatum', 'Beginsaldo', 'Eindsaldo', 'Rentedatum', 'Bedrag', 'Omschrijving'],
+      cols: { date: 'transactiedatum', amount: 'bedrag', desc: 'omschrijving' } },
+    { id: 'triodos', name: 'Triodos', fmt: 'DD-MM-YYYY',
+      headerless: r => r.length >= 8 && /^\d{2}-\d{2}-\d{4}$/.test(r[0]) && /^(debet|credit)$/i.test(r[3]),
+      header: ['Datum', 'Rekening', 'Bedrag', 'Debet/Credit', 'Naam tegenrekening', 'Tegenrekening', 'Code', 'Omschrijving', 'Saldo na boeking'],
+      cols: { date: 'datum', amount: 'bedrag', sign: 'debet/credit', name: 'naam tegenrekening', account: 'tegenrekening', type: 'code', desc: 'omschrijving' } },
+    { id: 'volksbank', name: 'SNS, ASN Bank or RegioBank', fmt: 'DD-MM-YYYY',
+      headerless: r => r.length >= 18 && /^\d{2}-\d{2}-\d{4}$/.test(r[0]) && /^[A-Z]{2}\d{2}[A-Z]{4}/.test(r[1]),
+      header: ['Boekingsdatum', 'Rekening', 'Tegenrekening', 'Naam tegenpartij', 'Adres', 'Postcode', 'Plaats', 'Valuta rekening', 'Saldo voor mutatie', 'Valuta mutatie', 'Bedrag', 'Journaaldatum', 'Valutadatum', 'Interne code', 'Transactiecode', 'Volgnummer', 'Betalingskenmerk', 'Omschrijving', 'Afschriftnummer'],
+      cols: { date: 'boekingsdatum', amount: 'bedrag', name: 'naam tegenpartij', account: 'tegenrekening', type: 'transactiecode', desc: 'omschrijving' } },
+  ];
+  // { rows (with a header row), bank (or null) }
+  function prepareBankRows(rows) {
+    if (!rows.length) return { rows, bank: null };
+    const head = rows[0].map(h => String(h).toLowerCase().trim());
+    const named = BANKS.find(b => b.test && b.test(head));
+    if (named) return { rows, bank: named };
+    const plain = BANKS.find(b => b.headerless && b.headerless(rows[0]));
+    if (plain) return { rows: [plain.header.slice(0, Math.max(plain.header.length, rows[0].length))].concat(rows), bank: plain };
+    return { rows, bank: null };
+  }
+  // which column holds what, for a known bank or by guessing from the column names
+  function guessMapping(rows, bank) {
+    const head = rows[0].map(h => String(h).toLowerCase().trim());
+    if (bank) {
+      const at = name => name ? head.indexOf(name) : -1;
+      const c = bank.cols;
+      return { bank: bank.id, date: Math.max(0, at(c.date)), amount: Math.max(0, at(c.amount)), name: at(c.name), desc: at(c.desc), account: at(c.account), type: at(c.type), sign: at(c.sign), fee: at(c.fee), fmt: bank.fmt, skip: bank.skip ? { col: at(bank.skip.col), re: bank.skip.re.source } : null };
+    }
+    const find = (re, not) => head.findIndex((h, k) => re.test(h) && !(not || []).includes(k));
+    const sample = rows.slice(1, 30);
+    const date = find(/date|datum|boekdatum|valuta/), amount = find(/amount|bedrag|betrag|montant|importe/);
+    const name = find(/naam|name|tegenpartij|payee|counterparty|merchant|begunstigde|empf|beneficiar|rekeninghouder/);
+    const desc = find(/omschrijving|description|mededeling|details|notification|verwendungszweck|memo|beschreibung|libell/, [name]);
+    const account = find(/tegenrekening|counter ?account|counterparty account|iban|gegenkonto/, [name, desc]);
+    // prefer a column that names the type (ING: Mutatiesoort) over a short code
+    let type = find(/mutatiesoort|transaction type|buchungstext|transactietype|betaalwijze/, [name, desc, account, amount]);
+    if (type < 0) type = find(/^type|soort|^code/, [name, desc, account, amount]);
+    let sign = find(/af ?\/? ?bij|debit|credit|debet|soll|haben/);
+    if (sign === amount) sign = -1;
+    const fmt = Object.keys(DATE_FORMATS).find(f => date >= 0 && sample.length && sample.every(r => toIso(f, r[date] || ''))) || 'DD-MM-YYYY';
+    return { bank: '', date: Math.max(0, date), amount: Math.max(0, amount), name, desc, account, type, sign, fee: -1, fmt, skip: null };
+  }
+  // the same id as earlier versions gave (they joined name and description), so importing the same file again skips them
+  function txnId(t) { let h = 0; const s = t.date + '|' + t.amount + '|' + (t.name ? [t.name, t.desc].filter(Boolean).join(' · ') : t.desc); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return 't' + (h >>> 0).toString(36) + s.length.toString(36); }
+  function csvRowsToTxns(rows, m) {
+    const out = [];
+    const skipRe = m.skip && m.skip.col >= 0 ? new RegExp(m.skip.re, 'i') : null;
+    const seenIds = {};
+    rows.slice(1).forEach(r => {
+      if (skipRe && skipRe.test(String(r[m.skip.col] || '').trim())) return;   // e.g. a declined card payment
+      const date = toIso(m.fmt, r[m.date] || '');
+      let amount = csvAmount(r[m.amount] || '');
+      if (!date || !Number.isFinite(amount)) return;
+      if (m.sign >= 0) { const sv = String(r[m.sign] || '').trim().toLowerCase(); if (/^(af|debit|debet|d|dr|soll|s|out|-)$/.test(sv)) amount = -Math.abs(amount); else if (/^(bij|credit|c|cr|haben|h|in|\+)$/.test(sv)) amount = Math.abs(amount); }
+      if (m.fee >= 0) { const f = csvAmount(r[m.fee] || ''); if (Number.isFinite(f) && f) amount -= Math.abs(f); }
+      const col = k => k >= 0 ? String(r[k] || '').trim() : '';
+      const t = { date, amount: Math.round(amount * 100) / 100, name: col(m.name).slice(0, 120), desc: col(m.desc).slice(0, 300) };
+      if (col(m.account)) t.account = col(m.account).slice(0, 60);
+      if (col(m.type)) t.type = col(m.type).slice(0, 60);
+      // everything else in the row, by column name
+      const used = new Set([m.date, m.amount, m.sign, m.name, m.desc, m.account, m.type, m.fee]);
+      const extra = {};
+      rows[0].forEach((h, k) => { const v = String(r[k] || '').trim(); if (!used.has(k) && v && h) extra[String(h).slice(0, 40)] = v.slice(0, 200); });
+      if (Object.keys(extra).length) t.extra = extra;
+      // two identical rows (two coffees on the same day) stay two transactions: the second gets #2 (bug found 2026-10-21)
+      const base = txnId(t), k = (seenIds[base] = (seenIds[base] || 0) + 1);
+      t.id = k > 1 ? base + '#' + k : base;
+      out.push(t);
+    });
+    return out;
+  }
+
+  /* ---------- bank transactions: rules that sort them into categories ---------- */
+  // A transaction: { id, date, amount (negative = money out), name (merchant or counterparty), desc, account (theirs), type, extra: {column: value} }
+  const RULE_FIELDS = { any: 'anywhere', name: 'merchant or name', desc: 'description', account: 'account number', type: 'transaction type' };
+  function txnText(t, field) {
+    if (field && field !== 'any') return String(t[field] || '');
+    return [t.name, t.desc, t.account, t.type].concat(Object.values(t.extra || {})).filter(Boolean).join(' ');
+  }
+  const hasNum = v => v !== undefined && v !== null && v !== '' && Number.isFinite(+v);
+  // A rule: { word, field, min, max (amounts without sign), dir: 'in' | 'out' | '', cat }. Every condition that is set must hold.
+  function ruleMatches(r, t) {
+    const w = String(r.word || '').trim().toLowerCase();
+    if (!w && !hasNum(r.min) && !hasNum(r.max) && !r.dir) return false;   // a rule needs at least one condition
+    if (w && !txnText(t, r.field).toLowerCase().includes(w)) return false;
+    const a = Math.abs(num(t.amount));
+    if (hasNum(r.min) && a < +r.min - 1e-9) return false;
+    if (hasNum(r.max) && a > +r.max + 1e-9) return false;
+    if (r.dir === 'in' && !(t.amount > 0)) return false;
+    if (r.dir === 'out' && !(t.amount < 0)) return false;
+    return true;
+  }
+  // the first matching rule wins; a category you picked by hand is never overwritten
+  function categorize(t, rules) {
+    if (t.manual) return t.cat || '';
+    const r = (rules || []).find(x => ruleMatches(x, t));
+    return r ? r.cat : (t.amount > 0 ? 'Income' : '');
+  }
+  function describeRule(r) {
+    const parts = [];
+    if (String(r.word || '').trim()) parts.push(`“${String(r.word).trim()}”` + (r.field && r.field !== 'any' ? ` in ${RULE_FIELDS[r.field] || r.field}` : ''));
+    if (r.dir) parts.push(r.dir === 'in' ? 'money in' : 'money out');
+    if (hasNum(r.min) && hasNum(r.max)) parts.push(`${+r.min} to ${+r.max}`);
+    else if (hasNum(r.min)) parts.push(`${+r.min} or more`);
+    else if (hasNum(r.max)) parts.push(`up to ${+r.max}`);
+    return parts.join(', ') + ` → ${r.cat}`;
+  }
+
+  /* ---------- people: money between you and others (optional feature) ---------- */
+  // { contacts: [{ id, name, note }], entries: [{ id, contact, date, amount (> 0), dir: 'gave' | 'got', note }] }
+  // "gave": you paid or lent them money; "got": they paid or lent you money (or paid you back).
+  function normPeople(p) {
+    p = p && typeof p === 'object' ? p : {};
+    const contacts = (Array.isArray(p.contacts) ? p.contacts : []).filter(c => c && c.id && String(c.name || '').trim()).map(c => ({ id: String(c.id), name: String(c.name).trim().slice(0, 60), note: String(c.note || '').slice(0, 200) }));
+    const ids = new Set(contacts.map(c => c.id));
+    const entries = (Array.isArray(p.entries) ? p.entries : []).filter(e => e && e.id && ids.has(e.contact) && DATE_RE.test(e.date || '') && num(e.amount) > 0 && (e.dir === 'gave' || e.dir === 'got'))
+      .map(e => ({ id: String(e.id), contact: e.contact, date: e.date, amount: Math.round(num(e.amount) * 100) / 100, dir: e.dir, note: String(e.note || '').slice(0, 200) }));
+    return { contacts, entries };
+  }
+  // per person: what you gave, what you got, and the balance (positive: they owe you; negative: you owe them)
+  function peopleBalances(p) {
+    const P = normPeople(p);
+    return P.contacts.map(c => {
+      const es = P.entries.filter(e => e.contact === c.id);
+      const gave = es.filter(e => e.dir === 'gave').reduce((a, e) => a + e.amount, 0);
+      const got = es.filter(e => e.dir === 'got').reduce((a, e) => a + e.amount, 0);
+      const last = es.map(e => e.date).sort().pop() || '';
+      return { contact: c, gave: Math.round(gave * 100) / 100, got: Math.round(got * 100) / 100, balance: Math.round((gave - got) * 100) / 100, count: es.length, last };
+    });
+  }
+
+  /* ---------- change history (an event log) ---------- */
+  // Every saved change is one event: the paths that changed, each with its value before and after.
+  // Replaying events forwards rebuilds the plan; replaying them backwards undoes them.
+  // A plan is flattened into paths:
+  //   s/<key>            main plan setting           i/<id>              main plan item
+  //   c/<id>             scenario name, color, order c/<id>/s/<key>, c/<id>/i/<item id>  inside a scenario
+  //   t/<id>             bank transaction            r                   bank rules
+  //   pc/<id>            a person (People)           pe/<id>             money given to or received from a person
+  //   n/<id>             a quick note                b/<id>              a banner
+  //   d/<id>             a dashboard, with its charts and its place in the list (o)
+  const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  function flattenPlan(p) {
+    const f = {};
+    const st = p.settings || {};
+    Object.keys(st).forEach(k => { f['s/' + k] = clone(st[k]); });
+    (p.items || []).forEach(it => { f['i/' + it.id] = clone(it); });
+    (p.scenarios || []).forEach((s, o) => {
+      f['c/' + s.id] = { name: s.name, color: s.color, o };
+      Object.keys(s.settings || {}).forEach(k => { f['c/' + s.id + '/s/' + k] = clone(s.settings[k]); });
+      (s.items || []).forEach(it => { f['c/' + s.id + '/i/' + it.id] = clone(it); });
+    });
+    const a = p.actuals || {};
+    (a.txns || []).forEach(t => { f['t/' + t.id] = clone(t); });
+    if (a.rules && a.rules.length) f.r = clone(a.rules);
+    if (a.ignore && a.ignore.length) f.ri = clone(a.ignore);
+    const pp = p.people || {};
+    (pp.contacts || []).forEach(c => { f['pc/' + c.id] = clone(c); });
+    (pp.entries || []).forEach(e => { f['pe/' + e.id] = clone(e); });
+    (p.notes || []).forEach(n => { f['n/' + n.id] = clone(n); });
+    (p.banners || []).forEach(b => { f['b/' + b.id] = clone(b); });
+    (p.dashboards || []).forEach((d, o) => { f['d/' + d.id] = Object.assign(clone(d), { o }); });
+    (p.bookmarks || []).forEach(k => { f['bk/' + k.id] = clone(k); });
+    return f;
+  }
+  function unflattenPlan(f) {
+    const p = { settings: {}, items: [], scenarios: [], actuals: { txns: [], rules: [] }, people: { contacts: [], entries: [] }, notes: [], banners: [], dashboards: [], bookmarks: [] };
+    const sc = {};
+    Object.keys(f).forEach(path => {
+      const v = clone(f[path]), seg = path.split('/');
+      if (seg[0] === 's') p.settings[seg[1]] = v;
+      else if (seg[0] === 'i') p.items.push(v);
+      else if (seg[0] === 't') p.actuals.txns.push(v);
+      else if (seg[0] === 'r') p.actuals.rules = v;
+      else if (seg[0] === 'ri') p.actuals.ignore = v;
+      else if (seg[0] === 'pc') p.people.contacts.push(v);
+      else if (seg[0] === 'pe') p.people.entries.push(v);
+      else if (seg[0] === 'n') p.notes.push(v);
+      else if (seg[0] === 'b') p.banners.push(v);
+      else if (seg[0] === 'd') p.dashboards.push(v);
+      else if (seg[0] === 'bk') p.bookmarks.push(v);
+      else if (seg[0] === 'c') {
+        const s = sc[seg[1]] = sc[seg[1]] || { id: seg[1], settings: {}, items: [] };
+        if (seg.length === 2) { s.name = v.name; if (v.color) s.color = v.color; s.o = v.o; }
+        else if (seg[2] === 's') s.settings[seg[3]] = v;
+        else s.items.push(v);
+      }
+    });
+    // a scenario only exists while its name entry does
+    p.dashboards = p.dashboards.sort((a, b) => (a.o || 0) - (b.o || 0)).map(d => { delete d.o; return d; });
+    p.scenarios = Object.values(sc).filter(s => s.name != null).sort((a, b) => (a.o || 0) - (b.o || 0)).map(s => { delete s.o; return s; });
+    return p;
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function diffPlans(before, after) {
+    const out = [];
+    const keys = new Set(Object.keys(before).concat(Object.keys(after)));
+    keys.forEach(p => { if (!same(before[p], after[p])) out.push({ p, b: clone(before[p]), a: clone(after[p]) }); });
+    return out;
+  }
+  // dir 'after' replays the changes, 'before' undoes them
+  function applyChanges(flat, changes, dir) {
+    const f = Object.assign({}, flat);
+    changes.forEach(ch => { const v = dir === 'before' ? ch.b : ch.a; if (v === undefined) delete f[ch.p]; else f[ch.p] = clone(v); });
+    return f;
+  }
+  // the plan as it was right after event `index` (-1: before the first logged event), from the current plan
+  function planAt(flatNow, log, index) {
+    let f = flatNow;
+    for (let k = log.length - 1; k > index; k--) f = applyChanges(f, log[k].ch, 'before');
+    return f;
+  }
+  // An older event can be undone on its own only when nothing after it changed any of the same things;
+  // otherwise undoing it would also wipe out those later changes (use "restore to here" instead).
+  function canUndoAlone(log, k) {
+    if (!log[k]) return false;
+    const paths = new Set(log[k].ch.map(c => c.p));
+    return log.slice(k + 1).every(ev => ev.ch.every(c => !paths.has(c.p)));
+  }
+  // the plan with only event k undone
+  function undoOne(flatNow, log, k) {
+    return canUndoAlone(log, k) ? applyChanges(flatNow, log[k].ch, 'before') : null;
+  }
+  const KIND_WORDS = { income: 'income', expense: 'regular cost', loan: 'loan', debt: 'debt', once: 'one-time item', saving: 'savings transfer', goal: 'savings goal', event: 'event' };
+  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done' };
+  const SETTING_WORDS = { openingCurrent: 'current account', openingSavings: 'savings', buffer: 'safety buffer', startMonth: 'start date', startDay: 'start date', horizon: 'months to show', currency: 'currency', locale: 'number format', pots: 'budget pots', categories: 'categories' };
+  const fmtNum = v => typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null || v === '' ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v);
+  const nameOf = (ch, key) => { const v = ch.a || ch.b || {}; return v[key] || ''; };
+  // One line in plain words for a group of changes (the app adds the time and the buttons)
+  function describeChanges(changes, ctx) {   // ctx: the flattened plan after the changes, for names that didn't change
+    if (!changes.length) return 'No changes';
+    // a check-in also moves loan balances, goal progress and yearly increases along: that is part of it
+    const ck = changes.find(ch => ch.p === 's/history' && (ch.a || []).length > (ch.b || []).length);
+    if (ck) {
+      const e = ck.a[ck.a.length - 1];
+      return `Checked in for ${e.date}` + (e.planned ? ` (${e.actualTotal - e.plannedTotal >= 0 ? '+' : '−'}${fmtNum(Math.abs(e.actualTotal - e.plannedTotal))} compared with the plan)` : '');
+    }
+    const parts = [];
+    const groupBy = pre => changes.filter(ch => pre(ch.p));
+    // scenarios first: created or deleted scenarios carry all their items with them
+    const scMeta = groupBy(p => /^c\/[^/]+$/.test(p));
+    const scGone = new Set(), scNew = new Set();
+    scMeta.forEach(ch => {
+      const id = ch.p.slice(2), nm = nameOf(ch, 'name');
+      if (!ch.b) { scNew.add(id); parts.push(`Created scenario “${nm}”`); }
+      else if (!ch.a) { scGone.add(id); parts.push(`Deleted scenario “${nm}”`); }
+      else if (ch.b.name !== ch.a.name) parts.push(`Renamed scenario “${ch.b.name}” to “${ch.a.name}”`);
+      else if (ch.b.color !== ch.a.color) parts.push(`Changed the color of “${nm}” to ${ch.a.color}`);
+      else parts.push('Reordered scenarios');
+    });
+    const itemText = (list, where) => {
+      if (!list.length) return;
+      if (list.length > 3) { parts.push(`${where}Changed ${list.length} items`); return; }
+      list.forEach(ch => {
+        const it = ch.a || ch.b, kw = KIND_WORDS[it.kind] || 'item';
+        if (!ch.b) parts.push(`${where}Added ${kw} “${it.name || 'untitled'}”`);
+        else if (!ch.a) parts.push(`${where}Deleted ${kw} “${it.name || 'untitled'}”`);
+        else {
+          // a missing field and its default mean the same (saving the dialog fills in defaults)
+          const planStart = ctx && (ctx[ch.p.replace(/i\/[^/]+$/, 's/startMonth')]);
+          const blank = (k, v) => v === undefined || v === null || v === '' || (v === false && k !== 'active') || (k === 'active' && v === true) || (k === 'every' && +v === 1) || (k === 'start' && v === planStart) || (Array.isArray(v) && !v.length);
+          const keys = Array.from(new Set(Object.keys(ch.b).concat(Object.keys(ch.a)))).filter(k => k !== 'updatedAt' && !same(ch.b[k], ch.a[k]) && !(blank(k, ch.b[k]) && blank(k, ch.a[k])));
+          if (keys.length === 1 && keys[0] === 'active') { parts.push(`${where}${ch.a.active === false ? 'Switched off' : 'Switched on'} “${it.name}”`); return; }
+          const words = keys.map(k => { const w = FIELD_WORDS[k] || k; return (typeof ch.b[k] === 'number' || typeof ch.a[k] === 'number') && keys.length <= 2 ? `${w} ${fmtNum(ch.b[k])} → ${fmtNum(ch.a[k])}` : w; });
+          parts.push(`${where}Changed “${ch.b.name || it.name}”${words.length ? ': ' + words.join(', ') : ''}`);
+        }
+      });
+    };
+    itemText(groupBy(p => p.startsWith('i/')), '');
+    const settingsText = (list, where) => {
+      list = list.filter(ch => !/\/example$/.test(ch.p));   // an internal flag, not something you changed
+      if (!list.length) return;
+      const hist = list.find(ch => ch.p.endsWith('/history') || ch.p === 's/history');
+      if (hist && (hist.a || []).length > (hist.b || []).length) { parts.push(`${where}Checked in for ${hist.a[hist.a.length - 1].date}`); return; }
+      const words = Array.from(new Set(list.map(ch => SETTING_WORDS[ch.p.split('/').pop()] || ch.p.split('/').pop()).filter(w => w !== 'example')));
+      if (!words.length) return;
+      const one = list.length === 1 && (typeof list[0].a === 'number' || typeof list[0].b === 'number');
+      parts.push(`${where}Changed ${words.join(', ')}${one ? ` from ${fmtNum(list[0].b)} to ${fmtNum(list[0].a)}` : ''}`);
+    };
+    settingsText(groupBy(p => p.startsWith('s/')), '');
+    // inside scenarios that still exist and weren't just created
+    const scIds = Array.from(new Set(changes.map(ch => (ch.p.match(/^c\/([^/]+)\//) || [])[1]).filter(Boolean)));
+    scIds.filter(id => !scGone.has(id) && !scNew.has(id)).forEach(id => {
+      const meta = changes.find(ch => ch.p === 'c/' + id);
+      const known = ctx && ctx['c/' + id];
+      const where = `In “${meta ? nameOf(meta, 'name') : known ? known.name : 'a scenario'}”: `;
+      itemText(groupBy(p => p.startsWith('c/' + id + '/i/')), where);
+      settingsText(groupBy(p => p.startsWith('c/' + id + '/s/')), where);
+    });
+    const tx = groupBy(p => p.startsWith('t/'));
+    if (tx.length) {
+      const added = tx.filter(ch => !ch.b).length, removed = tx.filter(ch => !ch.a).length, changed = tx.length - added - removed;
+      if (added) parts.push(`Imported ${added} bank ${added === 1 ? 'transaction' : 'transactions'}`);
+      if (removed) parts.push(`Removed ${removed} bank ${removed === 1 ? 'transaction' : 'transactions'}`);
+      if (changed === 1 && !added && !removed) { const ch = tx.find(c => c.a && c.b); parts.push(`Set the category of “${ch.a.desc}” to ${ch.a.cat || 'none'}`); }
+      else if (changed) parts.push(`Changed ${changed} bank transactions`);
+    }
+    if (changes.some(ch => ch.p === 'r')) parts.push('Changed bank rules');
+    if (changes.some(ch => ch.p === 'ri')) parts.push('Changed which bank payments are regular');
+    // People
+    const who = id => { const fromCh = changes.find(ch => ch.p === 'pc/' + id); const c = fromCh ? (fromCh.a || fromCh.b) : ctx && ctx['pc/' + id]; return c ? c.name : 'someone'; };
+    groupBy(p => p.startsWith('pc/')).forEach(ch => { const n = nameOf(ch, 'name'); parts.push(!ch.b ? `Added ${n} to People` : !ch.a ? `Removed ${n} from People` : `Changed ${n} in People`); });
+    groupBy(p => p.startsWith('n/')).forEach(ch => { const t = String((ch.a || ch.b || {}).text || '').slice(0, 40); parts.push(!ch.b ? `Wrote a quick note “${t}”` : !ch.a ? `Removed the quick note “${t}”` : `Changed the quick note “${t}”`); });
+    groupBy(p => p.startsWith('b/')).forEach(ch => { const t = String((ch.a || ch.b || {}).text || '').slice(0, 40); parts.push(!ch.b ? `Added the banner “${t}”` : !ch.a ? `Removed the banner “${t}”` : `Changed the banner “${t}”`); });
+    groupBy(p => p.startsWith('d/')).forEach(ch => { const n = String((ch.a || ch.b || {}).name || 'Dashboard').slice(0, 40); parts.push(!ch.b ? `Made the dashboard “${n}”` : !ch.a ? `Removed the dashboard “${n}”` : `Changed the dashboard “${n}”`); });
+    groupBy(p => p.startsWith('bk/')).forEach(ch => { const k = ch.a || ch.b || {}; const t = String(k.label || '').slice(0, 40) || (k.month || '') + (k.day ? '-' + String(k.day).padStart(2, '0') : ''); parts.push(!ch.b ? `Added the bookmark “${t}”` : !ch.a ? `Removed the bookmark “${t}”` : `Changed the bookmark “${t}”`); });
+    groupBy(p => p.startsWith('pe/')).forEach(ch => {
+      const e = ch.a || ch.b, how = e.dir === 'gave' ? 'given to' : 'received from';
+      parts.push(!ch.b ? `Noted ${fmtNum(e.amount)} ${how} ${who(e.contact)}` : !ch.a ? `Removed ${fmtNum(e.amount)} ${how} ${who(e.contact)}` : `Changed money ${how} ${who(e.contact)}`);
+    });
+    if (!parts.length) return 'Small changes';
+    return parts.length > 3 ? parts.slice(0, 3).join('; ') + `; and ${parts.length - 3} more` : parts.join('; ');
+  }
+  // Add an event to the log. A change to exactly the same things within two minutes (like typing a number) joins
+  // the previous event; when that brings everything back to how it was, the event disappears.
+  function addEvent(log, ev, max, ctx) {
+    const out = log.slice();
+    const last = out[out.length - 1];
+    const key = chs => chs.map(c => c.p).sort().join('\n');
+    // only settings typed into a field join up; saving an item is always its own step
+    const typed = chs => chs.every(c => /^(s|c\/[^/]+\/s)\//.test(c.p));
+    if (last && !last.label && !ev.label && typed(ev.ch) && key(last.ch) === key(ev.ch) && Date.parse(ev.at) - Date.parse(last.at) <= 120000) {
+      const ch = last.ch.map(c => ({ p: c.p, b: c.b, a: ev.ch.find(x => x.p === c.p).a })).filter(c => !same(c.b, c.a));
+      out.pop();
+      if (ch.length) out.push(Object.assign({}, last, { at: ev.at, ch, text: describeChanges(ch, ctx) }));
+    } else out.push(ev);
+    return out.slice(-(max || 200));
+  }
+
+  /* ---------- quick notes and banners ---------- */
+  // a note: { id, text, at } (at: when it was written). Empty notes are dropped.
+  function normNotes(arr) {
+    return (Array.isArray(arr) ? arr : []).filter(n => n && n.id && String(n.text || '').trim())
+      .map(n => ({ id: String(n.id), text: String(n.text).slice(0, 2000), at: typeof n.at === 'string' ? n.at : '' }));
+  }
+  // a banner: { id, text, tone, pages, on } (tone: info, good, warn, crit; pages: [] means every page; on: false hides it)
+  const BANNER_TONES = ['info', 'good', 'warn', 'crit'];
+  function normBanners(arr) {
+    return (Array.isArray(arr) ? arr : []).filter(b => b && b.id && String(b.text || '').trim())
+      .map(b => ({ id: String(b.id), text: String(b.text).slice(0, 300), tone: BANNER_TONES.includes(b.tone) ? b.tone : 'info', pages: Array.isArray(b.pages) ? b.pages.filter(p => typeof p === 'string').slice(0, 20) : [], on: b.on !== false }));
+  }
+  // a bookmark: { id, month: 'YYYY-MM', day?: 1..31, label? } (a day or a whole month you jump back to). At most 50,
+  // sorted by date (a month alone before the days of that month); bad ones are dropped.
+  const MAX_BOOKMARKS = 50;
+  function normBookmarks(arr) {
+    const seen = new Set(), out = [];
+    (Array.isArray(arr) ? arr : []).forEach(b => {
+      if (!b || typeof b !== 'object' || !b.id || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(b.month || ''))) return;
+      const id = String(b.id);
+      if (seen.has(id)) return;
+      const k = { id, month: b.month };
+      const d = Math.floor(+b.day);
+      if (d >= 1 && d <= 31) k.day = d;
+      const label = String(b.label == null ? '' : b.label).trim().slice(0, 40);
+      if (label) k.label = label;
+      seen.add(id); out.push(k);
+    });
+    out.sort((a, b) => a.month < b.month ? -1 : a.month > b.month ? 1 : (a.day || 0) - (b.day || 0));
+    return out.slice(0, MAX_BOOKMARKS);
+  }
+  // the banners to show on a page
+  const bannersFor = (banners, page) => normBanners(banners).filter(b => b.on && (!b.pages.length || b.pages.includes(page)));
+
+  /* ---------- where a number comes from (Ctrl+Shift+click on a number) ---------- */
+  // spec: { what, i, day, id, group, groups }
+  //   balances at the end of month i (or of day `day`): 'cur', 'sav', 'pots', 'pot' (with id), 'total'
+  //   money in month i: 'in', 'out', 'aside', 'left', 'groups' (rows of the given groups)
+  //   one item in month i: 'item' (with id and, for an item with two rows, group)
+  // Returns { name, subject, title, start: { label, amount } | null, lines: [{ label, note, amount, after, day, x }],
+  // total: { label, amount }, shown, runLabel, undated: [{ label, note, amount }] }:
+  //   name      what the window is called, one per kind of number ("End-of-month total balance breakdown")
+  //   subject   the pot or item it is about, if any
+  //   start plus the lines is the total; `after` is the balance (or running total) after each line, in that order
+  //   shown     the number on screen it should match; x a spec to explain a line
+  //   undated   money in or out with no date at all: it counts in no month, so it is listed apart and not added
+  const GROUP_WORDS = { income: 'income', extra: 'one-time income', costs: 'regular cost', budget: 'into a budget pot', loans: 'loan payment', debts: 'debt payment', spend: 'one-time spending', saved: 'set aside' };
+  // the name of each breakdown: [at the end of the month, on a chosen day]
+  const BREAKDOWN_NAMES = {
+    total: ['End-of-month total balance breakdown', 'Day-end total balance breakdown'],
+    cur: ['End-of-month current account breakdown', 'Day-end current account breakdown'],
+    sav: ['End-of-month savings breakdown', 'Day-end savings breakdown'],
+    pots: ['End-of-month budget pots breakdown', 'Day-end budget pots breakdown'],
+    pot: ['End-of-month budget pot breakdown', 'Day-end budget pot breakdown'],
+    in: ['Money in breakdown'], out: ['Money out breakdown'], aside: ['Set aside breakdown'], groups: ['Group total breakdown'],
+    net: ['In minus out breakdown'], left: ['Left over breakdown'], item: ['Item amount breakdown'], debt: ['Debt remaining breakdown'],
+  };
+  const BALANCE_KINDS = ['total', 'cur', 'sav', 'pots', 'pot'];
+  function explain(c, spec) {
+    const out = explainSteps(c, spec);
+    if (!out) return null;
+    const names = BREAKDOWN_NAMES[spec.what];
+    out.name = names[spec.day && names[1] ? 1 : 0];
+    out.runLabel = BALANCE_KINDS.includes(spec.what) ? 'Balance' : 'Running total';
+    let run = out.start ? out.start.amount : 0;
+    out.lines.forEach(l => { run += l.amount; l.after = run; });
+    out.undated = undatedFor(c, spec);
+    if (!out.apart) out.apart = null;
+    return out;
+  }
+  // money with no date at all that would land in this number if it had one; signed like the lines of that number
+  function undatedFor(c, spec) {
+    const sign = u => u.group === 'extra' ? 1 : -1;
+    const pick = {
+      total: u => sign(u), cur: u => u.acct === 'current' ? sign(u) : 0, left: u => u.acct === 'current' ? sign(u) : 0,
+      sav: u => u.acct === 'savings' ? sign(u) : 0, pots: u => u.acct.startsWith('pot:') ? sign(u) : 0, pot: u => u.acct === 'pot:' + spec.id ? sign(u) : 0,
+      in: u => u.group === 'extra' ? 1 : 0, out: u => u.group !== 'extra' ? 1 : 0, net: u => sign(u),
+    }[spec.what];
+    if (!pick) return [];
+    return (c.undated || []).map(u => ({ u, s: pick(u) })).filter(p => p.s)
+      .map(({ u, s }) => ({ label: u.item.name || 'Untitled', note: [GROUP_WORDS[u.group] || '', u.group === 'debts' ? 'no payment date' : 'no date'].filter(Boolean).join(', '), amount: s * u.amount }));
+  }
+  function explainSteps(c, spec) {
+    const i = spec.i, mi = c.S + i;
+    if (!(i >= 0 && i < c.H)) return null;
+    const run = runningFor(c, i), dim = run.dim, d = spec.day ? Math.min(spec.day, dim) : 0, upTo = d || dim;
+    const share = e => e.day ? (e.day <= upTo ? 1 : 0) : run.frac(upTo);
+    const spreadNote = e => {
+      if (e.day) return '';
+      const days = dim - run.d0, done = Math.max(0, Math.min(days, upTo - run.d0));
+      return done === days ? `spread over the ${days} days` : `spread: ${done} of ${days} days so far`;
+    };
+    const itemX = e => ({ what: 'item', i, id: e.item.id, group: e.group });
+    // no day: counted on the 1st (or the last day), or spread over the month
+    const dayNote = e => e.nodate ? 'no day set' : e.day ? '' : 'no day, spread over the month';
+    const out = { title: '', subject: '', start: null, lines: [], total: null, shown: null };
+    const balance = (key, startVal, shown, title, filter) => {
+      out.title = title;
+      out.start = { label: i === 0 ? 'Your starting balance' : 'End of last month', amount: startVal, day: i === 0 ? c.sd : 0 };
+      let sum = startVal;
+      // in the order they happen: by day, then what is spread over the month (or has no day) at the end
+      run.rows.filter(e => e.day).concat(run.rows.filter(e => !e.day)).forEach(e => {
+        if (filter && !filter(e)) return;
+        const eff = e[key], part = share(e);
+        if (!eff || !part) return;
+        const amount = eff * part;
+        sum += amount;
+        out.lines.push({ label: e.name, note: [GROUP_WORDS[e.group] || '', e.nodate ? 'no day set' : '', spreadNote(e)].filter(Boolean).join(', '), amount, day: e.day, group: e.group, x: itemX(e) });
+      });
+      out.total = { label: d ? 'At the end of the day' : 'End of the month', amount: sum };
+      out.shown = shown;
+    };
+    const at = d ? balanceAt(run, d) : null;
+    switch (spec.what) {
+      case 'cur': balance('cur', run.startCur, at ? at.cur : c.current[i], 'Current account'); break;
+      case 'sav': balance('sav', run.startSav, at ? at.sav : c.savings[i], 'Savings'); break;
+      case 'pots': balance('pot', run.startPot, at ? at.pot : c.potTotal[i], 'Budget pots'); break;
+      case 'pot': {
+        const pt = c.pots.find(p => p.id === spec.id);
+        if (!pt) return null;
+        out.subject = pt.name;
+        const st = i === 0 ? num((c.openPotMap || {})[pt.id]) : c.potBal[pt.id][i - 1];
+        balance('pot', st, d ? null : c.potBal[pt.id][i], pt.name + ' (budget pot)', e => e.acct === 'pot:' + pt.id);
+        break;
+      }
+      case 'total': {
+        out.title = 'Total balance';
+        const part = (what, label) => { const x = explain(c, { what, i, day: spec.day }); return { label, note: 'its own steps: click', amount: x.total.amount, x: { what, i, day: spec.day } }; };
+        out.lines = [part('cur', 'Current account'), part('sav', 'Savings')];
+        if (c.pots.length) out.lines.push(part('pots', 'Budget pots'));
+        out.total = { label: d ? 'Total at the end of the day' : 'Total at the end of the month', amount: out.lines.reduce((a, l) => a + l.amount, 0) };
+        out.shown = at ? at.total : c.total[i];
+        break;
+      }
+      case 'in': case 'out': case 'aside': case 'groups': {
+        const groups = spec.what === 'in' ? ['income', 'extra'] : spec.what === 'out' ? ['costs', 'loans', 'debts', 'spend'] : spec.what === 'aside' ? ['saved', 'budget'] : (spec.groups || []);
+        out.title = spec.what === 'in' ? 'Money in' : spec.what === 'out' ? 'Money out' : spec.what === 'aside' ? 'Set aside' : 'Total';
+        run.rows.filter(e => groups.includes(e.group)).forEach(e => out.lines.push({ label: e.name, note: [GROUP_WORDS[e.group] || '', e.acct && e.acct !== 'current' ? (e.acct === 'savings' ? 'from savings' : 'from a budget pot') : '', dayNote(e)].filter(Boolean).join(', '), amount: e.amt, day: e.day, group: e.group, x: itemX(e) }));
+        out.total = { label: 'Total this month', amount: out.lines.reduce((a, l) => a + l.amount, 0) };
+        out.shown = spec.what === 'in' ? c.totalIn[i] : spec.what === 'out' ? c.totalOut[i] : spec.what === 'aside' ? c.setAside[i] : out.total.amount;
+        break;
+      }
+      case 'net': {
+        out.title = 'Money in minus money out';
+        run.rows.forEach(e => {
+          const sign = e.group === 'income' || e.group === 'extra' ? 1 : ['costs', 'loans', 'debts', 'spend'].includes(e.group) ? -1 : 0;
+          if (sign) out.lines.push({ label: e.name, note: [GROUP_WORDS[e.group] || '', dayNote(e)].filter(Boolean).join(', '), amount: sign * e.amt, day: e.day, group: e.group, x: itemX(e) });
+        });
+        out.total = { label: 'In minus out this month', amount: out.lines.reduce((a, l) => a + l.amount, 0) };
+        out.shown = c.totalIn[i] - c.totalOut[i];
+        break;
+      }
+      case 'debt': {
+        // what is still owed at the end of the month, per loan and debt; loans left out of debt totals apart
+        out.title = 'Debt remaining';
+        (c.debtLines || []).forEach(dl => { const b = dl.bal[i] || 0; if (b > 0.005) out.lines.push({ label: dl.item.name || 'Untitled', note: dl.item.kind === 'loan' ? 'loan' : 'debt', amount: b }); });
+        out.lines.sort((a, b) => b.amount - a.amount);
+        out.total = { label: 'Debt remaining at the end of the month', amount: out.lines.reduce((a, l) => a + l.amount, 0) };
+        out.shown = c.debt[i];
+        const apart = (c.excludedLines || []).map(x => ({ label: x.item.name || 'Untitled', note: x.item.kind === 'debt' ? 'debt' : 'loan', amount: x.bal[i] || 0 })).filter(x => x.amount > 0.005);
+        if (apart.length) out.apart = { title: 'Not counted: left out of debt totals', note: 'Loans and debts you marked “Leave out of debt totals”, like a mortgage. You still owe them; Net worth counts them.', rows: apart };
+        break;
+      }
+      case 'left': {
+        out.title = 'Left over';
+        run.rows.forEach(e => { if (e.cur) out.lines.push({ label: e.name, note: [GROUP_WORDS[e.group] || '', dayNote(e)].filter(Boolean).join(', '), amount: e.cur, day: e.day, group: e.group, x: itemX(e) }); });
+        out.total = { label: 'Left in your current account this month', amount: out.lines.reduce((a, l) => a + l.amount, 0) };
+        out.shown = c.leftover[i];
+        break;
+      }
+      case 'item': {
+        const r = c.rows.find(x => x.item.id === spec.id && (!spec.group || x.group === spec.group));
+        if (!r) return null;
+        const it = r.item, v = r.values[i];
+        out.title = it.name || 'Item';
+        out.subject = out.title;
+        const L = (label, amount, note, base) => out.lines.push({ label, amount, note: note || '', base });   // base: an amount the note is about (the app formats it)
+        let sum = 0;
+        if (it.kind === 'income' || it.kind === 'expense' || it.kind === 'saving') {
+          const known = yearAmountsOf(it), base = num(it.amount), full = v ? amountAt(it, mi, c.S) : 0;
+          if (!v) { L('Not due this month', 0, scheduleNote(it)); }
+          else {
+            const t = (Math.round(num(it.growthMonth)) || 1) - 1, priceYear = (mi % 12) >= t ? Math.floor(mi / 12) : Math.floor(mi / 12) - 1;
+            const k = known.filter(x => x.year <= priceYear).pop();
+            const start = k ? k.amount : base;
+            L(k ? `Known amount for ${k.year}` : 'The amount you entered', start, scheduleNote(it)); sum += start;
+            if (Math.abs(full - start) > 0.005) { const g = num(it.growth); L(`Yearly increase of ${g}%`, full - start, k ? `${priceYear - k.year} times since ${k.year}` : 'each year after the plan start'); sum += full - start; }
+            if (Math.abs(v - full) > 0.005) { L(`Only what's still to come from day ${c.sd}`, v - full, 'the plan starts after the 1st; the rest is already in your starting balance'); sum += v - full; }
+          }
+        } else if (it.kind === 'loan') {
+          const s = c.info[it.id] || {};
+          const prev = i === 0 || !s.bal ? s.startBal : s.bal[i - 1], pay = (s.pay || [])[i] || 0, extra = extraAt(it, mi);
+          const interest = it.mode === 'until' ? 0 : Math.max(0, num(prev) * num(it.rate) / 1200);
+          if (!pay) L('No payment this month', 0);
+          else {
+            if (interest > 0.005) { L(`Interest: ${num(it.rate)}% a year on what is still owed`, Math.min(interest, pay), 'still owed:', num(prev)); sum += Math.min(interest, pay); }
+            const principal = pay - Math.min(interest, pay) - Math.min(extra, pay);
+            if (Math.abs(principal) > 0.005) { L('Repayment', principal); sum += principal; }
+            if (extra > 0.005) { L('Extra repayment', Math.min(extra, pay)); sum += Math.min(extra, pay); }
+            if (Math.abs(v - pay) > 0.005) { L(`Only what's still to come from day ${c.sd}`, v - pay); sum += v - pay; }
+          }
+        } else if (it.kind === 'debt') {
+          const parts = it.plan === 'split' ? Math.max(1, Math.round(num(it.parts))) : 1;
+          if (it.ownDay) L('A payment you planned', v);
+          else L(parts > 1 ? `${num(it.amount)} paid in ${parts} parts` : 'The amount you owe, paid in one go', v); sum += v;
+        } else if (it.virtual && it.target != null && !(num(it.amount) > 0)) {
+          // a goal spent at its deadline: what it saved (found in a review, 2026-11-05: it showed €0 and a made-up step)
+          L('What the goal saved, spent at its deadline', v); sum += v;
+        } else if (it.kind === 'once' || it.virtual) {
+          const a = num(it.amount);
+          L(it.loanIn ? 'The loan money coming in' : it.src ? 'Cost of the event' : 'The amount you entered', a); sum += a;
+          if (Math.abs(v - a) > 0.005) { L(`Only what's still to come from day ${c.sd}`, v - a); sum += v - a; }
+        } else { L(GROUP_WORDS[r.group] || 'This month', v); sum += v; }
+        out.total = { label: 'This month', amount: sum };
+        out.shown = v;
+        break;
+      }
+      default: return null;
+    }
+    return out;
+  }
+  function scheduleNote(it) {
+    const months = payMonthsOf(it), every = EVERY[it.every] ? +it.every : 1;
+    const when = months.length ? 'paid in ' + months.length + ' months of the year' : (EVERY[every] || 'Monthly').toLowerCase();
+    return [when, dayOf(it) ? 'on day ' + dayOf(it) : ''].filter(Boolean).join(', ');
+  }
+
+  /* ---------- regular payments in your bank transactions, to add to the plan ---------- */
+  // A name as it repeats: lowercase, without numbers (invoice and card numbers change each month) and punctuation.
+  const payeeKey = s => String(s || '').toLowerCase().replace(/\d+/g, ' ').replace(/[^a-zà-ÿ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Payments that come back every month for about the same amount (at least 3 months in a row, at most a month
+  // skipped), that aren't in the plan yet and that you didn't wave away (ignore: their keys).
+  // Returns [{ key, name, dir: 'in' | 'out', amount (the usual one), day (the usual day), months, last, category }].
+  function recurringPayments(txns, rules, items, ignore) {
+    const groups = new Map();
+    (txns || []).forEach(t => {
+      const nm = payeeKey(t.name || t.desc);
+      if (!nm || !(Math.abs(+t.amount) > 0) || !DATE_RE.test(t.date || '')) return;
+      const key = (t.amount < 0 ? 'out:' : 'in:') + nm;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t);
+    });
+    const have = (items || []).map(it => payeeKey(it.name)).filter(n => n.length >= 3);
+    const skip = new Set(ignore || []), out = [];
+    groups.forEach((list, key) => {
+      if (skip.has(key)) return;
+      const months = [...new Set(list.map(t => t.date.slice(0, 7)))].sort();
+      if (months.length < 3 || list.length > months.length * 1.5) return;   // about once a month
+      const idx = months.map(m => mIdx(m));
+      if (idx.slice(1).some((v, k) => v - idx[k] > 2)) return;              // in a row, at most a month skipped
+      const amts = list.map(t => Math.abs(+t.amount)).sort((a, b) => a - b), usual = amts[Math.floor(amts.length / 2)];
+      if (amts[0] < usual * 0.8 || amts[amts.length - 1] > usual * 1.25) return;   // about the same each time
+      const nm = key.slice(key.indexOf(':') + 1);
+      if (have.some(h => h.includes(nm) || nm.includes(h))) return;           // already in the plan
+      const days = list.map(t => +t.date.slice(8, 10)).sort((a, b) => a - b), last = list.slice().sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      out.push({ key, name: String(last.name || last.desc || nm).slice(0, 80), dir: key.startsWith('in:') ? 'in' : 'out', amount: Math.round(usual * 100) / 100, day: days[Math.floor(days.length / 2)], months: months.length, last: last.date, category: categorize(last, rules) || '' });
+    });
+    return out.sort((a, b) => b.months - a.months || b.amount - a.amount);
+  }
+
+  /* ---------- money rhythm: the days of the month most money comes in and goes out ---------- */
+  // Over the next months of the plan (from month i, at most 12), the dated money in and out by day of the month; the
+  // busiest day is where a 3-day window around it holds the most, so "around the 24th" means most money lands then.
+  // Money spread over the month (no day) has no day and isn't counted. Returns { inDay, outDay, inShare, outShare } or
+  // null for a side with nothing dated.
+  function moneyRhythm(c, from, months) {
+    from = Math.max(0, from || 0);
+    const to = Math.min(c.H, from + (months || 12));
+    const inn = new Array(32).fill(0), out = new Array(32).fill(0);
+    for (let i = from; i < to; i++) {
+      const run = runningFor(c, i);
+      for (const e of run.dated) {
+        const isIn = e.group === 'income' || e.group === 'extra';
+        const isOut = ['costs', 'budget', 'loans', 'debts', 'spend'].includes(e.group);
+        if (isIn) inn[e.day] += e.amt; else if (isOut) out[e.day] += e.amt;
+      }
+    }
+    const peak = arr => {
+      const total = arr.reduce((a, v) => a + v, 0);
+      if (total <= 0.005) return null;
+      let best = 1, bestSum = -1;
+      for (let d = 1; d <= 31; d++) {
+        const w = arr[d] + (arr[d - 1] || 0) + (d < 31 ? arr[d + 1] : 0);
+        if (w > bestSum + 0.005) { bestSum = w; best = d; }
+      }
+      // the day itself within the window: the biggest of the three
+      let day = best;
+      [best - 1, best + 1].forEach(x => { if (x >= 1 && x <= 31 && arr[x] > arr[day]) day = x; });
+      return { day, share: bestSum / total };
+    };
+    const a = peak(inn), b = peak(out);
+    return { inDay: a ? a.day : null, inShare: a ? a.share : 0, outDay: b ? b.day : null, outShare: b ? b.share : 0 };
+  }
+
+  /* ---------- day by day: the lowest point of the plan ---------- */
+  // the total balance at the end of every day of the plan (from the plan's start day): [{ i, mi, d, v }]
+  function dailyTotals(c) {
+    const out = [];
+    for (let i = 0; i < c.H; i++) {
+      const run = runningFor(c, i);
+      for (let d = run.d0 + 1; d <= run.dim; d++) out.push({ i, mi: c.S + i, d, v: balanceAt(run, d).total });
+    }
+    return out;
+  }
+  // the lowest day (the first one when several are as low), and a window of days around it to draw:
+  // before/after days, moved inside the plan at its start or end. Mid-month dips before payday count too, which
+  // month-end balances miss.
+  function lowestDay(days, before, after) {
+    if (!days.length) return null;
+    let k = 0;
+    for (let j = 1; j < days.length; j++) if (days[j].v < days[k].v - 0.004) k = j;
+    before = before == null ? 10 : before; after = after == null ? 10 : after;
+    let from = Math.max(0, k - before), to = Math.min(days.length - 1, k + after);
+    // keep the window as wide as asked when the low is near the start or the end
+    const want = before + after;
+    if (to - from < want) { if (from === 0) to = Math.min(days.length - 1, want); else if (to === days.length - 1) from = Math.max(0, to - want); }
+    return { low: days[k], k, from, to, more: { left: from > 0, right: to < days.length - 1 } };
+  }
+  // a safety cushion in words: under a month as days or weeks ("about 5 days", "about 2 weeks"), else months
+  function cushionWords(months) {
+    if (months == null || !isFinite(months)) return null;
+    const m = Math.max(0, months), days = Math.round(m * 30.44);
+    if (m < 0.25) return days === 1 ? { n: 1, unit: 'day' } : { n: days, unit: 'days' };
+    if (m < 1) { const w = Math.round(days / 7); return w === 1 ? { n: 1, unit: 'week' } : { n: w, unit: 'weeks' }; }
+    return { n: Math.round(m * 10) / 10, unit: Math.round(m * 10) / 10 === 1 ? 'month' : 'months' };
+  }
+
+  /* ---------- what if: the plan with a few changes, to compare ---------- */
+  // adj: { income: % more (or less) regular income, costs: % more (or less) regular costs,
+  //        monthly: € more (+) or less (−) left each month, drop: [ids of items to leave out] }
+  function whatIfItems(items, adj) {
+    adj = adj || {};
+    const scale = (it, p) => {
+      const f = 1 + num(p) / 100, r = v => Math.round(num(v) * f * 100) / 100;
+      return Object.assign({}, it, { amount: r(it.amount) }, Array.isArray(it.yearAmounts) ? { yearAmounts: it.yearAmounts.map(y => Object.assign({}, y, { amount: r(y.amount) })) } : {});
+    };
+    const drop = new Set(adj.drop || []);
+    const out = (items || []).filter(it => !drop.has(it.id)).map(it => {
+      if (it.active === false) return it;
+      if (it.kind === 'income' && num(adj.income)) return scale(it, adj.income);
+      if (it.kind === 'expense' && num(adj.costs)) return scale(it, adj.costs);
+      return it;
+    });
+    const m = num(adj.monthly);
+    if (m) out.push({ id: 'whatif-monthly', kind: m > 0 ? 'income' : 'expense', name: m > 0 ? 'What if: more each month' : 'What if: less each month', amount: Math.abs(m), category: 'Other', spread: false });
+    return out;
+  }
+
+  /* ---------- a low point coming up: for a warning before it happens ---------- */
+  // the first month-end from month i to i + months that is below zero, overdrawn or below your buffer; null if none
+  function lowAhead(c, i, months) {
+    for (let k = Math.max(0, i); k < Math.min(c.H, i + months + 1); k++) {
+      if (c.total[k] < -0.5) return { i: k, key: 'negative', amount: c.total[k] };
+      if (c.current[k] < -0.5) return { i: k, key: 'overdrawn', amount: c.current[k] };
+      if (c.buffer > 0 && c.total[k] < c.buffer) return { i: k, key: 'buffer', amount: c.total[k] };
+    }
+    return null;
+  }
+
+  /* ---------- am I on track? one answer from the whole plan ---------- */
+  // { tone: 'good' | 'warn' | 'crit', key, i (the month to look at, 0-based), amount, count, change }
+  //   negative: the total goes below zero; overdrawn: the current account does (savings still cover it);
+  //   buffer: below your safety buffer; growing / shrinking: none of that, and how it ends
+  function verdict(c) {
+    const H = c.H, at = i => ({ i, amount: c.total[i] });
+    const negTotal = c.total.findIndex(v => v < -0.5);
+    if (negTotal >= 0) return Object.assign({ tone: 'crit', key: 'negative' }, at(negTotal));
+    const negCur = c.current.findIndex(v => v < -0.5);
+    if (negCur >= 0) return { tone: 'warn', key: 'overdrawn', i: negCur, amount: c.current[negCur] };
+    const below = c.buffer > 0 ? c.total.findIndex(v => v < c.buffer) : -1;
+    if (below >= 0) return Object.assign({ tone: 'warn', key: 'buffer', count: c.total.filter(v => v < c.buffer).length }, at(below));
+    const change = c.total[H - 1] - c.openTotal;
+    return Object.assign({ tone: 'good', key: change >= 0 ? 'growing' : 'shrinking', change }, at(H - 1));
+  }
+
+  /* ---------- new versions (GitHub releases) ---------- */
+  // "0.16.1" or "v0.16.1" -> [0, 16, 1]; null when it isn't a version
+  const versionParts = v => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? [+m[1], +m[2], +m[3]] : null; };
+  // is version a newer than version b?
+  function versionNewer(a, b) {
+    const x = versionParts(a), y = versionParts(b);
+    if (!x || !y) return false;
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+  }
+  // the parts of GitHub's "latest release" answer the app uses; links only to github.com, or null when it doesn't fit
+  function releaseFrom(j) {
+    if (!j || typeof j !== 'object' || j.draft || j.prerelease) return null;
+    const parts = versionParts(j.tag_name);
+    if (!parts) return null;
+    const gh = u => typeof u === 'string' && /^https:\/\/github\.com\//.test(u) ? u : '';
+    const page = gh(j.html_url);
+    const asset = (Array.isArray(j.assets) ? j.assets : []).find(a => a && a.name === 'money-timeline.html');
+    return { version: parts.join('.'), page, download: (asset && gh(asset.browser_download_url)) || page, notes: String(j.body || '').slice(0, 6000), date: /^\d{4}-\d{2}-\d{2}/.test(j.published_at || '') ? j.published_at.slice(0, 10) : '' };
+  }
+
+  /* ---------- demos from the library (demos/library.json, see demos/README.md) ---------- */
+  // Does a `when` ({ question: [allowed answers] }) fit the answers?
+  const fits = (when, ans) => !when || Object.keys(when).every(k => (when[k] || []).map(String).includes(String(ans[k])));
+  // The questions to ask for these answers so far, each with only the options that fit.
+  function demoQuestions(lib, ans) {
+    return ((lib && lib.questions) || []).filter(q => fits(q.when, ans)).map(q => Object.assign({}, q, { options: (q.options || []).filter(o => fits(o.when, ans)) })).filter(q => q.options.length);
+  }
+  // A whole plan for the answers: the blocks that fit, amounts picked by answer ("by"), multiplied ("times"),
+  // and dates relative to `now`: "M+3" is a month (YYYY-MM), "M+3/15" a date (YYYY-MM-DD), "M-1" last month.
+  function composeDemo(lib, ans, now, base) {
+    const d = now || new Date(), M0 = d.getFullYear() * 12 + d.getMonth();
+    const rel = v => {
+      const m = typeof v === 'string' && /^M([+-]\d+)?(?:\/(\d{1,2}))?$/.exec(v);
+      if (!m) return v;
+      const mi = M0 + (+m[1] || 0);
+      return m[2] ? isoOf(Math.floor(mi / 12), mi % 12, Math.min(+m[2], daysIn(mi))) : mKey(mi);
+    };
+    const pick = v => v && typeof v === 'object' && !Array.isArray(v) && v.by ? (v[ans[v.by]] != null ? v[ans[v.by]] : v.default) : v;
+    const items = [];
+    let cur = 0, sav = 0;
+    ((lib && lib.blocks) || []).filter(b => fits(b.when, ans)).forEach(b => {
+      if (b.opening) { cur += num(pick(b.opening.current)); sav += num(pick(b.opening.savings)); }
+      (b.items || []).forEach((src, k) => {
+        if (!fits(src.when, ans)) return;
+        const it = { id: 'demo-' + b.id + '-' + k, active: true, example: true };
+        Object.keys(src).forEach(f => { if (f !== 'when' && f !== 'times') it[f] = rel(pick(src[f])); });
+        const times = src.times ? Math.max(0, Math.round(num(ans[src.times]))) : 1;
+        if (src.times) { if (!times) return; ['amount', 'cost', 'target'].forEach(f => { if (it[f] != null) it[f] = num(it[f]) * times; }); }
+        items.push(it);
+      });
+    });
+    const b0 = base || {};
+    const settings = { startMonth: mKey(M0), startDay: 1, horizon: 36, openingCurrent: cur, openingSavings: sav, currency: b0.currency || 'EUR', locale: b0.locale || 'en-US', example: true };
+    if (b0.noDayOut) settings.noDayOut = b0.noDayOut;
+    return { app: 'money-timeline', version: 2, settings, items, scenarios: [], actuals: { txns: [], rules: [] }, people: { contacts: [], entries: [] } };
+  }
+  // A short name for the demo, from the answers ("Employee, couple with 2 children, renting")
+  function demoTitle(lib, ans) {
+    const label = (id, v) => { const q = ((lib && lib.questions) || []).find(x => x.id === id); const o = q && q.options.find(x => String(x.value) === String(v)); return o ? o.label : ''; };
+    return demoQuestions(lib, ans).map(q => `${q.title.replace(/\?$/, '')}: ${label(q.id, ans[q.id])}`).filter(s => !/: $/.test(s)).join(' · ');
+  }
+
+  /* ---------- demo data ---------- */
+  // Everything the demo plan brings: ids starting with "demo-", items marked as examples, its bank rules (passed in,
+  // they have no id), demo budget pots in the settings, and its traces in the change history (loading and clearing
+  // the demo kept a full copy of every demo item there, so it went into every backup; bug found 2026-11-03).
+  // Returns { plan, removed }: the plan without any of it, and how much was taken out. Your own data stays as it is.
+  const isDemoId = id => String(id == null ? '' : id).startsWith('demo-');
+  const DEMO_EVENTS = ['Loaded the demo plan', 'Cleared the examples'];
+  function stripDemo(p, demoRules) {
+    const ruleKey = r => JSON.stringify(r && typeof r === 'object' ? [r.word || '', r.cat || '', r.dir || '', r.min == null ? '' : r.min, r.max == null ? '' : r.max] : r);
+    const demoR = new Set((demoRules || []).map(ruleKey));
+    const demoItem = it => !!it && typeof it === 'object' && (!!it.example || isDemoId(it.id));
+    const ownRules = rs => Array.isArray(rs) ? rs.filter(r => !demoR.has(ruleKey(r))) : rs;
+    const ownPots = pots => { if (!pots || typeof pots !== 'object') return pots; const o = {}; Object.keys(pots).forEach(k => { if (!isDemoId(k)) o[k] = pots[k]; }); return o; };
+    const removed = { items: 0, scenarios: 0, txns: 0, rules: 0, people: 0, history: 0 };
+    const out = clone(p || {});
+    const keepItems = arr => { const all = Array.isArray(arr) ? arr : []; const keep = all.filter(it => !demoItem(it)); removed.items += all.length - keep.length; return keep; };
+    out.items = keepItems(out.items);
+    // the demo's own settings (its balances and start) go back to a fresh start, as "Clear examples" does
+    const ownSettings = st => {
+      if (!st || typeof st !== 'object') return st;
+      if (st.example) return { currency: st.currency, locale: st.locale, startMonth: st.startMonth, horizon: st.horizon };
+      return Object.assign({}, st, st.pots ? { pots: ownPots(st.pots) } : {});
+    };
+    out.settings = ownSettings(out.settings);
+    const sc = Array.isArray(out.scenarios) ? out.scenarios : [];
+    out.scenarios = sc.filter(s => !isDemoId(s && s.id)).map(s => Object.assign({}, s, { items: keepItems(s.items), settings: ownSettings(s.settings) }));
+    removed.scenarios = sc.length - out.scenarios.length;
+    const a = out.actuals && typeof out.actuals === 'object' ? out.actuals : null;
+    if (a) {
+      const tx = Array.isArray(a.txns) ? a.txns : [];
+      a.txns = tx.filter(t => !isDemoId(t && t.id)); removed.txns = tx.length - a.txns.length;
+      const rs = Array.isArray(a.rules) ? a.rules : [];
+      a.rules = ownRules(rs); removed.rules = rs.length - a.rules.length;
+    }
+    const pp = out.people && typeof out.people === 'object' ? out.people : null;
+    if (pp) {
+      const c = Array.isArray(pp.contacts) ? pp.contacts : [], e = Array.isArray(pp.entries) ? pp.entries : [];
+      pp.contacts = c.filter(x => !isDemoId(x && x.id)); pp.entries = e.filter(x => !isDemoId(x && x.id) && !isDemoId(x && x.contact));
+      removed.people = c.length - pp.contacts.length + e.length - pp.entries.length;
+    }
+    // the change history: whole demo events go, and demo parts of your own events (an event left empty goes too)
+    if (Array.isArray(out.log)) {
+      const demoPath = ch => {
+        const seg = String(ch.p || '').split('/');
+        if (seg[0] === 's' && seg[1] === 'example') return true;
+        if (['i', 't', 'pc', 'pe'].includes(seg[0])) return isDemoId(seg[1]) || demoItem(ch.a) || demoItem(ch.b);
+        if (seg[0] === 'c') return isDemoId(seg[1]) || (seg[2] === 'i' && (isDemoId(seg[3]) || demoItem(ch.a) || demoItem(ch.b)));
+        return false;
+      };
+      const clean = ch => {
+        const seg = String(ch.p || '').split('/');
+        if (ch.p === 'r') return Object.assign({}, ch, { a: ownRules(ch.a), b: ownRules(ch.b) });
+        if (seg[0] === 's' && seg[1] === 'pots') return Object.assign({}, ch, { a: ownPots(ch.a), b: ownPots(ch.b) });
+        return ch;
+      };
+      const before = out.log.length;
+      let parts = 0;
+      out.log = out.log.filter(ev => ev && !DEMO_EVENTS.includes(ev.text)).map(ev => {
+        const ch = (ev.ch || []).filter(c => !demoPath(c)).map(clean).filter(c => !same(c.a, c.b));
+        parts += (ev.ch || []).length - ch.length;
+        return Object.assign({}, ev, { ch });
+      }).filter(ev => ev.ch.length);
+      removed.history = before - out.log.length;   // whole events
+      removed.historyParts = parts;                  // single changes taken out of events
+    }
+    removed.total = removed.items + removed.scenarios + removed.txns + removed.rules + removed.people + removed.history + (removed.historyParts || 0);
+    return { plan: out, removed };
+  }
+
+  return {
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, payeeKey, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
+    RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
+    parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,
+    normPeople, peopleBalances,
+    MONTH_RE, DATE_RE, num, okMonth, mIdx, mKey, idxOr, daysIn, dayOf, pad2, isoOf, isLeap, utcDays, addDays,
+    FIN_KINDS, ALL_KINDS, assetValue, EVERY, LOAN_MODES, LOCALES, HORIZONS, EV_LABELS,
+    DEFAULT_CATS, SYSTEM_CATS, normCategories, categoriesOf, renameCategory, renameInCategories,
+    normSettings, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
+    loanSchedule, loanRestAt, debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, compute, effectOf, runningFor, portion, balanceAt,
+    projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress,
+  };
+});

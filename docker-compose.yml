@@ -1,0 +1,55 @@
+# docker compose up -d --build                       start the app on http://localhost:8080
+# docker compose --profile test run --rm --build e2e  run the end-to-end tests against a fresh, empty server
+services:
+  app:
+    build: .
+    image: money-timeline:0.27.4
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - mt-data:/data
+      # on the very first start, the plan is copied from your local page file
+      - ../money-timeline-local.html:/seed/plan.html:ro
+      # cloud backup: after every change a JSON copy of your plan is written here. Point it at a folder that
+      # OneDrive, Dropbox or Google Drive syncs, for example: MT_BACKUP_DIR=C:/Users/you/OneDrive/MoneyTimeline
+      - ${MT_BACKUP_DIR:-./backup}:/backup
+    environment:
+      - SEED_FROM=/seed/plan.html
+      - BACKUP_DIR=/backup
+    restart: unless-stopped
+
+  e2e-app:
+    image: money-timeline-e2e:latest   # its own name: a test build (unit tests skipped) never replaces the app's image
+    profiles: [test]
+    build:
+      context: .
+      args:
+        SKIP_TESTS: "1"   # the unit tests run on their own, side by side with the e2e tests
+    # one server per test worker (server/test-servers.mjs), each with its own database in /tmp
+    command: ["node", "server/test-servers.mjs"]
+    tmpfs:
+      - /data:uid=1000,gid=1000
+      - /backup:uid=1000,gid=1000
+      - /tmp:uid=1000,gid=1000
+    environment:
+      - BACKUP_DIR=/backup
+      - E2E_SERVERS=22
+
+  e2e:
+    build:
+      context: .
+      dockerfile: test/e2e/Dockerfile
+    profiles: [test]
+    depends_on:
+      e2e-app:
+        condition: service_healthy
+    # share the app's network, so the browser reaches it on localhost (a secure page, like yours)
+    network_mode: "service:e2e-app"
+    environment:
+      - BASE_URL=http://localhost:8080
+      - E2E_SERVERS=22
+    volumes:
+      - ./test-results:/e2e/test-results
+
+volumes:
+  mt-data:

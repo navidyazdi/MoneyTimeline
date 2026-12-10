@@ -1,0 +1,4 @@
+Inter (inter-latin.woff2, inter-latin-ext.woff2): Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+The files are Google Fonts' Latin and Latin Extended subsets of Inter (weights 400 to 700). scripts/assemble.mjs builds
+them into the page, so the app never loads anything from Google or any other server.

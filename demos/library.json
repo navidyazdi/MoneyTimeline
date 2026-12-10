@@ -1,0 +1,351 @@
+{
+  "format": 1,
+  "about": "Demo plans for Money Timeline, built from blocks by the demo wizard. Made-up numbers, realistic for the Netherlands in 2026. See demos/README.md for the format.",
+  "questions": [
+    {
+      "id": "work",
+      "title": "What do you do for a living?",
+      "options": [
+        { "value": "student", "label": "Student", "hint": "Study finance, a side job, a room" },
+        { "value": "employee", "label": "Employee", "hint": "A fixed salary every month" },
+        { "value": "freelancer", "label": "Freelancer", "hint": "Invoices, VAT and tax to set aside" },
+        { "value": "trader", "label": "Trader", "hint": "Living off a trading account" }
+      ]
+    },
+    {
+      "id": "household",
+      "title": "Who is in your household?",
+      "options": [
+        { "value": "single", "label": "Just me" },
+        { "value": "single-parent", "label": "Me and my children" },
+        { "value": "couple", "label": "Me and my partner" },
+        { "value": "family", "label": "Me, my partner and children" }
+      ]
+    },
+    {
+      "id": "partner",
+      "title": "What does your partner do?",
+      "when": { "household": ["couple", "family"] },
+      "options": [
+        { "value": "employee", "label": "Employee", "hint": "A second salary" },
+        { "value": "freelancer", "label": "Freelancer" },
+        { "value": "student", "label": "Student" },
+        { "value": "none", "label": "No income", "hint": "At home, or between jobs" }
+      ]
+    },
+    {
+      "id": "kids",
+      "title": "How many children?",
+      "when": { "household": ["single-parent", "family"] },
+      "options": [
+        { "value": "1", "label": "One", "hint": "A toddler at daycare" },
+        { "value": "2", "label": "Two" },
+        { "value": "3", "label": "Three" }
+      ]
+    },
+    {
+      "id": "home",
+      "title": "Where do you live?",
+      "options": [
+        { "value": "room", "label": "A room", "hint": "A student house", "when": { "work": ["student"] } },
+        { "value": "rent", "label": "A rented home" },
+        { "value": "own", "label": "A home I own", "hint": "With a mortgage", "when": { "work": ["employee", "freelancer", "trader"] } }
+      ]
+    },
+    {
+      "id": "car",
+      "title": "Do you have a car?",
+      "options": [
+        { "value": "no", "label": "No", "hint": "Public transport and a bike" },
+        { "value": "yes", "label": "Yes" }
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "home-life",
+      "about": "What every household has: groceries, insurance, phone and a bit for fun",
+      "opening": { "current": 300, "savings": 0 },
+      "items": [
+        { "kind": "expense", "name": "Groceries", "category": "Groceries", "amount": { "by": "household", "single": 330, "single-parent": 420, "couple": 560, "family": 600 }, "spread": true },
+        { "kind": "expense", "name": "Zorgverzekering (health insurance)", "category": "Insurance", "amount": { "by": "household", "single": 158, "single-parent": 158, "couple": 316, "family": 316 }, "day": 1, "growth": 5, "growthMonth": 1 },
+        { "kind": "expense", "name": "Liability insurance", "category": "Insurance", "amount": 7, "day": 1 },
+        { "kind": "expense", "name": "Phone", "category": "Subscriptions", "amount": { "by": "household", "single": 18, "single-parent": 18, "couple": 36, "family": 36 }, "day": 12 },
+        { "kind": "expense", "name": "Streaming services", "category": "Subscriptions", "amount": 18, "day": 8 },
+        { "kind": "expense", "name": "Clothes and shoes", "category": "Other", "amount": { "by": "household", "single": 60, "single-parent": 60, "couple": 110, "family": 110 }, "spread": true },
+        { "kind": "expense", "name": "Going out", "category": "Going out", "amount": { "by": "household", "single": 120, "single-parent": 80, "couple": 180, "family": 120 }, "spread": true },
+        { "kind": "goal", "name": "Summer holiday", "target": { "by": "household", "single": 1200, "single-parent": 1600, "couple": 2400, "family": 3200 }, "have": 200, "deadline": "M+8" },
+        { "kind": "event", "name": "Birthday dinner", "type": "birthday", "start": "M+2/14", "cost": 60, "costCategory": "Going out" }
+      ]
+    },
+    {
+      "id": "home-housing",
+      "about": "Energy, water, internet and municipal taxes for a home of your own",
+      "when": { "home": ["rent", "own"] },
+      "items": [
+        { "kind": "expense", "name": "Energy (gas and electricity)", "category": "Utilities", "amount": { "by": "household", "single": 130, "single-parent": 165, "couple": 170, "family": 210 }, "day": 5, "growth": 3, "growthMonth": 1 },
+        { "kind": "expense", "name": "Drinking water", "category": "Utilities", "amount": { "by": "household", "single": 18, "single-parent": 24, "couple": 22, "family": 28 }, "day": 5 },
+        { "kind": "expense", "name": "Internet", "category": "Subscriptions", "amount": 48, "day": 12 },
+        { "kind": "expense", "name": "Gemeentelijke belastingen (OZB, afval, riool)", "category": "Housing", "amount": { "by": "household", "single": 70, "single-parent": 85, "couple": 95, "family": 105 }, "day": 28, "payMonths": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "growth": 5, "growthMonth": 1 }
+      ]
+    },
+    {
+      "id": "home-room",
+      "about": "A room in a student house: rent with energy and internet included",
+      "when": { "home": ["room"] },
+      "items": [
+        { "kind": "expense", "name": "Rent (room, all-in)", "category": "Housing", "amount": 560, "day": 1, "growth": 3, "growthMonth": 7 }
+      ]
+    },
+    {
+      "id": "home-rent",
+      "about": "A rented home",
+      "when": { "home": ["rent"] },
+      "items": [
+        { "kind": "expense", "name": "Rent", "category": "Housing", "amount": { "by": "household", "single": 1190, "single-parent": 1350, "couple": 1450, "family": 1650 }, "day": 1, "growth": 4, "growthMonth": 7, "important": true },
+        { "kind": "expense", "name": "Contents insurance", "category": "Insurance", "amount": 12, "day": 1 }
+      ]
+    },
+    {
+      "id": "home-own",
+      "about": "A home with a mortgage, home insurance and money for maintenance",
+      "when": { "home": ["own"] },
+      "opening": { "current": 0, "savings": 4000 },
+      "items": [
+        { "kind": "loan", "name": "Mortgage", "mode": "balance", "balance": { "by": "household", "single": 255000, "single-parent": 290000, "couple": 340000, "family": 390000 }, "rate": 3.9, "payment": { "by": "household", "single": 1210, "single-parent": 1380, "couple": 1610, "family": 1850 }, "day": 1, "excludeDebt": true, "important": true },
+        { "kind": "income", "name": "Mortgage interest refund (voorlopige teruggaaf)", "amount": { "by": "household", "single": 230, "single-parent": 260, "couple": 310, "family": 350 }, "day": 20 },
+        { "kind": "expense", "name": "Home insurance", "category": "Insurance", "amount": 38, "day": 1 },
+        { "kind": "saving", "name": "Home maintenance fund", "amount": 150, "day": 26 }
+      ]
+    },
+    {
+      "id": "work-student",
+      "about": "Study finance from DUO, a side job and healthcare allowance",
+      "when": { "work": ["student"] },
+      "opening": { "current": 450, "savings": 900 },
+      "items": [
+        { "kind": "income", "name": "DUO basisbeurs (study grant)", "amount": 330, "day": 23 },
+        { "kind": "income", "name": "Side job (restaurant)", "amount": 680, "day": 20 },
+        { "kind": "income", "name": "Zorgtoeslag (healthcare allowance)", "amount": 128, "day": 20 },
+        { "kind": "expense", "name": "Study books and materials", "category": "Education", "amount": 260, "payMonths": [2, 9], "day": 1 },
+        { "kind": "goal", "name": "New laptop", "target": 1200, "have": 150, "deadline": "M+9" }
+      ]
+    },
+    {
+      "id": "work-employee",
+      "about": "A fixed salary, holiday allowance in May and a monthly transfer to savings",
+      "when": { "work": ["employee"] },
+      "opening": { "current": 2100, "savings": 9000 },
+      "items": [
+        { "kind": "income", "name": "Salary (net)", "amount": 3150, "day": 24, "weekend": "before", "growth": 2.5, "growthMonth": 1, "important": true },
+        { "kind": "income", "name": "Vakantiegeld (holiday allowance, net)", "amount": 2150, "payMonths": [5], "day": 24 },
+        { "kind": "saving", "name": "To savings", "amount": 300, "day": 25 }
+      ]
+    },
+    {
+      "id": "work-freelancer",
+      "about": "Invoices with VAT, VAT every quarter, provisional income tax, disability insurance and a pension of your own",
+      "when": { "work": ["freelancer"] },
+      "opening": { "current": 5200, "savings": 18000 },
+      "items": [
+        { "kind": "income", "name": "Invoices paid (incl. 21% VAT)", "amount": 7250, "day": 20, "important": true },
+        { "kind": "expense", "name": "VAT to pay (BTW, every quarter)", "category": "Taxes", "amount": 3780, "every": 3, "start": "M+1", "day": 28, "important": true },
+        { "kind": "expense", "name": "Income tax (provisional assessment)", "category": "Taxes", "amount": 1150, "day": 28 },
+        { "kind": "expense", "name": "Disability insurance (AOV)", "category": "Insurance", "amount": 265, "day": 1 },
+        { "kind": "expense", "name": "Accountant", "category": "Other", "amount": 95, "day": 5 },
+        { "kind": "expense", "name": "Software and tools", "category": "Subscriptions", "amount": 60, "day": 3 },
+        { "kind": "saving", "name": "Pension (lijfrente)", "amount": 350, "day": 25 },
+        { "kind": "once", "name": "Income tax final assessment (extra to pay)", "dir": "out", "amount": 2400, "month": "M+7", "day": 15, "account": "savings", "category": "Taxes" }
+      ]
+    },
+    {
+      "id": "work-trader",
+      "about": "Withdrawals from a trading account, box 3 tax and platform costs",
+      "when": { "work": ["trader"] },
+      "opening": { "current": 3000, "savings": 28000 },
+      "items": [
+        { "kind": "income", "name": "Withdrawal from trading account", "amount": 3200, "day": 1, "important": true },
+        { "kind": "expense", "name": "Box 3 tax on investments (provisional)", "category": "Taxes", "amount": 220, "day": 28 },
+        { "kind": "expense", "name": "Market data and platform fees", "category": "Subscriptions", "amount": 140, "day": 1 },
+        { "kind": "saving", "name": "Buffer for a bad quarter", "amount": 400, "day": 2 },
+        { "kind": "once", "name": "Extra withdrawal after a good quarter", "dir": "in", "amount": 4000, "month": "M+3", "day": 1 }
+      ]
+    },
+    {
+      "id": "partner-employee",
+      "when": { "partner": ["employee"] },
+      "opening": { "current": 900, "savings": 3000 },
+      "items": [
+        { "kind": "income", "name": "Partner's salary (net)", "amount": 2650, "day": 25, "weekend": "before", "growth": 2.5, "growthMonth": 1 },
+        { "kind": "income", "name": "Partner's vakantiegeld (net)", "amount": 1750, "payMonths": [5], "day": 25 }
+      ]
+    },
+    {
+      "id": "partner-freelancer",
+      "when": { "partner": ["freelancer"] },
+      "opening": { "current": 1500, "savings": 6000 },
+      "items": [
+        { "kind": "income", "name": "Partner's invoices (incl. VAT)", "amount": 4800, "day": 18 },
+        { "kind": "expense", "name": "Partner's VAT (every quarter)", "category": "Taxes", "amount": 2500, "every": 3, "start": "M+1", "day": 28 },
+        { "kind": "expense", "name": "Partner's income tax (provisional)", "category": "Taxes", "amount": 650, "day": 28 }
+      ]
+    },
+    {
+      "id": "partner-student",
+      "when": { "partner": ["student"] },
+      "items": [
+        { "kind": "income", "name": "Partner's DUO basisbeurs", "amount": 330, "day": 23 },
+        { "kind": "income", "name": "Partner's side job", "amount": 520, "day": 20 }
+      ]
+    },
+    {
+      "id": "kids",
+      "about": "Child benefit, the child budget, daycare for the youngest and costs per child",
+      "when": { "household": ["single-parent", "family"] },
+      "items": [
+        { "kind": "income", "name": "Kinderbijslag (child benefit)", "amount": 300, "times": "kids", "payMonths": [1, 4, 7, 10], "day": 1 },
+        { "kind": "income", "name": "Kindgebonden budget (child budget)", "amount": 190, "day": 20 },
+        { "kind": "expense", "name": "Daycare (youngest, 3 days a week)", "category": "Children", "amount": 1650, "day": 1, "end": "M+24", "important": true, "growth": 4, "growthMonth": 1 },
+        { "kind": "income", "name": "Kinderopvangtoeslag (childcare benefit)", "amount": 1250, "day": 20, "end": "M+24" },
+        { "kind": "expense", "name": "Groceries for the children", "category": "Groceries", "amount": 160, "times": "kids", "spread": true },
+        { "kind": "expense", "name": "Children's clothes and shoes", "category": "Children", "amount": 60, "times": "kids", "spread": true },
+        { "kind": "expense", "name": "Sports and swimming lessons", "category": "Children", "amount": 45, "times": "kids", "day": 3 },
+        { "kind": "expense", "name": "School costs", "category": "Education", "amount": 150, "times": "kids", "payMonths": [9], "day": 1 },
+        { "kind": "event", "name": "Children's birthday party", "type": "birthday", "start": "M+4/9", "cost": 180, "costCategory": "Children" }
+      ]
+    },
+    {
+      "id": "single-parent",
+      "when": { "household": ["single-parent"] },
+      "items": [
+        { "kind": "income", "name": "Kinderalimentatie (child support)", "amount": 380, "day": 1 }
+      ]
+    },
+    {
+      "id": "car",
+      "about": "Car insurance, road tax every quarter, fuel and a yearly service",
+      "when": { "car": ["yes"] },
+      "items": [
+        { "kind": "expense", "name": "Car insurance", "category": "Car & transport", "amount": 78, "day": 1 },
+        { "kind": "expense", "name": "Motorrijtuigenbelasting (road tax)", "category": "Car & transport", "amount": 112, "every": 3, "day": 15, "growth": 4, "growthMonth": 1 },
+        { "kind": "expense", "name": "Fuel and parking", "category": "Car & transport", "amount": 210, "spread": true },
+        { "kind": "expense", "name": "Car service and APK", "category": "Car & transport", "amount": 650, "payMonths": [3], "day": 10 }
+      ]
+    },
+    {
+      "id": "public-transport",
+      "when": { "car": ["no"], "work": ["employee", "freelancer", "trader"] },
+      "items": [
+        { "kind": "expense", "name": "Public transport", "category": "Car & transport", "amount": { "by": "household", "single": 95, "single-parent": 110, "couple": 150, "family": 170 }, "spread": true },
+        { "kind": "expense", "name": "Bike repairs", "category": "Car & transport", "amount": 120, "payMonths": [4], "day": 1 }
+      ]
+    }
+  ],
+  "translations": {
+    "nl": {
+      "What do you do for a living?": "Wat doe je voor werk?",
+      "What do you do for a living: {}": "Wat doe je voor werk: {}",
+      "Student": "Student",
+      "Study finance, a side job, a room": "Studiefinanciering, een bijbaan, een kamer",
+      "Employee": "In loondienst",
+      "A fixed salary every month": "Elke maand een vast salaris",
+      "Freelancer": "Zzp’er",
+      "Invoices, VAT and tax to set aside": "Facturen, btw en belasting om opzij te zetten",
+      "Trader": "Belegger",
+      "Living off a trading account": "Leven van een beleggingsrekening",
+      "Who is in your household?": "Wie horen er bij je huishouden?",
+      "Who is in your household: {}": "Wie horen er bij je huishouden: {}",
+      "Just me": "Alleen ik",
+      "Me and my children": "Ik en mijn kinderen",
+      "Me and my partner": "Ik en mijn partner",
+      "Me, my partner and children": "Ik, mijn partner en kinderen",
+      "What does your partner do?": "Wat doet je partner?",
+      "What does your partner do: {}": "Wat doet je partner: {}",
+      "A second salary": "Een tweede salaris",
+      "No income": "Geen inkomen",
+      "At home, or between jobs": "Thuis, of tussen twee banen",
+      "How many children?": "Hoeveel kinderen?",
+      "How many children: {}": "Hoeveel kinderen: {}",
+      "One": "Eén",
+      "A toddler at daycare": "Een peuter op de opvang",
+      "Two": "Twee",
+      "Three": "Drie",
+      "Where do you live?": "Waar woon je?",
+      "Where do you live: {}": "Waar woon je: {}",
+      "A room": "Een kamer",
+      "A student house": "Een studentenhuis",
+      "A rented home": "Een huurhuis",
+      "A home I own": "Een koophuis",
+      "With a mortgage": "Met een hypotheek",
+      "Do you have a car?": "Heb je een auto?",
+      "Do you have a car: {}": "Heb je een auto: {}",
+      "No": "Nee",
+      "Public transport and a bike": "Ov en een fiets",
+      "Yes": "Ja",
+      "Groceries": "Boodschappen",
+      "Zorgverzekering (health insurance)": "Zorgverzekering",
+      "Liability insurance": "Aansprakelijkheidsverzekering",
+      "Phone": "Telefoon",
+      "Streaming services": "Streamingdiensten",
+      "Clothes and shoes": "Kleding en schoenen",
+      "Going out": "Uitgaan",
+      "Summer holiday": "Zomervakantie",
+      "Birthday dinner": "Verjaardagsetentje",
+      "Energy (gas and electricity)": "Energie (gas en stroom)",
+      "Drinking water": "Drinkwater",
+      "Internet": "Internet",
+      "Gemeentelijke belastingen (OZB, afval, riool)": "Gemeentelijke belastingen (OZB, afval, riool)",
+      "Rent (room, all-in)": "Huur (kamer, all-in)",
+      "Rent": "Huur",
+      "Contents insurance": "Inboedelverzekering",
+      "Mortgage": "Hypotheek",
+      "Mortgage interest refund (voorlopige teruggaaf)": "Voorlopige teruggaaf hypotheekrente",
+      "Home insurance": "Opstalverzekering",
+      "Home maintenance fund": "Potje voor onderhoud aan het huis",
+      "DUO basisbeurs (study grant)": "DUO-basisbeurs",
+      "Side job (restaurant)": "Bijbaan (restaurant)",
+      "Zorgtoeslag (healthcare allowance)": "Zorgtoeslag",
+      "Study books and materials": "Studieboeken en materiaal",
+      "New laptop": "Nieuwe laptop",
+      "Salary (net)": "Salaris (netto)",
+      "Vakantiegeld (holiday allowance, net)": "Vakantiegeld (netto)",
+      "To savings": "Naar spaarrekening",
+      "Invoices paid (incl. 21% VAT)": "Betaalde facturen (incl. 21% btw)",
+      "VAT to pay (BTW, every quarter)": "Af te dragen btw (elk kwartaal)",
+      "Income tax (provisional assessment)": "Inkomstenbelasting (voorlopige aanslag)",
+      "Disability insurance (AOV)": "Arbeidsongeschiktheidsverzekering (AOV)",
+      "Accountant": "Boekhouder",
+      "Software and tools": "Software en gereedschap",
+      "Pension (lijfrente)": "Pensioen (lijfrente)",
+      "Income tax final assessment (extra to pay)": "Definitieve aanslag inkomstenbelasting (bij te betalen)",
+      "Withdrawal from trading account": "Opname van beleggingsrekening",
+      "Box 3 tax on investments (provisional)": "Box 3-belasting op beleggingen (voorlopig)",
+      "Market data and platform fees": "Marktdata en platformkosten",
+      "Buffer for a bad quarter": "Buffer voor een slecht kwartaal",
+      "Extra withdrawal after a good quarter": "Extra opname na een goed kwartaal",
+      "Partner's salary (net)": "Salaris partner (netto)",
+      "Partner's vakantiegeld (net)": "Vakantiegeld partner (netto)",
+      "Partner's invoices (incl. VAT)": "Facturen partner (incl. btw)",
+      "Partner's VAT (every quarter)": "Btw partner (elk kwartaal)",
+      "Partner's income tax (provisional)": "Inkomstenbelasting partner (voorlopig)",
+      "Partner's DUO basisbeurs": "DUO-basisbeurs partner",
+      "Partner's side job": "Bijbaan partner",
+      "Kinderbijslag (child benefit)": "Kinderbijslag",
+      "Kindgebonden budget (child budget)": "Kindgebonden budget",
+      "Daycare (youngest, 3 days a week)": "Kinderopvang (jongste, 3 dagen per week)",
+      "Kinderopvangtoeslag (childcare benefit)": "Kinderopvangtoeslag",
+      "Groceries for the children": "Boodschappen voor de kinderen",
+      "Children's clothes and shoes": "Kinderkleding en schoenen",
+      "Sports and swimming lessons": "Sport en zwemles",
+      "School costs": "Schoolkosten",
+      "Children's birthday party": "Kinderfeestje",
+      "Kinderalimentatie (child support)": "Kinderalimentatie",
+      "Car insurance": "Autoverzekering",
+      "Motorrijtuigenbelasting (road tax)": "Motorrijtuigenbelasting",
+      "Fuel and parking": "Brandstof en parkeren",
+      "Car service and APK": "Onderhoud en APK",
+      "Public transport": "Openbaar vervoer",
+      "Bike repairs": "Fietsreparaties"
+    }
+  }
+}

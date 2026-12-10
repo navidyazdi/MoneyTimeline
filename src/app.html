@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try { var t = localStorage.getItem('money-timeline-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); var a = localStorage.getItem('money-timeline-accent'); if (/^(violet|orange|pink|blue|amber)$/.test(a || '')) document.documentElement.setAttribute('data-accent', a); if (localStorage.getItem('money-timeline-lock')) document.documentElement.classList.add('locked'); } catch (e) { /* storage unavailable */ }</script>
+<title>Money Timeline</title>
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2313917a'/%3E%3Cpath d='M12 50h40' stroke='%23fff' stroke-opacity='.45' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12 42l11-9 10 5 17-18' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='20' r='5.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/inter.css">
+<link rel="stylesheet" href="app.css">
+
+<div class="app">
+  <aside class="side" id="side" aria-label="Money Timeline">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" width="30" height="30"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M14 48h36" stroke="var(--accent-ink)" stroke-opacity=".45" stroke-width="3.5" stroke-linecap="round"/><path d="M14 40l10-8 9 4.5L48 21" fill="none" stroke="var(--accent-ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="21" r="5" fill="var(--accent-ink)"/></svg></span>
+      <span class="brand-name" id="brandName"><b class="brand-owner" id="brandOwner" translate="no" hidden></b><span class="brand-app">Money Timeline</span></span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tab-overview" data-action="tab" data-tab="overview" aria-controls="view-overview" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="8" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.8"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.8"/></svg><span class="tab-l">Overview</span></button>
+      <button class="tab" role="tab" id="tab-months" data-action="tab" data-tab="months" aria-controls="view-months" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M9.5 9.5v10M15 9.5v10"/></svg><span class="tab-l">Month by month</span><span class="tab-s">Months</span></button>
+      <button class="tab tab-wide" role="tab" id="tab-dashboards" data-action="tab" data-tab="dashboards" aria-controls="view-dashboards" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16V8.5" stroke-linecap="round"/></svg><span class="tab-l">Dashboards</span></button>
+      <button class="tab" role="tab" id="tab-plan" data-action="tab" data-tab="plan" aria-controls="view-plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h6"/><path d="M14.6 19.4l.6-3.1 5-5a1.6 1.6 0 0 1 2.3 2.3l-5 5z"/></svg><span class="tab-l">Edit plan</span><span class="tab-s">Plan</span></button>
+      <button class="tab" role="tab" id="tab-agenda" data-action="tab" data-tab="agenda" aria-controls="view-agenda" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/></svg><span class="tab-l">Agenda</span></button>
+      <button class="tab tab-wide" role="tab" id="tab-actuals" data-action="tab" data-tab="actuals" aria-controls="view-actuals" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/></svg><span class="tab-l">Bank</span></button>
+      <button class="tab tab-wide" role="tab" id="tab-people" data-action="tab" data-tab="people" aria-controls="view-people" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M15.5 5.3a3.4 3.4 0 0 1 0 6.4M17.6 14.8c1.8.7 3 2.5 3.4 5.2"/></svg><span class="tab-l">People</span></button>
+      <button class="tab tab-more" type="button" id="tabMore" data-action="more-open" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="tab-l">More</span></button>
+    </nav>
+    <div class="side-foot">
+      <button class="tab side-link" type="button" id="pageTourBtn" data-action="page-tour" aria-label="Show me around this page" title="A short tour of this page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2l-1.6 4-4 1.6 1.6-4z"/></svg><span class="tab-l">Show me around</span></button>
+      <button class="tab side-link" type="button" id="settingsBtn" data-action="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="tab-l">Settings</span></button>
+      <button class="tab side-link" type="button" id="aboutBtn" data-action="about" aria-label="About" title="About"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/></svg><span class="tab-l">About</span></button>
+    </div>
+  </aside>
+
+  <div class="main" id="main">
+  <div class="sc-bar" id="scBar" role="status" hidden></div>
+  <header class="top">
+    <div class="nav-hist">
+      <button class="icon-btn" id="navBack" type="button" data-action="nav-back" title="Back" aria-label="Back" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon-btn" id="navFwd" type="button" data-action="nav-fwd" title="Forward" aria-label="Forward" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="top-head">
+      <h1 id="pageTitle">Overview</h1>
+      <p id="planMeta">Loading your plan…</p>
+    </div>
+    <div class="top-tools">
+      <button class="search-btn" id="searchBtn" type="button" aria-label="Search everything" title="Search everything (Ctrl+K or /)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="search-ph">Search</span><kbd>Ctrl K</kbd></button>
+      <button class="btn primary add-btn" id="addAnyBtn" type="button" data-action="add-menu" aria-haspopup="menu" aria-expanded="false" title="Add something to your plan"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="add-l">Add</span></button>
+      <button class="icon-btn note-btn" id="noteBtn" type="button" data-action="notes-open" title="Quick notes (Alt+N)" aria-label="Quick notes"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3.5V9h6"/><path d="M8 13h8M8 17h5"/></svg><span class="note-count" id="noteCount" hidden></span></button>
+      <button class="status-btn" id="sync" type="button" data-state="idle" data-action="status-open" aria-haspopup="dialog"><span class="st-ico" aria-hidden="true"></span><span class="st-text">Connecting…</span></button>
+      <button class="icon-btn hide-btn" id="hideBtn" type="button" data-action="hide-amounts" aria-pressed="false" aria-label="Hide amounts" title="Hide amounts (Alt+H)"><svg class="eye-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 4M6.3 6.4C3.5 8.2 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg></button>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button"></button>
+      <button class="me-btn" id="meBtn" type="button" data-action="more-open" aria-haspopup="menu" aria-expanded="false" aria-label="Menu: saving, notes, settings and more"><span class="me-ini" id="meIni" aria-hidden="true"></span><span class="me-dot" aria-hidden="true"></span></button>
+      <button class="icon-btn" id="lockBtn" type="button" data-action="lock-now" aria-label="Lock now" title="Lock now" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>
+    </div>
+  </header>
+  <nav class="plan-row" id="planRow" aria-label="Your plans" hidden></nav>
+
+  <div class="banners user-banners" id="userBanners"></div>
+  <div class="banners" id="banners"></div>
+
+  <section class="view" id="view-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="card loading" id="loadingCard">Loading your plan…</div>
+    <div class="card welcome" id="welcomeCard" hidden>
+      <div>
+        <span class="eyebrow">Your plan is empty</span>
+        <h2>See every month before it happens</h2>
+        <p class="sub">Add what comes in and what goes out, and this page projects your balance, savings and debt month by month.</p>
+      </div>
+      <ol>
+        <li><b>Starting point:</b> what's in your current account and savings today.</li>
+        <li><b>Income:</b> salary and anything else that arrives on a schedule.</li>
+        <li><b>Regular costs:</b> rent, lease car, subscriptions, and budgets for travel or furniture.</li>
+        <li><b>Loans, debts and one-time items:</b> installments, money you owe, a bonus or a big purchase.</li>
+      </ol>
+      <div class="ag-actions"><button class="btn primary" data-action="tab" data-tab="plan">Start building your plan</button><button class="btn" data-action="demo-wizard">Show a demo plan</button><button class="btn" data-action="import-json">Load a backup</button></div>
+    </div>
+    <div class="view" id="overviewBody" hidden>
+      <div class="verdict" id="verdict" role="status"></div>
+      <div class="card viewbar" id="viewBar">
+        <div class="vb-group">
+          <div class="vb-block">
+            <span class="eyebrow">Look at a month or a date</span>
+            <div class="vb-ctl">
+              <button class="nav-btn" id="vbPrev" type="button">‹</button>
+              <button type="button" class="pick vb-pick" id="vbPick" data-tx="picker" data-pk="date" data-whole="1" aria-haspopup="dialog" aria-label="Choose the month or date to look at"><span class="pv"></span></button>
+              <button class="nav-btn" id="vbNext" type="button">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="vb-group vb-quick">
+          <button class="btn small" id="vbStart" type="button">Plan start</button>
+          <button class="btn small" id="vbToday" type="button">Today</button>
+          <button class="btn small" id="vbEnd" type="button">Plan end</button>
+          <button class="btn small bm-add" id="vbMark" type="button" data-action="bookmark-toggle"></button>
+        </div>
+        <div class="bm-row" id="bmRow" hidden></div>
+      </div>
+
+      <!-- the dashboard: widgets are placed into the top row and two columns from your layout (Customize) -->
+      <div class="board">
+        <div class="board-top" id="boardTop"></div>
+        <div class="board-cols"><div class="board-col" id="boardLeft"></div><div class="board-col" id="boardRight"></div></div>
+        <div class="board-bottom" id="boardBottom"></div>
+        <div class="board-foot"><button class="btn small ghost" type="button" data-action="dash-open" title="Show, hide, fold and move the widgets"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg> Customize the overview</button></div>
+      </div>
+      <div id="boardStore" hidden>
+        <section class="widget" data-w="countdown" data-title="Soon and to do">
+          <article class="card countdown" id="countdownCard" hidden></article>
+        </section>
+        <section class="widget" data-w="heatmap" data-title="Calendar heatmap">
+          <article class="card heat" id="heatCard"></article>
+        </section>
+        <section class="widget" data-w="month" data-title="This month">
+      <section aria-labelledby="snapTitle">
+        <div class="grp-head" id="snapHead"></div>
+        <div class="snap" id="snap"></div>
+      </section>
+        </section>
+        <section class="widget" data-w="plan" data-title="Whole plan">
+      <section aria-labelledby="planTitle">
+        <div class="grp-head" id="planHead"></div>
+        <div class="kpis" id="kpis"></div>
+      </section>
+        </section>
+        <section class="widget" data-w="compare" data-title="Compare plans">
+      <article class="card" id="compareCard" hidden></article>
+        </section>
+        <section class="widget" data-w="whatif" data-title="What if">
+      <article class="card" id="whatIfCard">
+        <div class="card-head"><div><h2>What if</h2><p class="sub">Try a change and see what it does to your plan before you make it. Nothing changes until you save it as a scenario.</p></div></div>
+        <div class="wi" id="whatIfBody"></div>
+      </article>
+        </section>
+        <section class="widget" data-w="balance" data-title="Balance over time">
+      <article class="card">
+        <div class="card-head">
+          <div><h2>Balance over time</h2><p class="sub">Money you'll have at the end of each month. The shaded strip is below your safety buffer. Click to pick a month.</p></div>
+          <div class="legend" id="balLegend"></div>
+        </div>
+        <div class="chart" id="balChart"></div>
+      </article>
+        </section>
+        <section class="widget" data-w="flow" data-title="Money in and out">
+        <article class="card">
+          <div class="card-head">
+            <div><h2>Money in and out</h2><p class="sub">Income above the line, everything leaving your current account below it. Click a month to see its details.</p></div>
+            <div class="flow-tools"><div class="legend" id="flowLegend"></div><div class="seg small" role="radiogroup" aria-label="How many months"><label><input type="radio" name="flowSpan" value="12" checked><span>12 months</span></label><label><input type="radio" name="flowSpan" value="all"><span>Everything</span></label></div></div>
+          </div>
+          <div class="chart" id="flowChart"></div>
+        </article>
+        </section>
+        <section class="widget" data-w="coming" data-title="Upcoming">
+        <article class="card" id="comingCard">
+          <div class="card-head"><div><h2>Upcoming</h2><p class="sub">One-time items, payoffs, and the months your plan changes</p></div></div>
+          <ol class="events tl-events" id="events"></ol>
+          <div class="more" id="eventsMore"></div>
+        </article>
+        </section>
+        <section class="widget" data-w="monthcard" data-title="Month details">
+        <article class="card month-card" id="monthCard" aria-live="polite"></article>
+        </section>
+        <section class="widget" data-w="payoff" data-title="Loans and debts">
+          <article class="card" id="payoffCard" hidden></article>
+        </section>
+        <section class="widget" data-w="agenda" data-title="Agenda">
+          <article class="card" id="agendaCard">
+            <div class="card-head">
+              <div><h2>Agenda</h2><p class="sub" id="agendaSub"></p></div>
+              <div class="ag-actions"><button class="btn small" data-action="add-event">Add event</button><button class="btn small ghost" data-action="tab" data-tab="agenda">Manage</button></div>
+            </div>
+            <ol class="agenda" id="agendaOv"></ol>
+            <div class="more" id="agendaMore"></div>
+          </article>
+        </section>
+        <section class="widget" data-w="goals" data-title="Goals and budget pots">
+          <article class="card" id="goalsCard" hidden></article>
+        </section>
+        <section class="widget" data-w="history" data-title="Check-ins">
+          <article class="card" id="historyCard" hidden></article>
+        </section>
+        <section class="widget" data-w="years" data-title="Year by year">
+          <article class="card" id="yearsCard">
+            <div class="card-head"><div><h2>Year by year</h2><p class="sub">Calendar-year totals across your plan</p></div></div>
+            <div class="table-wrap"><table class="items yearly" id="yearsTable"></table></div>
+          </article>
+        </section>
+        <section class="widget" data-w="cats" data-title="Where the money goes">
+          <article class="card">
+            <div class="card-head"><div><h2>Where the money goes</h2><p class="sub" id="catSub"></p></div></div>
+            <div class="cats" id="cats"></div>
+          </article>
+        </section>
+        <section class="widget" data-w="debtchart" data-title="Debt remaining">
+          <article class="card">
+            <div class="card-head"><div><h2>Debt remaining<button type="button" class="help" data-help="debt" aria-label="What is debt remaining?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub" id="debtSub"></p></div><div class="legend" id="debtLegend"></div></div>
+            <div class="chart" id="debtChart"></div>
+          </article>
+        </section>
+        <section class="widget" data-w="networth" data-title="Net worth">
+          <article class="card" id="netWorthCard">
+            <div class="card-head"><div><h2>Net worth</h2><p class="sub">Your money, plus what you own, minus everything you owe (also loans left out of debt totals).</p></div></div>
+            <div id="netWorthBody"></div>
+          </article>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-months" role="tabpanel" aria-labelledby="tab-months" hidden>
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Month by month</h2><p class="sub">Every item in every month. Open a group to see its items, or select a month name to highlight it; it stays selected on the overview too.</p></div>
+        <button class="btn small" data-action="export-csv">Download as spreadsheet (.csv)</button>
+      </div>
+      <div class="ml-switch" role="group" aria-label="Show as"><button type="button" data-action="months-view" data-v="list" aria-pressed="true">List</button><button type="button" data-action="months-view" data-v="table" aria-pressed="false">Table</button></div>
+      <div class="mlist" id="monthList"></div>
+      <div class="ledger-bar">
+        <label class="toggle-row" for="ledgerItems"><input type="checkbox" class="switch" id="ledgerItems"> Expand all</label>
+      </div>
+      <div class="table-wrap" id="ledgerWrap"><table class="ledger" id="ledger"></table></div>
+      <div class="legend-note">
+        <span><span class="sq" style="background: var(--warn-wash); border: 1px solid var(--line)"></span>Below your safety buffer, or current account below zero</span>
+        <span><span class="sq" style="background: var(--crit-wash); border: 1px solid var(--line)"></span>Total balance below zero</span>
+        <span><b>Bold</b> amounts are one-time items</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="view" id="view-dashboards" role="tabpanel" aria-labelledby="tab-dashboards" hidden>
+    <article class="card db-head" id="dbHead"></article>
+    <div class="db-grid" id="dbGrid"></div>
+  </section>
+
+  <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+    <article class="card" id="startCard" data-search="balances opening start date money going out without a day end of month">
+      <button type="button" class="start-fold" id="startFold" data-action="start-fold" aria-expanded="false"><span class="sf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span><span class="sf-t"><b>Starting point</b><small id="startSum"></small></span><span class="sf-car" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
+      <div class="card-head">
+        <div><h2>Starting point<button type="button" class="help" data-help="start" aria-label="What is the starting point?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">What you have at the start of the plan. Everything else is projected from here.</p></div>
+        <div class="prefs-ctl">
+          <button class="btn small" type="button" data-action="checkin">Monthly check-in</button><button type="button" class="help" data-help="checkin" aria-label="What is a check-in?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button>
+          <span class="muted" id="prefsSummary"></span>
+          <button class="icon-btn" id="gearBtn" type="button" data-action="tab" data-tab="settings" aria-label="Currency and number format, in Settings" title="Currency and number format (Settings)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        </div>
+      </div>
+      <div class="settings-grid">
+        <label class="field" for="s-start"><span>Balances are from</span><button type="button" class="pick" id="s-start" data-pk="date" aria-haspopup="dialog"><span class="pv"></span></button></label>
+        <label class="field" for="s-horizon"><span>Months to show</span>
+          <select id="s-horizon"><option value="12">12 months</option><option value="18">18 months</option><option value="24">24 months</option><option value="36">3 years</option><option value="48">4 years</option><option value="60">5 years</option></select>
+        </label>
+        <label class="field" for="s-nodayout"><span>Money going out without a day<button type="button" class="help" data-help="nodayout" aria-label="When does money going out without a day count?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></span>
+          <select id="s-nodayout"><option value="first">On the 1st</option><option value="last">At the end of the month</option></select>
+        </label>
+        <label class="field" for="s-current"><span>Current account</span><input type="text" id="s-current" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
+        <label class="field" for="s-savings"><span>Savings</span><input type="text" id="s-savings" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
+        <label class="field" for="s-buffer"><span>Safety buffer<button type="button" class="help" data-help="buffer" aria-label="What is the safety buffer?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></span><input type="text" id="s-buffer" inputmode="decimal" data-fmt="money" data-dec="2" autocomplete="off"></label>
+      </div>      <p class="settings-note">Enter your balances as they were on the morning of the date above; the plan counts everything from that day on. The safety buffer is the least you want to keep at all times: it is only a warning line and is never taken off your money.</p>
+    </article>
+
+    <article class="card">
+      <div class="subtabs" role="tablist" aria-label="Plan items" id="kindTabs"></div>
+      <div id="itemsPanel">
+        <div class="editor-head">
+          <p id="kindHint"></p>
+          <span class="ag-actions"><button class="btn" id="nlBtn" data-action="nl-menu" aria-expanded="false" aria-controls="nlMenu" hidden>Dutch yearly costs</button><button class="btn primary" id="addBtn" data-action="add">Add</button></span>
+        </div>
+        <div class="nl-menu" id="nlMenu" hidden></div>
+        <div class="once-bar" id="onceBar" hidden></div>
+        <div class="sortbar" id="sortBar"></div>
+        <div class="table-wrap"><table class="items" id="itemsTable"></table></div>
+      </div>
+      <div id="catPanel" hidden>
+        <div class="editor-head">
+          <p>Rename or merge a category everywhere at once, hide the ones you don’t use, and set a monthly budget to compare with your bank.<button type="button" class="help" data-help="categories" aria-label="What are categories?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></p>
+          <span class="ag-actions"><input type="text" id="catNew" class="cat-input" placeholder="New category" aria-label="New category name" maxlength="60" autocomplete="off"><button class="btn" data-action="cat-add">Add category</button></span>
+        </div>
+        <div class="ls-bar" id="catSearch"></div>
+        <div class="table-wrap"><table class="items" id="catTable"></table></div>
+      </div>
+    </article>
+
+    <article class="card" id="scenarioCard">
+      <div class="card-head">
+        <div><h2>Scenarios<button type="button" class="help" data-help="scenario" aria-label="What are scenarios?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">Try a different version of your plan, for example paying off a loan early, without touching your main plan. Then compare them in the overview.</p></div>
+        <button class="btn" type="button" data-action="scenario-new">New scenario from this plan</button>
+      </div>
+      <div id="scenarioList"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><div><h2>Backup</h2><p class="sub">Keep a copy of your plan as a file, or restore one you saved earlier. You can also pick an older Money Timeline page (.html) to bring its data over.</p></div></div>
+      <div class="backup">
+        <button class="btn" data-action="export-json">Download backup (.json)</button>
+        <button class="btn" data-action="download-page">Download this page with your plan (.html)</button>
+        <button class="btn" data-action="import-json" id="importBtn">Restore from backup</button>
+        <button class="btn ghost" data-action="reset-all" id="resetBtn">Start over</button>
+        <button class="btn ghost" data-action="demo-wizard">Load a demo plan</button>
+        <button class="btn ghost" data-action="remove-demo">Remove demo data</button>
+        <input type="file" id="importFile" accept=".json,application/json,.html,.htm,text/html" hidden>
+      </div>
+      <div id="backupMsg"></div>
+    </article>
+
+    <article class="card" id="changesCard">
+      <div class="card-head">
+        <div><h2>Change history<button type="button" class="help" data-help="changes" aria-label="What is the change history?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">Every change you make is kept here, newest first. Undo the last one (or press Ctrl+Z), or bring your plan back to how it was at any point.</p></div>
+        <button class="btn" type="button" data-action="undo" id="undoBtn">Undo last change</button>
+      </div>
+      <div class="ls-bar" id="changesSearch"></div>
+      <ol class="changes" id="changeList"></ol>
+      <div id="changesMore"></div>
+    </article>
+  </section>
+
+  <section class="view" id="view-agenda" role="tabpanel" aria-labelledby="tab-agenda" hidden>
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Agenda</h2><p class="sub">Birthdays, trips, holidays and anything else you want to see next to your money. Events don't change your numbers. In the overview they show with the balance you'll have at the time.</p></div>
+        <button class="btn primary" data-action="add-event">Add event</button>
+      </div>
+      <div id="agendaTab"></div>
+    </article>
+  </section>
+
+  <section class="view" id="view-actuals" role="tabpanel" aria-labelledby="tab-actuals" hidden>
+    <dialog id="soonDlg" aria-labelledby="soonTitle">
+      <form method="dialog" class="dlg-form">
+        <h2 id="soonTitle">Coming soon</h2>
+        <p id="soonBody"></p>
+        <div class="dlg-actions"><button class="btn primary" value="ok">OK</button></div>
+      </form>
+    </dialog>
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Compare with your bank</h2><p class="sub">Import the transactions export (CSV) from your online banking and see what you actually spent per category next to your plan. The file stays on your computer; nothing is uploaded.</p></div>
+        <div class="ag-actions"><button class="btn primary" data-action="csv-pick">Import bank CSV</button><input type="file" id="csvFile" accept=".csv,text/csv,.txt" hidden></div>
+      </div>
+      <div id="csvMap"></div>
+      <div id="actualsBody"></div>
+    </article>
+    <article class="card" id="recurBox" hidden></article>
+    <article class="card" id="connectCard">
+      <div class="card-head"><div><h2>Connections<button type="button" class="help" data-help="connect" aria-label="What are connections?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">Link your bank and other services to fill in your plan automatically. Coming in a later version.</p></div></div>
+      <div class="connect-grid">
+        <button type="button" class="connect" data-action="soon" data-what="Bank account (ING, ABN AMRO, Rabobank, bunq…)"><b>Bank account</b><span>Balances and transactions through open banking (PSD2)</span><span class="tag">Coming soon</span></button>
+        <button type="button" class="connect" data-action="soon" data-what="Credit card"><b>Credit card</b><span>Card spending and statements</span><span class="tag">Coming soon</span></button>
+        <button type="button" class="connect" data-action="soon" data-what="Mortgage and loan providers"><b>Loans and mortgage</b><span>Balances straight from your lender</span><span class="tag">Coming soon</span></button>
+        <button type="button" class="connect" data-action="soon" data-what="Calendar (Google, Outlook, iCloud)"><b>Calendar</b><span>Show your agenda events in your own calendar</span><span class="tag">Coming soon</span></button>
+        <button type="button" class="connect" data-action="status-settings"><b>Cloud backup</b><span>A copy of your plan in Google Drive, OneDrive, Dropbox, iCloud or your own cloud after every change</span><span class="tag">Set up</span></button>
+        <button type="button" class="connect" data-action="soon" data-what="Reminders"><b>Reminders</b><span>A nudge for your monthly check-in and important payments</span><span class="tag">Coming soon</span></button>
+      </div>
+    </article>
+  </section>
+
+  <section class="view" id="view-people" role="tabpanel" aria-labelledby="tab-people" hidden>
+    <div class="banner warn" id="peopleExperimental"><p><b>Experimental.</b> People is new and still changing: how it works may change in a later version. Download a backup now and then if you rely on it.</p></div>
+    <article class="card">
+      <div class="card-head"><div><h2>People<button type="button" class="help" data-help="people" aria-label="What is People?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">Money between you and friends, family or colleagues: what you paid or lent them, and what they paid you. It keeps a balance per person. It doesn’t change your plan.</p></div></div>
+      <div id="peopleBody"></div>
+    </article>
+  </section>
+
+  <section class="view" id="view-settings" role="tabpanel" aria-label="Settings" hidden>
+    <nav class="set-index" id="setIndex" aria-label="Settings sections"></nav>
+    <article class="card" id="lockCard" data-search="lock lock after minutes inactivity password encrypt encryption recovery code security private">
+      <div class="card-head"><div><h2>Password and encryption<button type="button" class="help" data-help="lock" aria-label="What does the password do?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub" id="lockSub"></p></div></div>
+      <div class="prefs set-grid" id="lockForm"></div>
+    </article>
+
+    <article class="card" id="backupCard" data-search="backup back up cloud sync synced google drive onedrive dropbox icloud webdav nextcloud owncloud nas sftp ftp ftps restore">
+      <div class="card-head"><div><h2>Cloud backup<button type="button" class="help" data-help="backup" aria-label="What is cloud backup?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub" id="backupInfo"></p></div><div class="ag-actions"><button class="btn primary" type="button" data-action="backup-now" id="backupNowBtn">Back up now</button><button class="btn" type="button" data-action="export-json">Download a backup</button></div></div>
+      <div id="backupBody"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><div><h2>You</h2></div></div>
+      <div class="prefs set-grid">
+        <label class="field" for="set-name"><span>Your name (optional)</span><input type="text" id="set-name" data-pref="userName" maxlength="40" placeholder="Navid" autocomplete="given-name"><small>Shown at the top, as “your plan”.</small></label>
+        <label class="field" for="set-lang"><span>Language</span><select id="set-lang" data-pref="language"><option value="en">English</option><option value="nl">Nederlands</option><option value="de" disabled>Deutsch (coming soon)</option><option value="hi" disabled>हिन्दी (Hindi, coming soon)</option></select></label>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><div><h2>Money, numbers and dates</h2><p class="sub">Currency and number format are saved with your plan.</p></div></div>
+      <div class="prefs set-grid">
+        <label class="field" for="s-currency"><span>Currency</span><select id="s-currency"></select></label>
+        <label class="field" for="s-locale"><span>Number format (thousands and decimals)</span>
+          <select id="s-locale"><option value="en-US">1,234.56</option><option value="de-DE">1.234,56</option><option value="fr-FR">1 234,56</option></select>
+        </label>
+        <label class="field" for="set-datefmt"><span>Dates</span><select id="set-datefmt" data-pref="dateFormat"><option value="dmy">21 Oct 2026</option><option value="num">21/10/2026</option></select><small>Always day, month, year.</small></label>
+        <label class="field" for="set-dimouse"><span>Entering dates with a mouse</span><select id="set-dimouse" data-pref="dateInputMouse"><option value="both">Type or pick</option><option value="picker">Always pick from a calendar</option><option value="type">Always type</option></select></label>
+        <label class="field" for="set-ditouch"><span>Entering dates on a touch screen</span><select id="set-ditouch" data-pref="dateInputTouch"><option value="picker">Always pick from a calendar</option><option value="both">Type or pick</option><option value="type">Always type</option></select><small>Typing understands 21/10/2026, 21-10, 21 oct, today and tomorrow: always the day first.</small></label>
+        <label class="field" for="set-week"><span>Weeks start on</span><select id="set-week" data-pref="weekStart"><option value="1">Monday</option><option value="0">Sunday</option></select><small>Used when one-time items are grouped by week.</small></label>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><div><h2>Colors</h2><p class="sub">Light or dark, and the color of your main plan. Scenarios keep their own colors.</p></div></div>
+      <div class="prefs set-grid">
+        <fieldset class="field"><legend>Light or dark</legend><div class="seg" id="setModes"></div></fieldset>
+        <fieldset class="field"><legend>Color of your main plan</legend><div class="sc-colors big" id="setColors" role="radiogroup" aria-label="Color of your main plan"></div></fieldset>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><div><h2>Reminders and display</h2></div></div>
+      <div class="set-list">
+        <label class="field check" for="set-checkin"><input type="checkbox" id="set-checkin" data-pref="checkinReminder"><span>Remind me to check in once a month</span></label>
+        <label class="field check" for="set-recent"><input type="checkbox" id="set-recent" data-pref="showRecent"><span>Show my last changes at the bottom of every page</span></label>
+        <label class="field check" for="set-colortip"><input type="checkbox" id="set-colortip" data-pref="scenarioTip"><span>Explain scenario colors when I open a scenario</span></label>
+      </div>
+    </article>
+
+    <article class="card" id="notifyCard">
+      <div class="card-head"><div><h2>Notifications</h2><p class="sub">Your computer shows a notification while this page is open in a browser tab.</p></div></div>
+      <div class="set-list">
+        <label class="field check" for="set-ahead"><input type="checkbox" id="set-ahead" data-pref="notifyAhead"><span>Warn me a month ahead when my money will go below zero or below my safety buffer</span></label>
+        <label class="field check" for="set-notify"><input type="checkbox" id="set-notify" data-pref="notifyImportant"><span>Tell me the day before an important payment, and when an agenda reminder starts<small class="check-hint" id="notifyHint"></small></span></label>
+      </div>
+    </article>
+
+    <article class="card" id="updateCard" data-search="update updates new version release github check">
+      <div class="card-head"><div><h2>New versions</h2><p class="sub">Money Timeline can ask GitHub once a day which version is the newest, and tell you when there is a new one. Only that question is sent: nothing about you or your plan.</p></div><button class="btn small" type="button" data-action="update-check">Check now</button></div>
+      <div class="set-list">
+        <label class="field check" for="set-updates"><input type="checkbox" id="set-updates" data-pref="updateCheck"><span>Check for a new version once a day</span></label>
+      </div>
+      <p class="sub upd-status" id="updateStatus" aria-live="polite"></p>
+    </article>
+
+    <article class="card" id="installCard" data-search="install app window home screen desktop" hidden>
+      <div class="card-head"><div><h2>Install as an app</h2><p class="sub">Open Money Timeline in its own window, like any other app, and start it from your Start menu or home screen. Your plan stays where it is.</p></div><button class="btn small" type="button" id="installBtn">Install as an app</button></div>
+    </article>
+
+    <article class="card" id="addMenuCard" data-search="add menu plus customize items goal asset">
+      <div class="card-head"><div><h2>Add menu</h2><p class="sub">Choose what the Add button shows. The rest is under the small + at the end of the menu.</p></div><button type="button" class="btn small ghost" data-action="add-menu-reset">Standard menu</button></div>
+      <div class="am-list" id="addMenuList"></div>
+    </article>
+
+    <article class="card" id="featuresCard">
+      <div class="card-head"><div><h2>Features</h2><p class="sub">Extra parts of the app you can switch on when you need them.</p></div></div>
+      <div class="set-list">
+        <label class="field check" for="set-people"><input type="checkbox" id="set-people" data-pref="featPeople"><span>People: money between you and others<small class="check-hint">Keep track of what you lent, borrowed or paid for friends and family, with a balance per person. Adds a People tab.</small></span></label>
+      </div>
+    </article>
+
+    <article class="card" id="bannerCard" data-search="banner banners message reminder always show top of the page">
+      <div class="card-head"><div><h2>Banners</h2><p class="sub">Your own message at the top of the page, all the time: a reminder, a goal, a rule for yourself. Show it on every page, or only on the pages you tick.</p></div><button class="btn small" type="button" data-action="banner-add">Add a banner</button></div>
+      <div id="bannerList"></div>
+    </article>
+    <article class="card" id="prefsIoCard">
+      <div class="card-head"><div><h2>Your settings</h2><p class="sub">Take these settings to another browser or computer. Your password isn’t included.</p></div>
+        <div class="ag-actions"><button class="btn" type="button" data-action="prefs-export">Download my settings</button><button class="btn" type="button" data-action="prefs-import">Load settings from a file</button><button class="btn ghost" type="button" data-action="prefs-reset">Back to the standard settings</button><input type="file" id="prefsFile" accept=".json,application/json" hidden></div></div>
+    </article>
+
+    <article class="card" id="aiCard">
+      <div class="card-head"><div><h2>AI<button type="button" class="help" data-help="ai" aria-label="What are the AI features?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">Let an AI model running on your own computer help sort bank transactions and suggest improvements to your plan. Coming in a later version: today this only shows where the AI buttons will be.</p></div></div>
+      <div class="set-list">
+        <label class="field check" for="set-ai"><input type="checkbox" id="set-ai" data-pref="aiEnabled"><span>I use local AI with MCP<small class="check-hint">Shows the AI buttons in the Bank tab, Edit plan, Categories and the overview.</small></span></label>
+      </div>
+      <div class="prefs set-grid ai-only-block" id="aiForm">
+        <label class="field wide" for="set-mcp"><span>MCP server address</span><input type="text" id="set-mcp" data-pref="mcpUrl" placeholder="http://localhost:3000/mcp" autocomplete="off" spellcheck="false"><small>The address of the MCP server that gives access to your local model (for example through Ollama or LM Studio).</small></label>
+        <label class="field" for="set-model"><span>Model (optional)</span><input type="text" id="set-model" data-pref="aiModel" placeholder="llama3.1" autocomplete="off" spellcheck="false"></label>
+        <div class="field" style="align-content:end"><button class="btn" type="button" data-action="ai" data-ai="test">Test the connection</button></div>
+        <p class="field wide ai-status" id="aiStatus"></p>
+      </div>
+    </article>
+  </section>
+
+  <section class="view" id="view-about" role="tabpanel" aria-label="About" hidden>
+    <div class="about-cards" id="aboutCard"></div>
+  </section>
+
+  <section class="recent" id="recentChanges" aria-labelledby="recentTitle" hidden>
+    <h3 id="recentTitle">Last changes</h3>
+    <ol class="changes" id="recentList"></ol>
+    <button class="linkbtn" data-action="changes-open">Show all</button>
+  </section>
+
+  <footer class="foot">
+    <span class="foot-meta" id="footMeta"></span>
+  </footer>
+  </div>
+</div>
+<button class="fab" id="fabAdd" type="button" data-action="add-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Add something to your plan"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="fab-l">Add</span></button>
+<div class="palette" id="hsearch" role="dialog" aria-modal="true" aria-label="Search everything" hidden>
+  <div class="pal-scrim" data-action="search-close"></div>
+  <div class="pal-box" role="search">
+    <div class="sr-box"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="searchInput" placeholder="Search pages, settings, your plan, transactions…" autocomplete="off" spellcheck="false" aria-controls="searchResults" aria-label="Search everything"><button type="button" class="sr-close" data-action="search-close" aria-label="Close the search"><kbd>Esc</kbd></button></div>
+    <div class="sr-drop">
+      <div class="sr-results" id="searchResults" role="listbox" aria-label="Results"></div>
+      <div class="sr-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="qbDlg" class="qb-dlg" aria-labelledby="qbHead">
+  <form class="dlg-form" id="qbForm" novalidate>
+    <h3 id="qbHead">Add chart</h3>
+    <div class="qb">
+      <div class="qb-form" id="qbFormBody"></div>
+      <div class="qb-side">
+        <div class="qb-preview" id="qbPreview" aria-live="polite"></div>
+        <div id="qbQueryBox">
+          <label class="field" for="qbQuery"><span>Query<button type="button" class="help" data-help="mtql" aria-label="How do queries work?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></span><textarea id="qbQuery" rows="5" spellcheck="false" autocomplete="off" translate="no"></textarea></label>
+          <div class="qb-suggest" id="qbSuggest" translate="no"></div>
+          <p class="form-error" id="qbErr" role="alert" hidden></p>
+          <details class="qb-help"><summary>How to write a query</summary><div id="qbHelp"></div></details>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" id="qbCancel">Cancel</button><button type="submit" class="btn primary" id="qbSave">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dbBig" class="db-big" aria-labelledby="dbBigTitle">
+  <form method="dialog" class="dlg-form">
+    <h3 id="dbBigTitle" translate="no"></h3>
+    <div class="db-body big" id="dbBigBody"></div>
+    <div class="dlg-actions"><button class="btn primary" value="ok">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form class="dlg-form" id="dlgForm" novalidate>
+    <h3 id="dlgTitle">Add item</h3>
+    <p class="dlg-intro" id="dlgIntro"></p>
+    <div class="fields" id="dlgFields"></div>
+    <p class="form-error" id="dlgError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="dlgCancel">Cancel</button>
+      <button type="submit" class="btn primary" id="dlgSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <form class="lock-box" id="unlockForm">
+    <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--accent)"/><path d="M12 50h40" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/><path d="M12 42l11-9 10 5 17-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="20" r="5.5" fill="#fff"/></svg>
+    <h2 id="lockTitle">Money Timeline is locked</h2>
+    <label class="field lock-field" for="unlockPw"><span id="unlockLabel">Type your password</span><input type="password" id="unlockPw" class="lock-pw" autocomplete="current-password" spellcheck="false"></label>
+    <p class="lock-hint" id="unlockHint">It opens as soon as the password is right.</p>
+    <p class="form-error" id="unlockErr" role="alert" hidden></p>
+    <button class="btn primary" type="submit" id="unlockBtn">Unlock</button>
+  </form>
+</div>
+
+<dialog id="askDlg" aria-labelledby="askTitle" aria-describedby="askBody">
+  <form method="dialog" class="dlg-form">
+    <h3 id="askTitle"></h3>
+    <div class="ask-body" id="askBody"></div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" id="askNo">Cancel</button><button type="button" class="btn primary" id="askYes">OK</button></div>
+  </form>
+</dialog>
+
+<dialog id="txDlg" aria-labelledby="txTitle">
+  <form class="dlg-form" id="txForm" novalidate>
+    <h3 id="txTitle">Transaction</h3>
+    <div class="tx-dlg-info" id="txInfo"></div>
+    <div class="fields">
+      <label class="field" for="txCat"><span>Category</span><span id="txCatSlot"></span></label>
+      <label class="field" for="txAmt"><span>Amount</span><input type="text" id="txAmt" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"><small id="txWas"></small></label>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" id="txCancel">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dashDlg" class="dash-dlg" aria-labelledby="dashTitle">
+  <form method="dialog" class="dlg-form">
+    <h3 id="dashTitle">Customize the overview</h3>
+    <p class="dlg-intro">Choose which widgets show, which are unfolded, and where they go. Wide widgets go in the top or bottom row; the others in the left or right column. You see each change right away; Save keeps it, Cancel (or a click outside) puts everything back.</p>
+    <div class="table-wrap"><table class="items" id="dashList"></table></div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" data-action="dash-reset">Back to the standard layout</button><span class="spacer"></span><button type="button" class="btn" data-action="dash-cancel">Cancel</button><button class="btn primary" value="ok" id="dashSave">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="themeDlg" class="theme-dlg" aria-labelledby="themeTitle">
+  <form method="dialog" class="dlg-form">
+    <h3 id="themeTitle">Appearance</h3>
+    <fieldset class="field"><legend>Light or dark</legend><div class="seg" id="themeModes"></div></fieldset>
+    <fieldset class="field"><legend>Color of your main plan</legend><div class="sc-colors big" id="themeColors" role="radiogroup" aria-label="Color of your main plan"></div><small>Scenarios keep their own colors, so you can always tell them apart from your main plan. The tab icon takes the color of the plan you have open.</small></fieldset>
+    <div class="dlg-actions"><button class="btn primary" value="ok">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="demoDlg" aria-labelledby="demoTitle">
+  <form class="dlg-form" id="demoForm" novalidate>
+    <h3 id="demoTitle">Show a demo plan</h3>
+    <p class="dlg-intro">Answer a few questions and get a made-up plan that looks like your life, with the numbers already in. You can change everything afterwards, or clear it and start your own.</p>
+    <div id="demoStep" aria-live="polite"></div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" data-action="load-demo" title="The family demo, built into the page: works without internet">Classic demo</button><span class="spacer"></span><button type="button" class="btn ghost" id="demoBack">Back</button><button type="submit" class="btn primary" id="demoNext">Next</button></div>
+  </form>
+</dialog>
+<dialog id="noteDlg" aria-labelledby="noteTitle">
+  <form class="dlg-form" id="noteForm" novalidate>
+    <h3 id="noteTitle">Quick notes</h3>
+    <p class="dlg-intro">Write it down now, add it to your plan later. Enter saves the note, Shift+Enter starts a new line.</p>
+    <textarea id="noteText" rows="3" maxlength="2000" placeholder="For example: dentist bill of 120 next month" aria-label="New note"></textarea>
+    <div class="dlg-actions"><button type="button" class="btn ghost" id="noteClose">Close</button><button type="submit" class="btn primary">Save note</button></div>
+    <ul class="note-list" id="noteList" aria-label="Your notes"></ul>
+  </form>
+</dialog>
+<dialog id="ckDlg" aria-labelledby="ckTitle">
+  <form class="dlg-form" id="ckForm" novalidate>
+    <h3 id="ckTitle">Monthly check-in</h3>
+    <p class="dlg-intro">Enter what you have, and the plan starts again from these numbers. The page keeps a note of the difference between what it projected and what you had.</p>
+    <div class="fields" id="ckFields"></div>
+    <p class="form-error" id="ckError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="ckCancel">Cancel</button>
+      <button type="submit" class="btn primary">Start the plan from here</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="tip" id="tip" hidden></div>
+<div class="help-pop" id="helpPop" role="dialog" aria-modal="false" aria-labelledby="helpTitle" hidden><h3 id="helpTitle"></h3><p id="helpBody"></p></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="i18n.js"></script>
+<script src="lang-nl.js"></script>
+<script src="html.js"></script>
+<script src="ui.js"></script>
+<script src="engine.js"></script>
+<script src="query.js"></script>
+<script src="vault.js"></script>
+<script src="cloud.js"></script>
+<script src="demo.js"></script>
+<!-- The app itself: src/app/*.js, in this order. The build puts them, one after the other, into one function
+     (they share its variables), so the order matters only for code that runs while the page loads. -->
+<script src="app/core.js"></script>
+<script src="app/info.js"></script>
+<script src="app/help-texts.js"></script>
+<script src="app/state.js"></script>
+<script src="app/storage.js"></script>
+<script src="app/boot.js"></script>
+<script src="app/overview.js"></script>
+<script src="app/charts.js"></script>
+<script src="app/months.js"></script>
+<script src="app/editor.js"></script>
+<script src="app/focus.js"></script>
+<script src="app/combobox.js"></script>
+<script src="app/selects.js"></script>
+<script src="app/listsearch.js"></script>
+<script src="app/search.js"></script>
+<script src="app/tour.js"></script>
+<script src="app/page-tours.js"></script>
+<script src="app/widgets.js"></script>
+<script src="app/networth.js"></script>
+<script src="app/daychart.js"></script>
+<script src="app/bank.js"></script>
+<script src="app/about.js"></script>
+<script src="app/picker.js"></script>
+<script src="app/agenda.js"></script>
+<script src="app/dialog.js"></script>
+<script src="app/actions.js"></script>
+<script src="app/demos.js"></script>
+<script src="app/notes.js"></script>
+<script src="app/bookmarks.js"></script>
+<script src="app/explain.js"></script>
+<script src="app/charts-mtql.js"></script>
+<script src="app/dashboards.js"></script>
+<script src="app/updates.js"></script>
+<script src="app/install.js"></script>
+<script src="app/whatif.js"></script>
+<script src="app/prefs.js"></script>
+<script src="app/vault-ui.js"></script>
+<script src="app/cloud-ui.js"></script>
+<script src="app/addmenu.js"></script>
+<script src="app/hide.js"></script>
+<script src="app/shell.js"></script>
+<script id="mt-source-only">
+// Only in the source: the build replaces the app/*.js tags above with one script (the parts share one function)
+// and leaves this out. Opened by itself, src/app.html can't run, so say so instead of "Loading your plan…" forever.
+(function () {
+  const c = document.getElementById('loadingCard');
+  document.documentElement.classList.remove('locked');
+  if (c) { c.className = 'card broken'; c.innerHTML = '<h2>This file can’t run on its own</h2><p class="sub">This is the source of Money Timeline. Build it first (<code>node scripts/build.mjs</code>) and open <code>dist/money-timeline.html</code>.</p>'; }
+})();
+</script>

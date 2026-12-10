@@ -1,0 +1,10 @@
+{
+  "appId": "app.moneytimeline.planner",
+  "appName": "Money Timeline",
+  "webDir": "../dist/pwa",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

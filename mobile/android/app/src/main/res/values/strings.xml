@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Money Timeline</string>
+    <string name="title_activity_main">Money Timeline</string>
+    <string name="package_name">app.moneytimeline.planner</string>
+    <string name="custom_url_scheme">app.moneytimeline.planner</string>
+</resources>

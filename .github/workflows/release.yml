@@ -1,0 +1,121 @@
+# Builds the single-file app on every push to main and puts it on a GitHub release, so the newest version
+# is always at https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html
+# Pull requests only build and test. No plan data is involved: the files hold an empty plan or the made-up demo.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+# the actions are pinned to a commit (the tag after # is the version it was), so a moved tag can't change what runs here
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Build and check
+        run: node scripts/build.mjs && node scripts/syntax-check.mjs
+      - name: Unit and integration tests
+        run: node --test test/unit/*.test.js test/integration/*.test.js
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Build
+        run: node scripts/build.mjs
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(node scripts/release-notes.mjs --version)"
+          node scripts/release-notes.mjs > notes.md
+          # one release per version (the version goes up with every change); a push without a new
+          # version replaces the files of that version's release
+          if gh release view "v$v" >/dev/null 2>&1; then
+            gh release edit "v$v" --notes-file notes.md --latest
+          else
+            gh release create "v$v" --title "Money Timeline $v" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          fi
+          gh release upload "v$v" dist/money-timeline.html dist/money-timeline-demo.html --clobber
+          echo "Released $v: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/money-timeline.html" >> "$GITHUB_STEP_SUMMARY"
+
+  # The Android app (mobile/, Capacitor around dist/pwa): built on every pull request, put on the release from main.
+  # Signed with the key in the ANDROID_* secrets, so each version installs as an update of the one before;
+  # without them it is signed with a throwaway debug key (fine to try, but the next version won't install over it).
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the phone app
+        run: node scripts/build.mjs
+      - name: Put it in the Android project
+        working-directory: mobile
+        run: npm ci && npx cap sync android
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret: the APK is signed with a debug key"
+          fi
+      - name: Build the APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          v="$(node ../../scripts/release-notes.mjs --version)"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/money-timeline-$v.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/money-timeline.apk"
+      - name: Put the APK on the release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(node scripts/release-notes.mjs --version)"
+          # the release job makes the release; wait for it (it starts at the same time)
+          for i in $(seq 1 30); do gh release view "v$v" >/dev/null 2>&1 && break; sleep 10; done
+          gh release upload "v$v" "money-timeline-$v.apk" money-timeline.apk --clobber
+          echo "Android app: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/money-timeline.apk" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: money-timeline-apk
+          path: money-timeline.apk
+          retention-days: 7

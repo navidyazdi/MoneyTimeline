@@ -10,6 +10,8 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..', '..');
+// inside the Docker image (Dockerfile) only the app's files are copied: tests about the repository itself skip there
+const whole = { skip: !fs.existsSync(path.join(root, '.git')) && 'needs the whole repository' };
 const CONTACT = 'moneytimeline@navidyazdi.com';
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 const BINARY = /\.(png|jpe?g|ico|woff2?|jar|jks|apk|zip)$/i;
@@ -30,14 +32,14 @@ function files() {
 let list = null;
 const all = () => (list = list || files());
 
-test('the only email address in the repository and the built files is the public contact address', () => {
+test('the only email address in the repository and the built files is the public contact address', whole, () => {
   const found = [];
   for (const f of all()) for (const m of fs.readFileSync(path.join(root, f), 'utf8').match(EMAIL) || []) if (m !== CONTACT) found.push(`${m} in ${f}`);
   assert.deepEqual(found, []);
   assert.match(fs.readFileSync(path.join(root, 'src/app/info.js'), 'utf8'), /email: 'moneytimeline@navidyazdi\.com'/);
 });
 
-test('no name from the hidden list appears in the repository, its file names or the built files', () => {
+test('no name from the hidden list appears in the repository, its file names or the built files', whole, () => {
   const found = [];
   const check = (text, where) => {
     for (const w of String(text).toLowerCase().match(/[a-z]+/g) || []) {
@@ -48,7 +50,7 @@ test('no name from the hidden list appears in the repository, its file names or 
   assert.deepEqual([...new Set(found)], []);
 });
 
-test('the README download links point at files the release really has, and the license is there', () => {
+test('the README download links point at files the release really has, and the license is there', whole, () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const wf = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   const links = [...readme.matchAll(/https:\/\/github\.com\/navidyazdi\/MoneyTimeline\/releases\/latest\/download\/([\w-]+\.(?:apk|html))/g)].map(m => m[1]);
@@ -60,7 +62,7 @@ test('the README download links point at files the release really has, and the l
 
 // Bug found 2026-12-11 on GitHub: two test files ran the build at the same time, and one read
 // dist/money-timeline-demo.html while the other build had just emptied it. Built files are now put in place whole.
-test('a page is never seen empty or half-written while builds run at the same time', async () => {
+test('a page is never seen empty or half-written while builds run at the same time', whole, async () => {
   const { spawn } = require('node:child_process');
   const pages = ['dist/money-timeline.html', 'dist/money-timeline-demo.html', 'dist/pwa/index.html'].map(f => path.join(root, f));
   const run = () => new Promise((resolve, reject) => spawn(process.execPath, [path.join(root, 'scripts/build.mjs')], { cwd: root, stdio: 'ignore' }).on('exit', c => c === 0 ? resolve() : reject(new Error('build ' + c))));
@@ -75,4 +77,29 @@ test('a page is never seen empty or half-written while builds run at the same ti
   assert.ok(reads > 10, 'the pages were read while the builds ran');
   assert.deepEqual(bad, []);
   assert.deepEqual(fs.readdirSync(path.join(root, 'dist')).filter(f => f.endsWith('.tmp')), [], 'no temporary files left');
+});
+
+// 2026-12-11: the README became a product page with screenshots; every link and picture must lead somewhere
+test('every relative link and picture in README.md and docs/*.md points at a file in the repository', whole, () => {
+  const files = ['README.md', 'CHANGELOG.md', ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f)];
+  let n = 0;
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    const refs = [...text.matchAll(/\]\(([^)\s]+)\)/g), ...text.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1]);
+    for (const r of refs) {
+      if (/^(https?:|mailto:|#)/.test(r)) continue;
+      const target = path.join(root, path.dirname(f), decodeURIComponent(r.split('#')[0]));
+      assert.ok(fs.existsSync(target), `${f} links ${r}, which is not there`);
+      n++;
+    }
+  }
+  assert.ok(n >= 8, 'the README and docs link their pictures and documents');
+});
+
+// 2026-12-11: a fresh clone ran with `docker compose up -d` must not need (or make) anything outside its own folder
+test('docker-compose.yml mounts nothing from outside the repository folder by default', whole, () => {
+  const yml = fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
+  const mounts = [...yml.matchAll(/^\s+- (\$\{[A-Z_]+:-([^}]+)\}|[^:\s]+):\/[\w/.-]+/gm)].map(m => m[2] || m[1]);
+  assert.ok(mounts.length >= 2);
+  for (const m of mounts) assert.ok(!m.startsWith('..') && !path.isAbsolute(m), 'mounts ' + m);
 });

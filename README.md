@@ -1,136 +1,97 @@
 # Money Timeline
 
-Personal money planner: see month by month what comes in, what goes out and what you'll have.
+![Beta](https://img.shields.io/badge/status-beta-orange)
+![Privacy first](https://img.shields.io/badge/privacy-first-0E7C66)
+![Encrypted](https://img.shields.io/badge/encryption-AES--256-0E7C66)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Download
+**See your money month by month: what comes in, what goes out and what you'll have.**
 
-The newest version, always:
+Add your income, costs, loans, savings and goals once. Money Timeline shows where your money is heading over the coming
+months and years, warns you before a month runs short, and lets you try out a plan B before you decide.
 
-| What | Download |
-|---|---|
-| **Android app** | [money-timeline.apk](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.apk) |
-| **The app as one HTML file** (any computer, any browser) | [money-timeline.html](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html) |
-| **A demo with a made-up family's plan** | [money-timeline-demo.html](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline-demo.html) |
+> **Money Timeline is in beta.** It works well every day, but things may still change. Keep a backup of your plan.
 
-All versions and what changed in each: [Releases](https://github.com/navidyazdi/MoneyTimeline/releases).
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="The Overview: your balance, money in and out, and what's coming up" width="100%">
+</p>
 
-- **Android:** open the APK on the phone and allow installing from your browser when Android asks. A newer APK installs
-  over the old one and keeps your plan.
-- **iPhone:** a web app you add to the Home Screen from Safari, once it is on a web host. See
-  [docs/phone-app.md](docs/phone-app.md).
-- Money Timeline collects no data: your plan stays on your device. See the [privacy policy](src/pwa/privacy.html).
+<p align="center">
+  <img src="docs/screenshots/phone-overview.png" alt="Overview on a phone" width="30%">
+  &nbsp;
+  <img src="docs/screenshots/phone-months.png" alt="Month by month on a phone" width="30%">
+  &nbsp;
+  <img src="docs/screenshots/phone-plan.png" alt="Your plan on a phone" width="30%">
+</p>
 
-## Ways to run it
+<sub>The screenshots show the demo plan of a made-up family.</sub>
 
-All of them use the same app and the same calculation engine.
+## What you can do
 
-- **Single HTML file** (`money-timeline-local.html`): open it in a browser; nothing needs to be installed.
-  - Download the newest version: https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html. It holds an empty plan: to bring yours, open it, then Edit plan → Backup → Restore from backup and choose your old page file.
-  - Chrome and Edge save into the file itself. Other browsers keep changes in the browser; use Download backup there.
-  - Cloud backup (Settings): a synced folder (OneDrive, Google Drive, Dropbox, iCloud Drive), Dropbox, or your own cloud (WebDAV).
-- **Docker** (http://localhost:8080): the plan is kept in SQLite and every save is kept as a version.
-  - With `MT_BACKUP_DIR` set, a JSON copy of the plan goes to that folder after every change.
-  - The server only answers on this computer. Set `ALLOWED_HOSTS` to allow other names.
-- **Phone** (Android app, iPhone web app): the plan is kept on the phone itself. See [docs/phone-app.md](docs/phone-app.md).
-- **Online**: a hosted copy of the page that keeps the plan in the host's own storage. Its storage adapter isn't part of this repository.
+- 📅 **Month by month:** every month's money in and out, and what's left at the end of it.
+- 📈 **Look ahead:** your balance years from now, and the lowest point on the way.
+- 🔀 **Plan B:** try a change (a new job, paying a loan off faster) side by side with your plan.
+- 🏦 **Loans and goals:** see when each loan is paid off and when you reach each goal.
+- 🔔 **Agenda:** reminders for the bills and events that are coming.
+- 📊 **Dashboards:** make your own charts.
+- 🌙 **Light and dark**, on a computer and on a phone.
 
-## Encryption
+## Your data is yours
 
-Settings, Password and encryption: with a password the plan is encrypted with AES-256-GCM wherever it is stored:
-in the page file, in the browser, on the server, in downloaded backups and in the cloud.
+🔒 **Privacy first.** No account, no tracking, no ads. Your plan stays on your own device. Nothing about you or your plan is sent anywhere,
+unless you choose a backup place yourself.
 
-- The key comes from the password with PBKDF2-SHA256, 600,000 rounds. A recovery code (160 random bits) is the only other way in.
-- Forget both and nobody can open the plan. Keep the recovery code away from this computer, for example in a password manager.
-- After turning it on, the Docker app offers to remove the unencrypted versions and daily backup files from before.
+🔐 **Full local encryption.** Set a password and your plan is encrypted on your device (AES-256) before it is saved
+anywhere: on your computer, in your browser, in a backup and in the cloud. Without your password or recovery code,
+nobody can read it, not even us.
 
-## Cloud backup
+📄 [Privacy policy](src/pwa/privacy.html)
 
-The page file backs up from the browser (while it is open): a synced folder, Dropbox, or WebDAV (your server has to allow CORS).
-The Docker app can send a copy of your plan to your cloud after every change, like WhatsApp does.
-It waits until you stop changing things for a moment (30 seconds by default, you can change it), then sends three files:
-the latest copy, one for each weekday and one for each month. A locked (encrypted) plan is sent locked.
-If a backup fails, it is tried again a minute later. You can add more than one destination.
+## Get it
 
-What each destination needs:
+| | How | |
+|---|---|---|
+| ![HTML](https://img.shields.io/badge/-HTML_file-E34F26?logo=html5&logoColor=white) | One file that runs in any browser. Nothing to install: download it, open it, start planning. | [money-timeline.html](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html) |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?logo=android&logoColor=white) | Open the APK on your phone and allow installing it when Android asks. | [money-timeline.apk](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.apk) |
+| ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) | Your own little server at home, with a saved history of every change. | [Run it with Docker](#run-it-with-docker) |
+| ![iPhone](https://img.shields.io/badge/-iPhone-000000?logo=apple&logoColor=white) | Coming soon. | |
 
-- **Dropbox:** make an app at dropbox.com/developers with "Scoped access" and "App folder".
-  - In Permissions, tick `files.content.write` and `files.content.read`.
-  - In Settings, add the redirect URI `http://localhost:8080/oauth/callback`. Paste the App key into Money Timeline and press Connect.
-  - The files go to `Apps/<your app name>` in your Dropbox.
-- **Google Drive:** in the Google Cloud console, make a project and turn on the Google Drive API.
-  - Make an OAuth client of type "Desktop app". Paste its client ID and client secret, then press Connect.
-  - Set the consent screen to "In production". In "Testing", Google ends the connection after 7 days.
-  - The files go to a "Money Timeline" folder. The app can only see files it made.
-- **OneDrive:** in the Azure portal, App registrations, add an app for "personal Microsoft accounts" (or any account).
-  - Add the platform "Mobile and desktop applications" with the redirect URI `http://localhost:8080/oauth/callback`.
-  - Paste the Application (client) ID and press Connect. The files go to `Apps/<your app name>` in your OneDrive.
-- **Personal cloud (WebDAV):** Nextcloud, ownCloud, Synology, Koofr and others. Give the address of a folder, your user name and an app password.
-  - Nextcloud and ownCloud: `https://your.cloud/remote.php/dav/files/<user>/Money%20Timeline/`
-  - Synology (WebDAV Server package): `https://your-nas:5006/home/Money%20Timeline/`
-- **SFTP:** a server you reach with SSH, with a password or a private key without a passphrase.
-  - The first connection remembers the server's key in `known_hosts` in the data folder. A changed key is refused.
-- **FTP / FTPS:** choose explicit or implicit TLS when the server has it. Plain FTP is not encrypted: use it only at home.
-- **iCloud Drive:** there is no way in for other apps. Set `MT_BACKUP_DIR` to a folder in your iCloud Drive
-  (on Windows with the iCloud app, for example `C:/Users/you/iCloudDrive/MoneyTimeline`). The backup folder works as before.
+Just curious? Try the [demo](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline-demo.html)
+with a made-up family's plan.
 
-If you open the app under another name than `localhost:8080`, register that redirect URI instead.
-Passwords and keys stay in the database on your computer. The app never shows them again.
-
-## Set up on a new computer
-
-Your plan data is not in this repository. It lives only in your `money-timeline-local.html`.
-
-1. Make a folder, for example `D:\Financial Model`. Clone this repository into it as `app`:
-   `git clone https://github.com/<you>/pennymoney.git app`
-2. Copy your `money-timeline-local.html` from the old computer (USB stick, OneDrive) into that folder, next to `app`, not inside it.
-3. Install Docker Desktop. Then, in `app`: `docker compose up -d --build app` and open http://localhost:8080.
-4. To build, test and release, use the commands under Commands below.
-
-## Layout
-
-- `src/engine.js`: all calculations as pure functions. This includes:
-  - the projection, loans, check-ins and payoff progress;
-  - the change history (event log), the bank CSV formats and rules, and the People ledger.
-- `src/app.html`: the page's markup. Its styles are in `src/app.css`, its code in `src/app/*.js` (one file per part of the app: `overview.js`, `editor.js`, `bank.js`…). `scripts/build.mjs` puts all of it, plus `engine.js`, `vault.js`, `cloud.js` and `demo.js`, into one HTML file.
-- `src/query.js`: the query language behind Dashboards (charts you make yourself, like New Relic's NRQL).
-- `src/vault.js`: encryption with a password and a recovery code (WebCrypto: AES-256-GCM, PBKDF2).
-- `src/demo.js`: a demo plan for a made-up family.
-- `src/hosts/phone-host.js`: storage for the phone app (the plan stays on the phone).
-- `src/cloud.js`: the cloud backup destinations (WebDAV, Dropbox, Google Drive, OneDrive), shared by the page and the server.
-- `server/server.mjs`: serves the app with SQLite storage, versions and the backup folder.
-- `server/sync.mjs`: the cloud backup (when it runs, the destinations and their API); `server/ftp.mjs` and `server/sftp.mjs` for FTP and SFTP.
-- `scripts/build.mjs`: builds:
-  - `dist/money-timeline.html`
-  - `dist/money-timeline-demo.html`
-  - `dist/pwa/`: the phone app (the Android app and the iPhone web app)
-- `scripts/install-local.mjs <file>`: puts a new build into a page file. It keeps the plan inside and saves a backup next to it.
-- `.github/workflows/release.yml`: on every push to `main`, builds and tests, then puts `money-timeline.html` and `money-timeline-demo.html` on the GitHub release `v<version>` (text from `scripts/release-notes.mjs`). Pull requests only build and test.
-- Tests: every bug that is found gets a test.
-  - `test/unit`: the engine, including an independent reference model, the bank formats, the change history, People, the vault and the cloud providers.
-  - `test/integration`: the server.
-  - `test/e2e`: the page in a real browser, with Playwright.
-
-## Commands
-
-You need Docker. Node is not needed on your machine.
+### Run it with Docker
 
 ```bash
-docker compose up -d --build
+git clone https://github.com/navidyazdi/MoneyTimeline.git
+cd MoneyTimeline
+docker compose up -d
 ```
 
-The command above starts the app on http://localhost:8080. On the very first start, it imports the plan from `../money-timeline-local.html`. Building the image runs the unit and integration tests, and the build stops if one fails.
+Then open http://localhost:8080.
 
-```bash
-docker compose --profile test run --rm --build e2e
-```
+## Back up where you like
 
-The command above runs the end-to-end tests against a fresh server.
+Keep a copy of your plan in your own cloud, kept up to date after every change. An encrypted plan stays encrypted.
 
-```bash
-docker run --rm -v "D:/Financial Model:/w" -w /w/app node:24-alpine sh -c "node scripts/build.mjs && node scripts/install-local.mjs ../money-timeline-local.html"
-```
+![Dropbox](https://img.shields.io/badge/Dropbox-0061FF?logo=dropbox&logoColor=white)
+![Google Drive](https://img.shields.io/badge/Google_Drive-4285F4?logo=googledrive&logoColor=white)
+![OneDrive](https://img.shields.io/badge/OneDrive-0078D4)
+![iCloud Drive](https://img.shields.io/badge/iCloud_Drive-3693F3?logo=icloud&logoColor=white)
+![Nextcloud](https://img.shields.io/badge/Nextcloud-0082C9?logo=nextcloud&logoColor=white)
+![Synology](https://img.shields.io/badge/Synology-4A4A4A?logo=synology&logoColor=white)
+![WebDAV](https://img.shields.io/badge/WebDAV-555555)
+![SFTP and FTP](https://img.shields.io/badge/SFTP_%2F_FTP-555555)
 
-The command above updates the local page file.
+How to connect each one: [docs/cloud-backup.md](docs/cloud-backup.md).
+
+## Not financial advice
+
+Money Timeline does the sums for the plan you enter. It doesn't give financial advice.
+
+## For developers
+
+Building, testing and how the code is laid out: [docs/development.md](docs/development.md).
+Every version and what changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

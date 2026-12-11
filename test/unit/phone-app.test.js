@@ -7,6 +7,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..', '..');
+// inside the Docker image (Dockerfile) only the app's files are copied: tests about the repository itself skip there
+const whole = { skip: !fs.existsSync(path.join(root, '.git')) && 'needs the whole repository' };
 const pwa = path.join(root, 'dist/pwa');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 let built = false;
@@ -99,7 +101,7 @@ test('the web app host sends headers that keep it out of other sites’ frames',
   assert.match(all, /Permissions-Policy: camera=\(\)/);
 });
 
-test('the release workflow runs actions pinned to a commit, not a tag that can be moved', () => {
+test('the release workflow runs actions pinned to a commit, not a tag that can be moved', whole, () => {
   const wf = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   const uses = [...wf.matchAll(/uses: (\S+)/g)].map(m => m[1]);
   assert.ok(uses.length >= 5);

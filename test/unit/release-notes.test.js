@@ -8,6 +8,8 @@ const path = require('node:path');
 const root = path.join(__dirname, '..', '..');
 const html = fs.readFileSync(path.join(root, 'src/app/info.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+// inside the Docker image (Dockerfile) only the app's files are copied: tests about the repository itself skip there
+const whole = { skip: !fs.existsSync(path.join(root, '.git')) && 'needs the whole repository' };
 
 test('the current version has a CHANGELOG entry, newest first', async () => {
   const { changelog } = await import('../../scripts/release-notes.mjs');
@@ -31,7 +33,7 @@ test('release notes: the version, the date day first, the changes and the downlo
 });
 
 // 2026-12-11: the app keeps only the newest versions (smaller page); every version is in CHANGELOG.md
-test('the app keeps at most 5 versions, and CHANGELOG.md has each of them, word for word, plus all older ones', async () => {
+test('the app keeps at most 5 versions, and CHANGELOG.md has each of them, word for word, plus all older ones', whole, async () => {
   const { changelog, dayFirst } = await import('../../scripts/release-notes.mjs');
   const list = changelog(html);
   assert.ok(list.length >= 1 && list.length <= 5, `src/app/info.js has ${list.length} versions: keep at most 5 and move older ones to CHANGELOG.md only`);

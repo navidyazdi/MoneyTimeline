@@ -49,7 +49,7 @@ nobody can read it, not even us.
 
 ## Get it
 
-| | How | |
+| Where | How | Download |
 |---|---|---|
 | ![HTML](https://img.shields.io/badge/-HTML_file-E34F26?logo=html5&logoColor=white) | One file that runs in any browser. Nothing to install: download it, open it, start planning. | [money-timeline.html](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html) |
 | ![Android](https://img.shields.io/badge/-Android-3DDC84?logo=android&logoColor=white) | Open the APK on your phone and allow installing it when Android asks. | [money-timeline.apk](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.apk) |

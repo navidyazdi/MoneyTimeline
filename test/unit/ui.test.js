@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const U = require('../../src/ui.js');
 
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} expected ${b}, got ${a}`);
 const overlap = (a, b) => !(a.left + a.width <= b.left || b.left + b.width <= a.left || a.top + a.height <= b.top || b.top + b.height <= a.top);
 
 test('How often in plain words: Every 1st, 2nd every 2 months, no weekend rule', () => {
@@ -230,4 +231,41 @@ test('dropdowns: type-ahead jumps to the next option starting with the letters, 
   assert.equal(U.typeAheadIndex(o, 'ev', 1), 1);    // keeps the current one while it still matches
   assert.equal(U.typeAheadIndex(o, 'q', 0), -1);
   assert.equal(U.typeAheadIndex(o, '', 0), -1);
+});
+
+test('Cash flow chart layout: columns fill the height on one scale, nothing overlaps, bands match the money', () => {
+  const E = require('../../src/engine.js');
+  const c = E.compute(E.normSettings({ startMonth: '2026-10', horizon: 12 }, new Date(2026, 9, 20)), [
+    { id: 'a', kind: 'income', name: 'Salary', amount: 3000 }, { id: 'b', kind: 'income', name: 'Rent from room', amount: 500 },
+    { id: 'r', kind: 'expense', name: 'Rent', amount: 1200, category: 'Housing' }, { id: 'e', kind: 'expense', name: 'Energy', amount: 150, category: 'Housing' },
+    { id: 'g', kind: 'expense', name: 'Groceries', amount: 600, category: 'Groceries' }, { id: 'n', kind: 'expense', name: 'Netflix', amount: 14, category: 'Subscriptions' },
+    { id: 's', kind: 'saving', name: 'To savings', amount: 500 },
+  ]);
+  const tree = E.flowTree(E.flowBetween(c, '2026-11-01', '2026-11-30'), 'category');
+  const L = U.sankeyLayout(tree, 900, 400);
+  assert.equal(L.last, 3);
+  const cols = [0, 1, 2, 3].map(k => L.nodes.filter(n => n.col === k).sort((a, b) => a.y - b.y));
+  cols.forEach((col, k) => {
+    col.forEach((n, i) => {
+      assert.ok(n.y >= 0 && n.y + n.h <= L.H + 0.01, `${n.label} inside the chart`);
+      assert.ok(n.x >= 0 && n.x + n.w + 100 <= 900, `${n.label} leaves room for its label`);
+      if (i) assert.ok(n.y >= col[i - 1].y + col[i - 1].h - 0.01, `${n.label} under ${col[i - 1].label} in column ${k}`);
+    });
+  });
+  const mid = cols[1][0];
+  assert.equal(mid.id, 'in');
+  near(Math.max(...cols.map(col => col.reduce((a, n) => a + n.h, 0) + 8 * (col.length - 1))), 400, 0.5, 'the fullest column fills the height');
+  // every band is as wide as its money; the bands leaving a node cover it from top to bottom
+  L.links.forEach(l => near(l.h, l.value * L.k, 0.01));
+  const leaving = L.links.filter(l => l.s === 'in').sort((a, b) => a.ys - b.ys);
+  near(leaving[0].ys, mid.y, 0.01); near(leaving[leaving.length - 1].ys + leaving[leaving.length - 1].h, mid.y + mid.h, 0.5);
+  // children sit next to their parent where they can
+  const housing = L.nodes.find(n => n.label === 'Housing'), kids = L.nodes.filter(n => n.parent === housing.id);
+  assert.deepEqual(kids.map(n => n.label), ['Rent', 'Energy']);
+  assert.ok(Math.abs((kids[0].y + kids[1].y + kids[1].h) / 2 - (housing.y + housing.h / 2)) < 20, 'centred on Housing');
+  // big nodes get two label lines, a tiny one none (its tooltip says it)
+  assert.equal(mid.lines, 2);
+  assert.equal(L.nodes.find(n => n.label === 'Netflix').lines, 0);
+  assert.ok(L.links.every(l => /^M[\d.]+,[\d.]+C/.test(l.path)));
+  assert.equal(U.sankeyLayout({ nodes: [], links: [] }, 900, 400), null);
 });

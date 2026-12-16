@@ -29,6 +29,7 @@ months and years, warns you before a month runs short, and lets you try out a pl
 ## What you can do
 
 - 📅 **Month by month:** every month's money in and out, and what's left at the end of it.
+- 🌊 **Cash flow:** where the money goes, from each income to every category and item, for a month, quarter, year, the whole plan or your own dates.
 - 📈 **Look ahead:** your balance years from now, and the lowest point on the way.
 - 🔀 **Plan B:** try a change (a new job, paying a loan off faster) side by side with your plan.
 - 🏦 **Loans and goals:** see when each loan is paid off and when you reach each goal.

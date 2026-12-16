@@ -51,6 +51,69 @@
     return { left, right, mid, bands: bandsIn.concat(bandsOut), h, total, labelW, nodeW, grow: h > H };
   }
 
+  // the Cash flow chart: nodes in columns (col 0 .. last), bands between them as wide as the money. tree: { nodes:
+  // [{ id, col, value, parent? }], links: [{ s, t, value }] } (engine flowTree). One scale for all columns, so the
+  // fullest column fills the height; nodes of the last column sit next to their parent where they can. Every label
+  // goes right of its node (the last column has room kept for it); lines: 2 (name and amount), 1 or 0 by height.
+  // a label cut to the room it has (about px per letter), with … at the end
+  function fitText(s, room, px) {
+    s = String(s || ''); const max = Math.floor(room / (px || 6.8));
+    if (s.length <= max) return s;
+    return max < 4 ? '' : s.slice(0, max - 1).trimEnd() + '…';
+  }
+  function sankeyLayout(tree, W, H, o) {
+    o = Object.assign({ nodeW: 12, gap: 8, minH: 2, labelW: Math.min(190, Math.round(W * 0.3)), pad: 2 }, o);
+    const nodes = (tree && tree.nodes || []).filter(n => n.value > 0.004).map(n => Object.assign({}, n));
+    if (!nodes.length) return null;
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const links = (tree.links || []).filter(l => l.value > 0.004 && byId.has(l.s) && byId.has(l.t)).map(l => Object.assign({}, l));
+    const last = Math.max(...nodes.map(n => n.col));
+    const cols = []; for (let c = 0; c <= last; c++) cols.push(nodes.filter(n => n.col === c));
+    const span = W - o.pad - o.labelW - o.nodeW;
+    // the scale: the column that needs the most room (money plus gaps) fills the height
+    let k = Infinity;
+    cols.forEach(col => { const sum = col.reduce((a, n) => a + n.value, 0); if (sum > 0) k = Math.min(k, (H - o.gap * (col.length - 1)) / sum); });
+    if (!(k > 0) || !isFinite(k)) k = 1;
+    cols.forEach((col, c) => {
+      const x = o.pad + (last ? span * c / last : 0);
+      col.forEach(n => { n.x = x; n.w = o.nodeW; n.h = Math.max(o.minH, n.value * k); });
+    });
+    const stack = (list, y0) => { let y = y0; list.forEach(n => { n.y = y; y += n.h + o.gap; }); return y - o.gap; };
+    // columns of their own: centred
+    cols.forEach((col, c) => {
+      if (c === last && last > 2 && col.every(n => n.parent)) return;
+      const hh = col.reduce((a, n) => a + n.h, 0) + o.gap * (col.length - 1);
+      stack(col, Math.max(0, (H - hh) / 2));
+    });
+    // the last column: each parent's children together, centred on the parent, pushed down and up so they don't overlap
+    if (last > 2 && cols[last].every(n => n.parent)) {
+      const blocks = [];
+      cols[last - 1].forEach(p => { const kids = cols[last].filter(n => n.parent === p.id); if (kids.length) blocks.push({ p, kids, h: kids.reduce((a, n) => a + n.h, 0) + o.gap * (kids.length - 1) }); });
+      let cur = 0;
+      blocks.forEach(b => { b.y = Math.max(cur, b.p.y + b.p.h / 2 - b.h / 2); cur = b.y + b.h + o.gap; });
+      let lim = Math.max(H, cur - o.gap);
+      for (let i = blocks.length - 1; i >= 0; i--) { blocks[i].y = Math.min(blocks[i].y, lim - blocks[i].h); lim = blocks[i].y - o.gap; }
+      cur = 0;
+      blocks.forEach(b => { b.y = Math.max(cur, b.y); cur = b.y + b.h + o.gap; stack(b.kids, b.y); });
+    }
+    const height = Math.max(H, ...nodes.map(n => n.y + n.h));
+    // bands: leave a node in the order of their targets, arrive in the order of their sources
+    const outOf = new Map(), into = new Map();
+    links.forEach(l => { l.h = l.value * k; (outOf.get(l.s) || outOf.set(l.s, []).get(l.s)).push(l); (into.get(l.t) || into.set(l.t, []).get(l.t)).push(l); });
+    outOf.forEach((ls, id) => { let y = byId.get(id).y; ls.sort((a, b) => byId.get(a.t).y - byId.get(b.t).y).forEach(l => { l.ys = y; y += l.h; }); });
+    into.forEach((ls, id) => { let y = byId.get(id).y; ls.sort((a, b) => byId.get(a.s).y - byId.get(b.s).y).forEach(l => { l.yt = y; y += l.h; }); });
+    const r1 = v => Math.round(v * 10) / 10;
+    links.forEach(l => {
+      const a = byId.get(l.s), b = byId.get(l.t), x0 = a.x + a.w, x1 = b.x, xm = (x0 + x1) / 2, h = Math.max(0.6, l.h);
+      l.x0 = x0; l.x1 = x1;
+      l.path = `M${r1(x0)},${r1(l.ys)}C${r1(xm)},${r1(l.ys)} ${r1(xm)},${r1(l.yt)} ${r1(x1)},${r1(l.yt)}L${r1(x1)},${r1(l.yt + h)}C${r1(xm)},${r1(l.yt + h)} ${r1(xm)},${r1(l.ys + h)} ${r1(x0)},${r1(l.ys + h)}Z`;
+    });
+    // room for a label: up to the next column's nodes, or the edge
+    const colX = cols.map(col => col.length ? col[0].x : 0);
+    nodes.forEach(n => { n.lx = n.x + n.w + 6; n.ly = n.y + n.h / 2; n.room = Math.max(0, (n.col < last ? colX[n.col + 1] : W) - n.lx - 4); n.lines = n.h + o.gap >= 32 ? 2 : n.h + o.gap >= 15 ? 1 : 0; });
+    return { nodes, links, W, H: height, k, last };
+  }
+
   /* ---------- the tour ---------- */
   // where the light and the box go. r: the part's rectangle; box: { w, h }; bars: the room between the sticky header
   // and (on a phone) the bottom bar; vw: the window's width; inBar: the part is in the header or the bars.
@@ -243,5 +306,5 @@
     if (a < 60) return { text: words(Math.round(a / 7), 'week', d > 0), dir };
     return { text: words(Math.round(a / 30.44), 'month', d > 0), dir };
   }
-  return { fromNow, howOften, splitAmounts, isAmountText, zoomWindow, panWindow, windowAround, niceDomain, flowLayout, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, rowHeat, filterSelectOptions, nextEnabledIndex, typeAheadIndex };
+  return { fromNow, howOften, splitAmounts, isAmountText, zoomWindow, panWindow, windowAround, niceDomain, flowLayout, sankeyLayout, fitText, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, rowHeat, filterSelectOptions, nextEnabledIndex, typeAheadIndex };
 });

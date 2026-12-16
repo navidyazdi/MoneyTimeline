@@ -2,8 +2,8 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.27.5',
-    released: '2026-12-11',
+    version: '0.28.0',
+    released: '2026-12-16',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
     license: 'MIT',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.28.0', '2026-12-16', 'New page: Cash flow, where the money goes. A flow chart shows what comes in (each income), the money in, and where it goes: what you keep, split over your current account, savings and budget pots, and every category with the items in it (or, with By type, regular costs, loans and debts and one-time spending with their categories). Choose a month, quarter, year, the whole plan or your own dates, and step back and forward with the arrows. On top: money in, money out, in minus out and your savings rate. Point at a part to light up its path and see its amount and share; double-click an item to change it. A list under the chart has the same numbers, and on a phone it shows what is in each group. The numbers are the same as in Month by month, also for a few days: dated payments count on their day, the rest is spread over the month. Under More on a phone.'],
     ['0.27.5', '2026-12-11', 'About’s What’s new shows the 5 newest versions, which makes the app smaller. Every version is in CHANGELOG.md on GitHub, linked from About as Every version on GitHub.'],
     ['0.27.4', '2026-12-11', 'Money Timeline is open source now: About links to the source code on GitHub, and the README has the download links for the Android app, the HTML file and the demo. On a computer, the optional check for new versions now works for everyone (it no longer says the project isn’t public).'],
     ['0.27.3', '2026-11-30', 'A new contact address: Report a bug and Request a feature now write to moneytimeline@navidyazdi.com.'],
     ['0.27.2', '2026-11-30', 'Security fixes from a review. No other web site can show the app inside a frame of its own to trick you into a click (the app on your computer and the web app both refuse it). When you connect a cloud backup, the app only listens to its own sign-in window. An encrypted backup file that was tampered with to ask for billions of rounds of key stretching is refused at once instead of freezing the page. The build on GitHub now runs fixed, checked versions of its tools.'],
-    ['0.27.1', '2026-11-30', 'Ready for the app stores. About has a Privacy card that says it plainly: Money Timeline collects no data; there is no account, no ads, no analytics and no tracking; your plan stays on your device and only leaves it when you send it yourself (a backup, cloud backup to your own account, a bug report). If the author ever offers syncing through their own server, it will be optional and end-to-end encrypted, so the server only holds data nobody can read. The phone app links to the full privacy policy (privacy.html, also the address for the app store listing). About also says the app is a planning tool, not financial advice. The font is now built into the app, so it loads nothing from Google or any other server, and the phone app no longer checks GitHub for new versions.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

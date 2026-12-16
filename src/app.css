@@ -1917,3 +1917,51 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
 .x-rest-line[hidden] { display: none; }
 .x-rest-line .x-note { opacity: .75; }
 .x-rest-line .x-note:empty { display: none; }
+
+/* ---------- Cash flow (cashflow.js) ---------- */
+.cf-card { display: flex; flex-direction: column; gap: 14px; }
+.cf-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.cf-when { display: flex; align-items: center; gap: 8px; margin-top: 12px; min-height: var(--ctl-h); }
+.cf-label { margin: 0; font-size: 1.12rem; font-weight: 650; letter-spacing: -.01em; }
+.cf-step svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cf-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cf-note { margin: 8px 0 0; color: var(--muted); font-size: .86rem; }
+.cf-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto; }
+.cf-kpis .kpi { grid-row: auto !important; grid-column: auto !important; }
+.cf-body { min-width: 0; }
+.cf-empty { color: var(--muted); padding: 28px 4px; text-align: center; }
+.cf-chart { overflow: hidden; }
+.cf-svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.cf-band { cursor: default; opacity: .34; transition: opacity var(--t-fast) var(--ease); }
+.cf-node { cursor: default; outline: none; }
+.cf-node[data-edit] { cursor: pointer; }
+.cf-node rect { transition: opacity var(--t-fast) var(--ease); }
+.cf-node:focus-visible rect { stroke: var(--ink); stroke-width: 2; }
+.cf-svg.lit .cf-band { opacity: .1; }
+.cf-svg.lit .cf-band.on { opacity: .55; }
+.cf-svg.lit .cf-node:not(.on) rect, .cf-svg.lit .cf-node:not(.on) text { opacity: .35; }
+.cf-lab, .cf-sub { font-size: 12.5px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-opacity: .8; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.cf-lab .cf-name { font-weight: 600; }
+.cf-amt, .cf-sub { font-size: 12.5px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-opacity: .8; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.cf-sub { font-size: 11.5px; }
+.cf-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; margin-top: 6px; }
+.cf-sec h4 { margin: 0 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.cf-ul { list-style: none; margin: 0; padding: 0; }
+.cf-ul li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3.2em; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+.cf-ul li.cf-g { font-weight: 600; }
+.cf-ul li.cf-k { padding-left: 18px; color: var(--ink-2); border-top-style: dashed; }
+.cf-ul li.cf-k .cf-dot { opacity: .55; }
+.cf-dot { width: 10px; height: 10px; border-radius: 3px; }
+.cf-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-ln[data-edit] { cursor: pointer; }
+.cf-lv { font-variant-numeric: tabular-nums; text-align: right; }
+.cf-lp { color: var(--muted); font-size: .84rem; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .cf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cf-bar { flex-direction: column; align-items: stretch; }
+  .cf-per { width: 100%; flex-wrap: nowrap; }
+  .cf-per label { flex: 1 1 auto; }
+  .cf-per span { padding: 5px 6px; text-align: center; font-size: 12.5px; white-space: nowrap; }
+  .cf-list { grid-template-columns: minmax(0, 1fr); }
+  .cf-lab, .cf-amt, .cf-sub { font-size: 11.5px; }
+}

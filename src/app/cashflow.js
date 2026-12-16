@@ -1,5 +1,5 @@
   import { $, $$, E, daysIn, fitText, fmtDate, html, mIdx, mKey, mLong, onAction, pad2, raw, sankeyLayout, todayIso } from './core.js';
-  import { money, pct, settings, signed, state } from './state.js';
+  import { catIcon, money, pct, signed, state } from './state.js';
   import { hideTip, showTip, tipRow } from './charts.js';
   import { editAttr } from './focus.js';
   import { pickBtnHtml } from './picker.js';
@@ -9,8 +9,6 @@
   // (flowTree); ui.js places it (sankeyLayout). Here: the period, the numbers on top, the chart and the list under it.
   const CF_PERIODS = [['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year'], ['plan', 'Whole plan'], ['custom', 'Custom']];
   const CF_STEP = { month: 1, quarter: 3, year: 12 };
-  // a category's icon (emoji), when it has one (Edit plan, Categories)
-  const catIcon = name => { const icons = ((settings().categories || {}).icons) || {}; return name && icons[name] || ''; };
   function cfState() {
     if (!state.cf) state.cf = { per: 'month', anchor: '', from: '', to: '', view: 'category' };
     return state.cf;

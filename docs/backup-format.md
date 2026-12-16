@@ -116,7 +116,7 @@ Older files may miss fields; the app fills in defaults. Unknown fields are kept 
 | `noDayOut` | `"first"` | money going out without a day of the month counts on the 1st (`"first"`) or on the last day (`"last"`) |
 | `currency` | `"EUR"` | ISO code |
 | `locale` | `"en-US"` | number format |
-| `categories` | | `{ hidden: [names], added: [names], budgets: { name: per month } }` |
+| `categories` | | `{ hidden: [names], added: [names], budgets: { name: per month }, icons: { name: emoji } }` (an icon you chose; `""` is no icon; categories without one get the app's own or a guess from the name) |
 | `history` | `[]` | check-ins: `{ date, at, planned, plannedCur, plannedSav, plannedPots, plannedTotal, actualCur, actualSav, actualPots, actualTotal, … }` |
 | `example` | `false` | `true` while the plan is the demo |
 

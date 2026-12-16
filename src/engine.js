@@ -69,7 +69,30 @@
     const names = a => Array.isArray(a) ? Array.from(new Set(a.map(catName).filter(Boolean))) : [];
     const budgets = {};
     if (d.budgets && typeof d.budgets === 'object') Object.keys(d.budgets).forEach(k => { const v = num(d.budgets[k]); if (catName(k) && v > 0) budgets[catName(k)] = Math.round(v * 100) / 100; });
-    return { hidden: names(d.hidden), added: names(d.added), budgets };
+    // icons: an emoji per category you chose ('' = none); the rest get one from catIconFor
+    const icons = {};
+    if (d.icons && typeof d.icons === 'object') Object.keys(d.icons).forEach(k => { const v = d.icons[k]; if (catName(k) && typeof v === 'string' && v.trim().length <= 16 && !/[<>&"]/.test(v)) icons[catName(k)] = v.trim(); });
+    return { hidden: names(d.hidden), added: names(d.added), budgets, icons };
+  }
+  // the icon of a category: the one you chose, the app's own for its categories, or a guess from the name
+  const CAT_ICONS = { 'Housing': '🏠', 'Car & transport': '🚗', 'Subscriptions': '📺', 'Groceries': '🛒', 'Insurance': '☂️', 'Utilities': '💡', 'Travel': '✈️', 'Furniture & home': '🛋️', 'Going out': '🍽️', 'Health': '🩺', 'Gifts': '🎁', 'Education': '🎓', 'Other': '📦', 'Loans & debts': '💰', 'Income': '💵', 'Ignore (transfer)': '🔁', 'Goals': '🎯', 'Savings': '🐷' };
+  const CAT_GUESS = [
+    [/child|kid|baby|daycare|kinder|kind\b|baby|opvang/i, '🧸'], [/pet|dog|cat\b|huisdier|hond|kat\b/i, '🐾'], [/phone|mobile|internet|telefoon/i, '📱'],
+    [/sport|gym|fitness/i, '🏋️'], [/cloth|fashion|kleding|kleren/i, '👕'], [/tax|belasting/i, '🧾'], [/saving|sparen|spaar/i, '🐷'],
+    [/holiday|vacation|vakantie/i, '🏖️'], [/coffee|koffie/i, '☕'], [/beauty|hair|kapper|verzorging/i, '💇'], [/charity|donat|goede doel/i, '🤝'],
+    [/hobby|hobbies/i, '🎨'], [/work|business|werk|zakelijk/i, '💼'], [/medic|doctor|pharma|dentist|tandarts|zorg/i, '💊'], [/energy|electric|gas\b|energie|stroom/i, '⚡'],
+    [/water/i, '💧'], [/mortgage|rent\b|hypotheek|huur|wonen/i, '🏠'], [/car|fuel|parking|auto|benzine|vervoer|transport/i, '🚗'], [/food|restaurant|dining|eten|uit eten/i, '🍽️'],
+    [/grocer|supermarket|boodschap/i, '🛒'], [/insur|verzeker/i, '☂️'], [/loan|debt|lening|schuld/i, '💰'], [/gift|present|birthday|cadeau|verjaardag/i, '🎁'],
+    [/educat|school|study|course|studie|opleiding/i, '🎓'], [/travel|trip|flight|reis/i, '✈️'], [/stream|subscri|abonnement/i, '📺'], [/furnit|home|meubel|huis/i, '🛋️'],
+    [/entertain|going out|fun|uitgaan/i, '🎉'], [/health|gezond/i, '🩺'], [/book|boek/i, '📚'], [/garden|tuin/i, '🌱'], [/music|muziek/i, '🎵'], [/game/i, '🎮'],
+  ];
+  function catIconFor(cats, name) {
+    const ic = cats && cats.icons;
+    if (!name) return '';
+    if (ic && Object.prototype.hasOwnProperty.call(ic, name)) return ic[name];
+    if (CAT_ICONS[name]) return CAT_ICONS[name];
+    const g = CAT_GUESS.find(x => x[0].test(name));
+    return g ? g[1] : '';
   }
   // the categories items use: regular costs, one-time spending, spent goals and agenda costs
   function categoriesOf(items) {
@@ -96,7 +119,9 @@
     const budgets = Object.assign({}, c.budgets);
     // when merging, the budget of the category you merge into wins; otherwise it moves along
     if (budgets[from] != null) { if (budgets[to] == null) budgets[to] = budgets[from]; delete budgets[from]; }
-    return { hidden: swap(c.hidden).filter(n => n !== to), added: swap(c.added), budgets };
+    const icons = Object.assign({}, c.icons);
+    if (icons[from] != null) { if (icons[to] == null) icons[to] = icons[from]; delete icons[from]; }
+    return { hidden: swap(c.hidden).filter(n => n !== to), added: swap(c.added), budgets, icons };
   }
 
   /* ---------- amounts that change over time ---------- */
@@ -1812,7 +1837,7 @@
     normPeople, peopleBalances,
     MONTH_RE, DATE_RE, num, okMonth, mIdx, mKey, idxOr, daysIn, dayOf, pad2, isoOf, isLeap, utcDays, addDays,
     FIN_KINDS, ALL_KINDS, assetValue, EVERY, LOAN_MODES, LOCALES, HORIZONS, EV_LABELS,
-    DEFAULT_CATS, SYSTEM_CATS, normCategories, categoriesOf, renameCategory, renameInCategories,
+    DEFAULT_CATS, SYSTEM_CATS, CAT_ICONS, catIconFor, normCategories, categoriesOf, renameCategory, renameInCategories,
     normSettings, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
     loanSchedule, loanRestAt, debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, compute, effectOf, runningFor, portion, balanceAt,
     projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress, planSpan, flowBetween, flowCategory, flowTree,

@@ -1,7 +1,7 @@
   import { $, DATE_RE, E, SHORT_M, addDays, dShort, dayOf, daysIn, fmtDate, fmtStamp, howOften, html, idxOr, isoOf, join, mIdx, mLong, mMid, mShort, num, okMonth, onAction, onceIsPast, ordinal, pad2, payMonthsOf, raw, todayIso, uname, yearAmountsOf } from './core.js';
   import { ASSET_TYPES, CURRENCIES, IMP_SVG, KINDS, KIND_ORDER } from './info.js';
   import { helpBtn } from './help-texts.js';
-  import { exact, fmtInputNum, money, pa, potName, settings, signed, state } from './state.js';
+  import { catIcon, catLabel, exact, fmtInputNum, money, pa, potName, settings, signed, state } from './state.js';
   import { lastAction, persistLocal, planName, saveSettings, updatePlan } from './storage.js';
   import { render, sumOf } from './overview.js';
   import { applyListSearch, searchBox, searchText } from './listsearch.js';
@@ -9,6 +9,7 @@
   import { setPick } from './picker.js';
   import { ask } from './actions.js';
   import { applyPrefs, prefs, savePrefs } from './prefs.js';
+  import { MENU, closeMenu, openMenu } from './shell.js';
   /* ---------- settings ---------- */
   export function renderSettings(st) {
     const setv = (id, v) => { const el = $('#' + id); if (document.activeElement !== el) el.value = v; };
@@ -80,7 +81,7 @@
     const perMonth = { label: 'Per month', key: 'perMonth', num: true, get: perNow, cell: it => html`<td class="num">${(+it.every || 1) > 1 || payMonthsOf(it).length ? '≈ ' : ''}${money(perNow(it))}${E.spreads(it) && perNow(it) > 0 ? html`<span class="note">≈ ${exact(perNow(it) * 12 / 365)} a day</span>` : ''}</td>` };
     switch (kind) {
       case 'income': case 'saving': return { cols: [name, amount, every, period, perMonth, active] };
-      case 'expense': return { cols: [name, { label: 'Category', key: 'category', get: it => String(it.category || 'Other').toLowerCase(), cell: it => html`<td>${it.category || 'Other'}</td>` }, amount, every, period, perMonth, active] };
+      case 'expense': return { cols: [name, { label: 'Category', key: 'category', get: it => String(it.category || 'Other').toLowerCase(), cell: it => html`<td>${catLabel(it.category || 'Other')}</td>` }, amount, every, period, perMonth, active] };
       case 'loan': return {
         cols: [name,
           { label: 'Monthly', key: 'payment', num: true, get: it => info(it).firstPay || 0, cell: it => { const s = info(it), x = num(it.extraMonthly); return html`<td class="num">${exact(s.firstPay || num(it.payment))}<span class="note">${MODE_LABEL[s.mode] || ''}${s.mode === 'linear' ? ', falls over time' : ''}</span>${x > 0 ? html`<span class="note">incl. ${money(x)} extra</span>` : ''}${dayNote(it)}</td>`; } },
@@ -114,7 +115,7 @@
           { label: 'Date', key: 'date', get: it => idxOr(it.month, 0) * 32 + dayOf(it), cell: it => html`<td class="nowrap">${dateText(it.month, dayOf(it))}</td>` },
           name,
           { label: 'Amount', key: 'amount', num: true, get: it => num(it.amount) * (it.dir === 'in' ? 1 : -1), cell: it => html`<td class="num"><span class="${it.dir === 'in' ? 'pos' : 'neg'}">${it.dir === 'in' ? '+' : '\u2212'}${exact(num(it.amount))}</span></td>` },
-          { label: 'Category', key: 'category', get: it => it.dir === 'in' ? '' : String(it.category || 'Other').toLowerCase(), cell: it => html`<td>${it.dir === 'in' ? raw('<span class="muted">\u2014</span>') : it.category || 'Other'}</td>` },
+          { label: 'Category', key: 'category', get: it => it.dir === 'in' ? '' : String(it.category || 'Other').toLowerCase(), cell: it => html`<td>${it.dir === 'in' ? raw('<span class="muted">\u2014</span>') : catLabel(it.category || 'Other')}</td>` },
           { label: 'Account', key: 'account', get: it => acctLabel(it.account), cell: it => html`<td>${acctLabel(it.account)}</td>` },
           active] };
       case 'goal': return {
@@ -424,7 +425,7 @@
       const usedTxt = [n ? `${n} ${n === 1 ? 'item' : 'items'}` : '', tx ? `${tx} bank ${tx === 1 ? 'transaction' : 'transactions'}` : ''].filter(Boolean).join(', ') || raw('<span class="muted">Not used</span>');
       const nameCell = state.catRenaming === k
         ? html`<input type="text" id="catRename" class="cat-input" value="${k}" list="catOthers" maxlength="60" aria-label="New name for ${k}" autocomplete="off"><datalist id="catOthers">${names.filter(x => x !== k).map(x => html`<option value="${x}"></option>`)}</datalist><small class="note">Pick an existing name to merge the two.</small>`
-        : html`<b>${k}</b>${hidden.has(k) ? raw('<span class="tag">Hidden</span>') : ''}${added.has(k) ? raw('<span class="tag">Yours</span>') : ''}`;
+        : html`<button type="button" class="cat-ico-btn" data-action="cat-icon" data-cat="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="Icon of ${k}" title="Change the icon">${catIcon(k) || raw('<span class="cat-ico-none">+</span>')}</button><b>${k}</b>${hidden.has(k) ? raw('<span class="tag">Hidden</span>') : ''}${added.has(k) ? raw('<span class="tag">Yours</span>') : ''}`;
       const acts = state.catRenaming === k
         ? html`<button class="btn small primary" data-action="cat-rename-save" data-cat="${k}">Save</button><button class="btn small ghost" data-action="cat-rename-cancel">Cancel</button>`
         : [html`<button class="btn small" data-action="cat-rename" data-cat="${k}">Rename</button>`, added.has(k) && !n && !tx ? html`<button class="btn small ghost" data-action="cat-remove" data-cat="${k}">Remove</button>` : ''];
@@ -441,6 +442,29 @@
       <tfoot><tr><td>Total</td><td></td><td class="num">${money(names.reduce((a, k) => a + planned(k), 0))}</td><td class="num">${totalBudget ? money(totalBudget) : '—'}</td><td></td><td></td></tr></tfoot>`;
     applyListSearch('categories');
   }
+  // the icon of a category: a few to pick from, or type or paste any emoji
+  const ICON_CHOICES = ['🏠', '🚗', '🛒', '🍽️', '☕', '📺', '📱', '💡', '⚡', '💧', '☂️', '🩺', '💊', '✈️', '🏖️', '🛋️', '🎁', '🎓', '📚', '🧸', '🐾', '👕', '💇', '🏋️', '🎉', '🎮', '🎵', '🎨', '🌱', '🧾', '💰', '💵', '💳', '🐷', '🎯', '💼', '🤝', '🔁', '📦', '⭐'];
+  onAction('cat-icon', btn => {
+    if (MENU.anchor === btn) { closeMenu(); return; }
+    const k = btn.dataset.cat, cur = catIcon(k), own = Object.prototype.hasOwnProperty.call(settings().categories.icons, k);
+    openMenu(btn, html`<div class="ico-pick" data-cat="${k}"><div class="ico-grid">${ICON_CHOICES.map(i => html`<button type="button" class="menu-item ico-opt${i === cur ? ' on' : ''}" role="menuitemradio" aria-checked="${i === cur}" data-action="cat-icon-set" data-cat="${k}" data-icon="${i}">${i}</button>`)}</div>
+      <label class="ico-own"><span>Or type or paste any emoji</span><input type="text" id="catIconOwn" maxlength="16" autocomplete="off" value="${own ? cur : ''}" data-cat="${k}"></label>
+      <div class="ico-acts"><button type="button" class="btn small ghost" data-action="cat-icon-set" data-cat="${k}" data-icon="">No icon</button>${own ? html`<button type="button" class="btn small ghost" data-action="cat-icon-reset" data-cat="${k}">Back to the suggested icon</button>` : ''}</div></div>`, 'Icon of ' + k);
+  });
+  function setCatIcon(k, icon) {
+    const icons = Object.assign({}, settings().categories.icons);
+    if (icon == null) delete icons[k]; else icons[k] = icon;
+    closeMenu(true);
+    setCategories({ icons });
+  }
+  onAction('cat-icon-set', b => setCatIcon(b.dataset.cat, b.dataset.icon));
+  onAction('cat-icon-reset', b => setCatIcon(b.dataset.cat, null));
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'catIconOwn') return;
+    ev.preventDefault();
+    const v = ev.target.value.trim();
+    if (v.length <= 16 && !/[<>&"]/.test(v)) setCatIcon(ev.target.dataset.cat, v);
+  });
   // change the categories of the plan you are looking at, without touching anything else
   export function setCategories(patch) {
     const st = settings();

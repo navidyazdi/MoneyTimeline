@@ -1,8 +1,14 @@
   import { $, $$, dayOf, html, mLong, mShort, num, onAction, raw, uname } from './core.js';
   import { impBadge } from './info.js';
-  import { CFG, noteOf, plain, splain, state, xa } from './state.js';
+  import { CFG, catIcon, noteOf, plain, splain, state, xa } from './state.js';
   import { editAttr } from './focus.js';
   import { selectMonth } from './actions.js';
+  // the icon of a row's category (as Cash flow and Dashboards group them)
+  const rowIcon = r => {
+    const k = r.group === 'loans' || r.group === 'debts' ? 'Loans & debts' : r.group === 'income' || r.group === 'extra' ? (r.item.category || 'Income') : r.group === 'saved' || r.group === 'budget' ? (r.item.kind === 'goal' ? 'Goals' : 'Savings') : (r.item.category || 'Other');
+    const i = catIcon(k);
+    return i ? html`<span class="cat-ico" aria-hidden="true">${i}</span>` : '';
+  };
   /* ---------- ledger ---------- */
   export const LEDGER_GROUPS = [
     { key: 'in', label: 'Money in', groups: ['income', 'extra'] },
@@ -41,7 +47,7 @@
         const once = r.group === 'extra' || r.group === 'spend';
         const tag = [noteOf(r), dayOf(r.item) ? 'day ' + dayOf(r.item) : ''].filter(Boolean).join(' · ');
         const ed = editAttr(r.item);
-        body.push(html`<tr class="item${r.item.important ? ' imp-row' : ''}"${ed}><th scope="row" class="sticky"${ed ? raw(' title="Double-click to edit"') : ''}><span class="nm">${r.item.important ? impBadge() : ''}<span class="${r.item.important ? 'is-imp' : ''}">${uname(r.item.name)}</span></span>${tag ? html`<span class="ltag">${tag}</span>` : ''}</th>${r.values.map((v, i) => cell(v, i, once ? 'once' : '', { what: 'item', id: r.item.id, group: r.group }))}</tr>`);
+        body.push(html`<tr class="item${r.item.important ? ' imp-row' : ''}"${ed}><th scope="row" class="sticky"${ed ? raw(' title="Double-click to edit"') : ''}><span class="nm">${r.item.important ? impBadge() : ''}<span class="${r.item.important ? 'is-imp' : ''}">${rowIcon(r)}${uname(r.item.name)}</span></span>${tag ? html`<span class="ltag">${tag}</span>` : ''}</th>${r.values.map((v, i) => cell(v, i, once ? 'once' : '', { what: 'item', id: r.item.id, group: r.group }))}</tr>`);
       });
     }
     const st = (cls, label, vals, fmt, flag, what) => html`<tr class="sum ${cls}"><th scope="row" class="sticky">${label}</th>${vals.map((v, i) => html`<td class="${(flag ? flag(v, i) : '') + yr(i) + (i === sel ? ' sel' : '')}"${what ? raw(xa({ what, i })) : ''}><span class="amt">${fmt(v)}</span></td>`)}</tr>`;
@@ -89,7 +95,7 @@
       const items = open ? rows.map(r => {
         const once = r.group === 'extra' || r.group === 'spend';
         const tag = [noteOf(r), dayOf(r.item) ? 'day ' + dayOf(r.item) : ''].filter(Boolean).join(' · ');
-        return html`<div class="ml-row${r.item.important ? ' imp-row' : ''}"${editAttr(r.item)}><span class="n"><span class="nm">${r.item.important ? impBadge() : ''}<span>${uname(r.item.name)}</span></span>${tag ? html`<small>${tag}</small>` : ''}</span><span class="a${once ? ' once' : ''}"${raw(xa({ i, what: 'item', id: r.item.id, group: r.group }))}>${plain(r.values[i])}</span></div>`;
+        return html`<div class="ml-row${r.item.important ? ' imp-row' : ''}"${editAttr(r.item)}><span class="n"><span class="nm">${r.item.important ? impBadge() : ''}<span>${rowIcon(r)}${uname(r.item.name)}</span></span>${tag ? html`<small>${tag}</small>` : ''}</span><span class="a${once ? ' once' : ''}"${raw(xa({ i, what: 'item', id: r.item.id, group: r.group }))}>${plain(r.values[i])}</span></div>`;
       }) : '';
       groups.push(html`<section class="ml-grp"><button type="button" class="ml-gh" data-action="grp" data-grp="${g.key}" aria-expanded="${open}"><span class="car" aria-hidden="true">▸</span><span class="n">${g.label}<small>${rows.length} ${rows.length === 1 ? 'item' : 'items'}</small></span><span class="a${g.key === 'in' ? ' pos' : ''}">${g.key === 'in' ? '+' : ''}${plain(tot)}</span></button>${items}</section>`);
     }

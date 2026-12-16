@@ -1,4 +1,4 @@
-  import { E, NOW } from './core.js';
+  import { E, NOW, html } from './core.js';
   /* ---------- state ---------- */
   export const state = {
     mode: 'loading',
@@ -40,6 +40,11 @@
 
   export const normSettings = d => E.normSettings(d, NOW);
   export const settings = () => normSettings(state.settingsDoc);
+  // a category's icon (emoji): yours, the app's own, or a guess from its name (engine catIconFor); remembered per settings
+  let iconsOf = { doc: undefined, cats: null };
+  export const catIcon = name => { if (iconsOf.doc !== state.settingsDoc) iconsOf = { doc: state.settingsDoc, cats: settings().categories }; return E.catIconFor(iconsOf.cats, name); };
+  // a category's name with its icon in front
+  export const catLabel = name => { const i = catIcon(name); return i ? html`<span class="cat-ico" aria-hidden="true">${i}</span>${name}` : html`${name}`; };
   export let CFG = normSettings(null);
   // the settings in use for this drawing of the page
   export function refreshCfg() { CFG = settings(); return CFG; }

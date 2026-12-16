@@ -195,7 +195,7 @@ test('categories: merge one into another everywhere, hide one, budget shows in t
   await row('Groceries').locator('.cat-budget').fill('700');
   await row('Groceries').locator('.cat-budget').press('Tab');
   await row('Education').locator('.switch').uncheck();
-  await expect.poll(async () => (await (await request.get('/api/plan')).json()).settings.categories, { timeout: 10000 }).toEqual({ hidden: ['Education'], added: [], budgets: { Groceries: 700 } });
+  await expect.poll(async () => (await (await request.get('/api/plan')).json()).settings.categories, { timeout: 10000 }).toEqual({ hidden: ['Education'], added: [], budgets: { Groceries: 700 }, icons: {} });
   const saved = await (await request.get('/api/plan')).json();
   expect(saved.items.map(i => i.category)).toEqual(['Groceries', 'Groceries']);
   expect(saved.actuals.txns[0].cat).toBe('Groceries');

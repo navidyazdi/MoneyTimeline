@@ -1,5 +1,5 @@
   import { $, $$, fmtDate, html, raw } from './core.js';
-  import { exact, fmtInputNum, parseAmount, state } from './state.js';
+  import { catLabel, exact, fmtInputNum, parseAmount, state } from './state.js';
   import { persistLocal } from './storage.js';
   import { categoryOptions, renderActuals, txnDetails } from './bank.js';
   import { toast } from './actions.js';
@@ -8,7 +8,7 @@
   // Used for categories. The trigger is a <button> whose value is the choice, so forms read it like an input.
   const CBX = { el: null, anchor: null, opts: null };
   // extra: more attributes, as safe markup (html`…`)
-  export const cbxTrigger = (id, value, placeholder, extra) => html`<button type="button" class="cbx-trigger${value ? '' : ' empty'}" id="${id}" value="${value || ''}" data-action="cbx-open" data-ph="${placeholder || 'Choose'}" aria-haspopup="listbox" aria-expanded="false"${extra || ''}><span class="cbx-val">${value || placeholder || 'Choose'}</span>${CHEVRON}</button>`;
+  export const cbxTrigger = (id, value, placeholder, extra) => html`<button type="button" class="cbx-trigger${value ? '' : ' empty'}" id="${id}" value="${value || ''}" data-action="cbx-open" data-ph="${placeholder || 'Choose'}" aria-haspopup="listbox" aria-expanded="false"${extra || ''}><span class="cbx-val">${value ? catLabel(value) : placeholder || 'Choose'}</span>${CHEVRON}</button>`;
   function closeCombo(focusBack) {
     if (!CBX.el) return;
     CBX.el.remove();
@@ -30,7 +30,7 @@
     const draw = () => {
       const s = q.value.trim().toLowerCase();
       clear.hidden = !s;
-      const opt = v => html`<div class="cbx-opt${v === o.value ? ' on' : ''}" role="option" aria-selected="${v === o.value}" data-v="${v}"><span>${v === '' ? (o.emptyLabel || 'None') : v}</span>${v === o.value ? raw('<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>') : ''}</div>`;
+      const opt = v => html`<div class="cbx-opt${v === o.value ? ' on' : ''}" role="option" aria-selected="${v === o.value}" data-v="${v}"><span>${v === '' ? (o.emptyLabel || 'None') : catLabel(v)}</span>${v === o.value ? raw('<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>') : ''}</div>`;
       let listHtml;
       if (s) {
         const hits = o.options.filter(v => v.toLowerCase().includes(s));
@@ -68,7 +68,7 @@
   window.addEventListener('resize', () => closeCombo());
   // categories you picked lately come first
   function rememberCategory(v) { if (!v) return; prefs.recentCats = [v].concat((prefs.recentCats || []).filter(x => x !== v)).slice(0, 5); savePrefs(); }
-  export function setCbx(btn, v) { btn.value = v; btn.classList.toggle('empty', !v); btn.querySelector('.cbx-val').textContent = v || btn.dataset.ph || 'Choose'; }
+  export function setCbx(btn, v) { btn.value = v; btn.classList.toggle('empty', !v); btn.querySelector('.cbx-val').innerHTML = v ? catLabel(v) : html`${btn.dataset.ph || 'Choose'}`; }
 
   /* ---------- a bank transaction: change its category and amount; the original amount stays visible ---------- */
   export const txAmountHtml = t => html`<span class="${t.amount < 0 ? 'neg' : 'pos'}">${exact(t.amount)}</span>${t.origAmount != null && Math.abs(t.origAmount - t.amount) > 0.004 ? html` <small class="was">(was ${exact(t.origAmount)} originally)</small>` : ''}`;

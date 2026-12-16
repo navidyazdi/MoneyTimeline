@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.28.0 (16 Dec 2026)
+
+New page: Cash flow, where the money goes. A flow chart shows what comes in (each income), the money in, and where it goes: what you keep, split over your current account, savings and budget pots, and every category with the items in it (or, with By type, regular costs, loans and debts and one-time spending with their categories). Choose a month, quarter, year, the whole plan or your own dates, and step back and forward with the arrows. On top: money in, money out, in minus out and your savings rate. Point at a part to light up its path and see its amount and share; double-click an item to change it. A list under the chart has the same numbers, and on a phone it shows what is in each group. The numbers are the same as in Month by month, also for a few days: dated payments count on their day, the rest is spread over the month. Under More on a phone.
+
 ## 0.27.5 (11 Dec 2026)
 
 About’s What’s new shows the 5 newest versions, which makes the app smaller. Every version is in CHANGELOG.md on GitHub, linked from About as Every version on GitHub.

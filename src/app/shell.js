@@ -12,7 +12,7 @@
   import { hasLock } from './vault-ui.js';
   import { addMenu } from './addmenu.js';
   /* ---------- the shell: page titles, the quick Add menu and the More sheet on phones ---------- */
-  export const PAGE_TITLES = { overview: 'Overview', months: 'Month by month', dashboards: 'Dashboards', plan: 'Edit plan', agenda: 'Agenda', actuals: 'Bank', people: 'People', settings: 'Settings', about: 'About' };
+  export const PAGE_TITLES = { overview: 'Overview', months: 'Month by month', flow: 'Cash flow', dashboards: 'Dashboards', plan: 'Edit plan', agenda: 'Agenda', actuals: 'Bank', people: 'People', settings: 'Settings', about: 'About' };
   // the top bar gets a hairline once the page scrolls under it
   window.addEventListener('scroll', () => { const s = window.scrollY > 4; const top = $('header.top'); if (top.classList.contains('stuck') !== s) top.classList.toggle('stuck', s); }, { passive: true });
   export const MENU = { el: null, anchor: null };
@@ -55,7 +55,7 @@
     const go = (tab, label, hint) => menuItem('tab', label, hint, 'var(--accent)', MI_ICON.go, { tab });
     const phone = matchMedia('(max-width: 720px)').matches, st = statusInfo();
     const top = phone ? html`${menuItem('status-settings', st.title, st.short === 'Saved' ? 'Backups and where your plan is kept' : st.text, st.st === 'err' ? 'var(--crit)' : st.st === 'ok' ? 'var(--good)' : 'var(--warn)', MI_ICON.save)}${menuItem('notes-open', 'Quick notes', 'Write something down, add it later', 'var(--accent)', MI_ICON.go)}${menuItem('hide-amounts', document.documentElement.classList.contains('hide-amounts') ? 'Show amounts' : 'Hide amounts', 'For when someone looks along', 'var(--accent)', MI_ICON.go)}${menuItem('export-csv', 'Download as spreadsheet', 'Month by month as .csv', 'var(--accent)', MI_ICON.go)}<div class="menu-sec">Pages</div>` : '';
-    openMenu(anchor, html`${pageTourOf(state.tab) ? menuItem('page-tour', 'Show me around', 'A short tour of this page', 'var(--accent)', MI_ICON.tour) : ''}${top}${go('dashboards', 'Dashboards', 'Your own charts')}${go('actuals', 'Bank', 'Your transactions and rules')}${prefs.featPeople ? go('people', 'People', 'Money between you and others') : ''}${go('settings', 'Settings', 'Password, backups, colors')}${menuItem('about', 'About', 'Version, help and the tour', 'var(--accent)', MI_ICON.go)}${menuItem('theme-open', 'Light or dark', 'And the color of your plan', 'var(--accent)', MI_ICON.go)}${hasLock() ? menuItem('lock-now', 'Lock now', 'Hide the app until you type your password', 'var(--accent)', MI_ICON.go) : ''}`, 'More');
+    openMenu(anchor, html`${pageTourOf(state.tab) ? menuItem('page-tour', 'Show me around', 'A short tour of this page', 'var(--accent)', MI_ICON.tour) : ''}${top}${go('flow', 'Cash flow', 'Where the money goes')}${go('dashboards', 'Dashboards', 'Your own charts')}${go('actuals', 'Bank', 'Your transactions and rules')}${prefs.featPeople ? go('people', 'People', 'Money between you and others') : ''}${go('settings', 'Settings', 'Password, backups, colors')}${menuItem('about', 'About', 'Version, help and the tour', 'var(--accent)', MI_ICON.go)}${menuItem('theme-open', 'Light or dark', 'And the color of your plan', 'var(--accent)', MI_ICON.go)}${hasLock() ? menuItem('lock-now', 'Lock now', 'Hide the app until you type your password', 'var(--accent)', MI_ICON.go) : ''}`, 'More');
   }
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-action]');

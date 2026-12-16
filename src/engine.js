@@ -680,6 +680,109 @@
     return { cur, sav, pot, total: cur + sav + pot };
   }
 
+  /* ---------- cash flow: where the money goes between two dates ---------- */
+  // The plan's first and last day
+  const planSpan = c => ({ from: mKey(c.S) + '-' + pad2(c.sd || 1), to: mKey(c.S + c.H - 1) + '-' + pad2(daysIn(c.S + c.H - 1)) });
+  // What each plan row moves between two dates (both included, YYYY-MM-DD), with the same day rules as Month by month:
+  // dated amounts count when their day is in the range, the rest is spread over the month. A whole month gives the
+  // same totals as Month by month. The range is cut to the plan (clipped says so).
+  function flowBetween(c, from, to) {
+    const span = planSpan(c);
+    const a0 = from < span.from ? span.from : from, b0 = to > span.to ? span.to : to;
+    const out = { from: a0, to: b0, clipped: a0 !== from || b0 !== to, rows: [], inn: 0, out: 0, aside: 0, net: 0, dCur: 0, dSav: 0, dPot: 0, empty: true };
+    if (!(a0 <= b0)) { out.from = from; out.to = to; return out; }
+    const byKey = new Map(), fm = mIdx(a0.slice(0, 7)), tm = mIdx(b0.slice(0, 7));
+    for (let mi = fm; mi <= tm; mi++) {
+      const i = mi - c.S, run = runningFor(c, i);
+      const a = mi === fm ? +a0.slice(8, 10) : 1, b = mi === tm ? +b0.slice(8, 10) : run.dim;
+      const spread = run.frac(b) - run.frac(a - 1);
+      for (const e of run.rows) {
+        const share = e.day ? (e.day >= a && e.day <= b ? 1 : 0) : spread;
+        if (!(share > 0)) continue;
+        const k = e.group + '|' + (e.acct || 'current') + '|' + (e.item.id || e.name);
+        let r = byKey.get(k);
+        if (!r) { r = { group: e.group, acct: e.acct || 'current', item: e.item, name: e.name || 'Untitled', amount: 0, cur: 0, sav: 0, pot: 0 }; byKey.set(k, r); }
+        r.amount += e.amt * share; r.cur += e.cur * share; r.sav += e.sav * share; r.pot += e.pot * share;
+      }
+    }
+    for (const r of byKey.values()) {
+      if (!(r.amount > 0.004)) continue;
+      out.rows.push(r);
+      const dir = r.group === 'income' || r.group === 'extra' ? 'in' : r.group === 'saved' || r.group === 'budget' ? 'aside' : 'out';
+      r.dir = dir;
+      if (dir === 'in') out.inn += r.amount; else if (dir === 'out') out.out += r.amount; else out.aside += r.amount;
+      out.dCur += r.cur; out.dSav += r.sav; out.dPot += r.pot;
+    }
+    out.rows.sort((x, y) => y.amount - x.amount);
+    out.net = out.inn - out.out;
+    out.empty = !out.rows.length;
+    return out;
+  }
+  // The category a row of money out belongs to (loans and debts share one)
+  const flowCategory = r => r.group === 'loans' || r.group === 'debts' ? 'Loans & debts' : (r.item.category || 'Other');
+  const FLOW_TYPES = { costs: 'Regular costs', loans: 'Loans & debts', debts: 'Loans & debts', spend: 'One-time' };
+  // The flow chart's tree: sources -> money in -> groups -> what is in them. view 'category': categories with the
+  // items in them; view 'type': regular costs, loans & debts and one-time spending with the categories in them.
+  // Labels are in English (the page translates them); `user` marks names the user typed. Small parts beyond the
+  // limits go together in one node (more: how many).
+  function flowTree(f, view, o) {
+    o = Object.assign({ sources: 6, groups: 9, children: 6 }, o);
+    const nodes = [], links = [];
+    const add = n => { nodes.push(n); return n; };
+    const top = (list, max, more) => {
+      list.sort((x, y) => y.value - x.value);
+      if (list.length <= max) return list;
+      const keep = list.slice(0, max - 1), rest = list.slice(max - 1);
+      return keep.concat([more(rest)]);
+    };
+    // sources: what came in, by name
+    const srcMap = new Map();
+    f.rows.filter(r => r.dir === 'in').forEach(r => {
+      const k = r.name.trim().toLowerCase();
+      const s = srcMap.get(k) || { label: r.name, value: 0, items: [] };
+      s.value += r.amount; s.items.push(r.item); srcMap.set(k, s);
+    });
+    const deficit = f.net < -0.004 ? -f.net : 0, surplus = f.net > 0.004 ? f.net : 0;
+    const srcs = top([...srcMap.values()], o.sources, rest => ({ label: 'Other income', value: rest.reduce((a, x) => a + x.value, 0), more: rest.length, items: [] }));
+    const mid = { id: 'in', col: 1, type: 'in', label: 'Money in', value: f.inn + deficit };
+    srcs.forEach((s, k) => { add({ id: 'src' + k, col: 0, type: 'source', label: s.label, user: !s.more, value: s.value, more: s.more || 0, item: s.items.length === 1 ? s.items[0] : null }); links.push({ s: 'src' + k, t: 'in', value: s.value }); });
+    if (deficit) { add({ id: 'balance', col: 0, type: 'balance', label: 'From your balance', value: deficit }); links.push({ s: 'balance', t: 'in', value: deficit }); }
+    add(mid);
+    // saved: what is left of the money in, split per account when every account grew
+    if (surplus) {
+      add({ id: 'saved', col: 2, type: 'saved', label: 'Saved', value: surplus });
+      links.push({ s: 'in', t: 'saved', value: surplus });
+      const parts = [['cur', 'Current account', f.dCur], ['sav', 'Savings', f.dSav], ['pot', 'Budget pots', f.dPot]].filter(p => Math.abs(p[2]) > 0.004);
+      if (parts.length > 1 && parts.every(p => p[2] > 0)) parts.forEach(p => { add({ id: 'saved-' + p[0], col: 3, type: 'account', label: p[1], value: p[2], parent: 'saved' }); links.push({ s: 'saved', t: 'saved-' + p[0], value: p[2] }); });
+    }
+    // money out: groups and what is in them
+    const gMap = new Map();
+    f.rows.filter(r => r.dir === 'out').forEach(r => {
+      const gl = view === 'type' ? FLOW_TYPES[r.group] || 'One-time' : flowCategory(r);
+      const isLoan = r.group === 'loans' || r.group === 'debts';
+      const cl = view === 'type' && !isLoan ? (r.item.category || 'Other') : r.name;
+      const g = gMap.get(gl) || { label: gl, user: false, value: 0, kids: new Map() };   // category names are translated when they are the app's own
+      g.value += r.amount;
+      const ck = cl.trim().toLowerCase(), ch = g.kids.get(ck) || { label: cl, user: !(view === 'type' && !isLoan), category: view === 'type' && !isLoan, value: 0, items: [] };
+      ch.value += r.amount; ch.items.push(r.item); g.kids.set(ck, ch); gMap.set(gl, g);
+    });
+    const groups = top([...gMap.values()], o.groups, rest => ({ label: 'Everything else', value: rest.reduce((a, x) => a + x.value, 0), more: rest.length, kids: new Map() }));
+    groups.forEach((g, gi) => {
+      const gid = 'g' + gi;
+      add({ id: gid, col: 2, type: 'group', label: g.label, user: !g.more && g.user, category: !g.more && view !== 'type' ? g.label : null, value: g.value, more: g.more || 0, color: gi });
+      links.push({ s: 'in', t: gid, value: g.value });
+      const kids = [...g.kids.values()];
+      // a group with only itself in it shows no second step
+      if (!kids.length || (kids.length === 1 && kids[0].label.trim().toLowerCase() === g.label.trim().toLowerCase())) return;
+      top(kids, o.children, rest => ({ label: 'Other', value: rest.reduce((a, x) => a + x.value, 0), more: rest.length, items: [] })).forEach((ch, ci) => {
+        const id = gid + '-' + ci;
+        add({ id, col: 3, type: 'child', label: ch.label, user: !ch.more && ch.user, category: ch.category && !ch.more ? ch.label : null, value: ch.value, more: ch.more || 0, parent: gid, color: gi, item: ch.items && ch.items.length === 1 ? ch.items[0] : null });
+        links.push({ s: gid, t: id, value: ch.value });
+      });
+    });
+    return { nodes, links, total: mid.value, inn: f.inn, out: f.out, net: f.net, deficit, surplus };
+  }
+
   // How far a loan or debt is paid off. `original` is what it was when it started (optional; loans and debts can
   // start before the plan), `startBal` what is owed at the plan start, `left` what is owed now.
   function payoffProgress(original, startBal, left) {
@@ -1712,6 +1815,6 @@
     DEFAULT_CATS, SYSTEM_CATS, normCategories, categoriesOf, renameCategory, renameInCategories,
     normSettings, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
     loanSchedule, loanRestAt, debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, compute, effectOf, runningFor, portion, balanceAt,
-    projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress,
+    projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress, planSpan, flowBetween, flowCategory, flowTree,
   };
 });

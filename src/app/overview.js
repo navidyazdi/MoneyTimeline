@@ -19,6 +19,7 @@
   import { renderBookmarks } from './bookmarks.js';
   import { focusableNumbers } from './explain.js';
   import { renderDashboards } from './dashboards.js';
+  import { renderCashflow } from './cashflow.js';
   import { updateBanners } from './updates.js';
   import { renderRecurring, renderWhatIf } from './whatif.js';
   import { applyDashboard, dashCollapse, prefs } from './prefs.js';
@@ -82,6 +83,7 @@
     renderActuals(c);
     renderRecurring();
     if (state.tab === 'dashboards') renderDashboards();
+    if (state.tab === 'flow') renderCashflow();
     applyDashboard(true);
     focusableNumbers();
   }

@@ -17,6 +17,7 @@
     <nav class="tabs" role="tablist" aria-label="Views">
       <button class="tab" role="tab" id="tab-overview" data-action="tab" data-tab="overview" aria-controls="view-overview" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="8" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.8"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.8"/></svg><span class="tab-l">Overview</span></button>
       <button class="tab" role="tab" id="tab-months" data-action="tab" data-tab="months" aria-controls="view-months" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M9.5 9.5v10M15 9.5v10"/></svg><span class="tab-l">Month by month</span><span class="tab-s">Months</span></button>
+      <button class="tab tab-wide" role="tab" id="tab-flow" data-action="tab" data-tab="flow" aria-controls="view-flow" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h3c5 0 5-6.5 10-6.5h4M6.5 12c5 0 5 6.5 10 6.5h4M3.5 12h17" stroke-linecap="round"/></svg><span class="tab-l">Cash flow</span></button>
       <button class="tab tab-wide" role="tab" id="tab-dashboards" data-action="tab" data-tab="dashboards" aria-controls="view-dashboards" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16V8.5" stroke-linecap="round"/></svg><span class="tab-l">Dashboards</span></button>
       <button class="tab" role="tab" id="tab-plan" data-action="tab" data-tab="plan" aria-controls="view-plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h6"/><path d="M14.6 19.4l.6-3.1 5-5a1.6 1.6 0 0 1 2.3 2.3l-5 5z"/></svg><span class="tab-l">Edit plan</span><span class="tab-s">Plan</span></button>
       <button class="tab" role="tab" id="tab-agenda" data-action="tab" data-tab="agenda" aria-controls="view-agenda" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/></svg><span class="tab-l">Agenda</span></button>
@@ -223,6 +224,14 @@
         <span><span class="sq" style="background: var(--crit-wash); border: 1px solid var(--line)"></span>Total balance below zero</span>
         <span><b>Bold</b> amounts are one-time items</span>
       </div>
+    </article>
+  </section>
+
+  <section class="view" id="view-flow" role="tabpanel" aria-labelledby="tab-flow" hidden>
+    <article class="card cf-card">
+      <div class="cf-head" id="cfHead"></div>
+      <div class="kpis cf-kpis" id="cfKpis"></div>
+      <div class="cf-body" id="cfBody"></div>
     </article>
   </section>
 
@@ -658,6 +667,7 @@
 <script src="app/explain.js"></script>
 <script src="app/charts-mtql.js"></script>
 <script src="app/dashboards.js"></script>
+<script src="app/cashflow.js"></script>
 <script src="app/updates.js"></script>
 <script src="app/install.js"></script>
 <script src="app/whatif.js"></script>

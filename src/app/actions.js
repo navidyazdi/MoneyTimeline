@@ -6,6 +6,7 @@
   import { hideTip, renderFlowChart } from './charts.js';
   import { LEDGER_GROUPS, ledgerRows, renderLedger } from './months.js';
   import { catNameOk, readSettingsNow, readSettingsSoon, renameCategoryEverywhere, renderCategories, renderChanges, renderEditor, renderScenarios, scenarioColorTip, setCategories, setShowPast, whenText } from './editor.js';
+  import { acctValue, multiAccounts } from './accounts.js';
   import { openEdit } from './focus.js';
   import { comboAction, openTxn, setCbx } from './combobox.js';
   import { closeSearch, flash } from './search.js';
@@ -355,6 +356,8 @@
   onAction('csv-import', () => {
     if (state.csv) {
       const fresh = csvRowsToTxns(state.csv.rows, state.csv.map), have = new Set(state.txns.map(x => x.id));
+      // the account the file comes from, when you have several (0.33)
+      if (multiAccounts()) { const mine = state.csv.mine || acctValue('', 'current'); fresh.forEach(t => { t.acct = mine; }); }
       const add = fresh.filter(x => !have.has(x.id));
       add.forEach(applyRules);
       updatePlan({ txns: state.txns.concat(add) }); state.csv = null;

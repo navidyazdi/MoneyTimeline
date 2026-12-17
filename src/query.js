@@ -307,6 +307,7 @@
   function planRows(c) {
     const out = [];
     for (const r of c.rows) {
+      if (r.group === 'move') continue;   // between your own accounts (0.33): no money in, out or set aside
       const dir = DIR_OF[r.group] || 'out', kind = r.item.virtual ? 'agenda' : (KIND_WORDS[r.item.kind] || r.item.kind);
       const base = { name: r.item.name || 'Untitled', kind, direction: dir, category: categoryOf(r), account: accountOf(r.acct), important: !!r.item.important };
       r.values.forEach((v, i) => { if (v > 0.004) out.push(Object.assign({ month: c.S + i, amount: v, signed: dir === 'in' ? v : -v }, base)); });

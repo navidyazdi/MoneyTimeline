@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.33.0',
+    version: '0.34.0',
     released: '2026-12-17',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.34.0', '2026-12-17', 'You can now have more than one account: a joint account next to your own, or a second savings account. Add them under Starting point and pick the account when you add an item. Month by month and the Overview show each balance on its own, and you get a warning when one account runs below zero even if your total is fine. Bank imports and check-ins work per account too.'],
     ['0.33.0', '2026-12-17', 'New page: Bills. See what you pay this month by due day: your bank import ticks off what\'s paid, and the page warns you about bills that are overdue or due in the next few days. Subscriptions show what each one costs a month and a year, with a total. Bills that don\'t come every month, like car tax or a yearly insurance, show with their month for the next 12 months, and prices that changed can be updated right there.'],
     ['0.32.0', '2026-12-17', 'Bank shows prices that changed: when your bank paid a monthly bill or income at another amount than your plan has, twice in a row (your insurance went from €132 to €139.50, a subscription got dearer, a raise), it says so with both amounts. Update the plan takes the new amount, also for items with a yearly increase; Keep leaves the plan as it is and asks again only when the price moves once more.'],
     ['0.31.0', '2026-12-17', 'Money Timeline speaks Persian (فارسی). Choose it in Settings, Language: the whole app turns right to left, with the menu on the right and arrows that point the way you read, while amounts keep their sign and currency in the right order (−€1,200) and the cash flow chart still runs from left to right. Dates use Persian month names on the usual calendar. Your own words and the demo plans stay as they are.'],
     ['0.30.0', '2026-12-17', 'An easier start. An empty plan offers two ways in: fill in your plan yourself (recommended: you know what’s coming, about 10 minutes), or start blank with your bank statement. That one says plainly what it can and can’t do: it finds the payments that come back every month and you add them with one click each, but a statement can’t show a yearly bill, a raise, a loan that ends or a trip you save for. After the import, the Bank page shows what to do next until your plan has something in it. And Edit plan has a clearer name: Income & costs (Inkomsten en kosten).'],
-    ['0.29.0', '2026-12-16', 'Every category has an icon. The app\'s own categories come with one (🏠 Housing, 🛒 Groceries, 🚗 Car & transport…), and the ones you add get one from their name (🧸 for children, 🐾 for pets, also in Dutch); you can change any of them in Edit plan, Categories: tap the icon, pick one or type any emoji, or choose No icon. The icons show in Cash flow, Month by month, Edit plan, Bank transactions, the spending table and the category list.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

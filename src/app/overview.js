@@ -6,6 +6,7 @@
   import { renderBalanceChart, renderDebtChart, renderFlowChart } from './charts.js';
   import { renderLedger } from './months.js';
   import { applyPlanColor, renderChanges, renderCompare, renderEditor, renderPlanBar, renderScenarios, renderSettings } from './editor.js';
+  import { acctName } from './accounts.js';
   import { editAttr } from './focus.js';
   import { flash } from './search.js';
   import { renderCountdown, renderGoalsCard, renderHeatmap, renderHistory, renderPayoffs, renderPeople, slideIn } from './widgets.js';
@@ -263,6 +264,11 @@
     renderBookmarks();
   }
   /* ---------- snapshot of the selected month or date ---------- */
+  // with several accounts (0.33): each one's balance, a current account below zero in red
+  function acctList(c, i, at) {
+    if (!c.multiAcct) return '';
+    return html`<span class="kpi-sub acct-list">${join(c.accts.map(a => { const v = at ? at[a.id] : c.acctBal[a.id][i]; return html`<span class="acct-item">${uname(a.name)} <b class="${a.type === 'current' && v < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'acct', id: a.id, i, day: state.selDay || undefined }))}>${money(v)}</b></span>`; }), ' · ')}</span>`;
+  }
   export function sumOf(arr, from, to) { let s = 0; for (let i = from; i < to; i++) s += arr[i]; return s; }
   function renderSnapshot(c) {
     const i = state.sel, mi = c.S + i, dim = daysIn(mi);
@@ -308,6 +314,7 @@
         <span class="kpi-value ${at.total < 0 ? 'neg' : ''}"${raw(xa({ what: 'total', i, day: d || undefined }))}>${money(at.total)}</span>
         <span class="delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '↑' : '↓'} ${money(Math.abs(delta))} since the start of the month</span>
         <span class="kpi-sub">Current account <b${raw(xa({ what: 'cur', i, day: d || undefined }))}>${money(at.cur)}</b> · ${Math.abs(at.sav) < 0.5 ? 'No savings' : html`Savings <b${raw(xa({ what: 'sav', i, day: d || undefined }))}>${money(at.sav)}</b>`}${c.pots.length ? html` · Budget pots <b${raw(xa({ what: 'pots', i, day: d || undefined }))}>${money(at.pot)}</b>` : ''}</span>
+        ${acctList(c, i, d ? at.accts : null)}
         ${status}
         ${cushion != null ? html`<span class="kpi-sub">About <b>${cushionText(cushion)}</b> of regular costs</span>` : ''}
         ${nextDaysBlock(c, i, d)}
@@ -442,13 +449,16 @@
     const pastRow = e => isNow && !e.nodate && e.day > 0 && e.day < NOW_DAY;
     const rowHtml = e => html`<div class="mc-row${e.item.important ? ' imp-row' : ''}${pastRow(e) ? ' mc-past' : ''}"${pastRow(e) ? raw(' title="Already past"') : ''}${heatAttr(e)}${editAttr(e.item)}><span class="nm">${nm(e)}${e.nodate ? raw('<span class="tag nodate">No date</span>') : ''}${lbl(e) ? html`<small>${lbl(e)}</small>` : ''}</span><span class="amt"${raw(xa({ what: 'item', i, id: e.item.id, group: e.group }))}>${pm(e)}</span></div>`;
     const group = (title, es) => es.length ? html`<div class="mc-group"><h3>${title}</h3>${es.map(rowHtml)}</div>` : '';
-    const ins = pick(['income', 'extra']), costs = pick(['costs']), loans = pick(['loans', 'debts']), spend = pick(['spend']), saved = pick(['saved', 'budget']);
+    const ins = pick(['income', 'extra']), costs = pick(['costs']), loans = pick(['loans', 'debts']), spend = pick(['spend']), saved = pick(['saved', 'budget']), moves = pick(['move']);
     const costsHtml = costs.length ? html`<div class="mc-group"><h3>Regular costs</h3><details><summary><span class="nm">${costs.length} ${costs.length === 1 ? 'item' : 'items'}</span><span class="amt">−${money(sum(costs))}</span></summary>${costs.map(rowHtml)}</details></div>` : '';
     const tot = c.total[i], cur = c.current[i];
+    // each account under its total when there is more than one of the kind (0.33)
+    const mcAccts = type => { const of = (c.accts || []).filter(a => a.type === type); return of.length > 1 ? of.map(a => { const v = c.acctBal[a.id][i]; return html`<div class="mc-bal sub"><span>${uname(a.name)}</span><b class="${type === 'current' && v < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'acct', id: a.id, i }))}>${money(v)}</b></div>`; }) : ''; };
     let status = '';
     if (tot < 0) status = chip('crit', 'Total below zero');
     else if (c.buffer > 0 && tot < c.buffer) status = chip('warn', `Below your ${money(c.buffer)} buffer`);
     else if (cur < 0) status = chip('warn', 'Current account below zero, move money from savings');
+    else if (c.multiAcct && c.accts.some(a => a.type === 'current' && c.acctBal[a.id][i] < -0.5)) status = chip('warn', `${c.accts.filter(a => a.type === 'current' && c.acctBal[a.id][i] < -0.5).map(a => a.name).join(', ')} below zero`);
     else if (c.buffer > 0) status = chip('good', 'Above your safety buffer');
 
     const first = isoOf(Math.floor(mi / 12), mi % 12, 1), lastD = isoOf(Math.floor(mi / 12), mi % 12, daysIn(mi));
@@ -491,13 +501,16 @@
         ${group('Loans & debts', loans)}
         ${group('One-time spending', spend)}
         ${group('Set aside', saved)}
+        ${moves.length ? html`<div class="mc-group"><h3>Between your accounts</h3>${moves.map(e => html`<div class="mc-row"${editAttr(e.item)}><span class="nm">${nm(e)}<small translate="no">${acctName(e.from)} → ${acctName(e.to)}</small></span><span class="amt"${raw(xa({ what: 'item', i, id: e.item.id, group: e.group }))}>${money(e.full)}</span></div>`)}</div>` : ''}
         ${agendaHtml}
         ${evs.length || evOcc.length ? '' : raw('<p class="muted" style="margin:0">Nothing scheduled this month.</p>')}
       </div>`}
       <div class="mc-foot">
         ${i === 0 && c.sd > 1 ? html`<p class="dl-note" style="margin:0">This month counts from ${dLabel(mi, c.sd)}, when your starting balances were taken. Each item shows its whole amount; the totals and balances count only what is still to come.</p>` : ''}
         <div class="mc-bal"><span>Current account, end of month</span><b class="${cur < 0 ? 'neg' : ''}"${raw(xa({ what: 'cur', i }))}>${money(cur)}</b></div>
+        ${mcAccts('current')}
         <div class="mc-bal"><span>Savings, end of month</span><b${raw(xa({ what: 'sav', i }))}>${money(c.savings[i])}</b></div>
+        ${mcAccts('savings')}
         ${c.pots.map(pt => html`<div class="mc-bal"><span>${pt.name} (budget pot)</span><b class="${c.potBal[pt.id][i] < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'pot', id: pt.id, i }))}>${money(c.potBal[pt.id][i])}</b></div>`)}
         <div class="mc-bal total"><span>Total</span><b class="${tot < 0 ? 'neg' : ''}"${raw(xa({ what: 'total', i }))}>${money(tot)}</b></div>
         ${status}
@@ -527,6 +540,7 @@
       case 'neg': return { title: 'Total balance goes below zero', kind: '', amt: money(e.amount), chip: chip('crit', 'Shortfall') };
       case 'below': return { title: 'Balance drops below your safety buffer', kind: '', amt: money(e.amount), chip: chip('warn', 'Below buffer') };
       case 'curneg': return { title: 'Current account goes below zero', kind: 'Move money over from savings before this month', amt: money(e.amount), chip: chip('warn', 'Top up') };
+      case 'acctneg': return { title: html`${uname(e.acct.name)} goes below zero`, kind: 'Move money over to this account before this month', amt: money(e.amount), chip: chip('warn', 'Top up') };
     }
     return { title: n, kind: '', amt: '' };
   }

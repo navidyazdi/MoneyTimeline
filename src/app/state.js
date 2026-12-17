@@ -29,6 +29,7 @@
     rules: [],
     draftOffer: null,
     actMonth: null,
+    actAcct: '',        // the Bank page: show one account's transactions (0.33)
     csv: null,
     catRenaming: null,
     log: [],            // change history: one event per saved change (see engine.js)

@@ -271,7 +271,7 @@
   </section>
 
   <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
-    <article class="card" id="startCard" data-search="balances opening start date money going out without a day end of month">
+    <article class="card" id="startCard" data-search="balances opening start date money going out without a day end of month accounts joint account second savings account">
       <button type="button" class="start-fold" id="startFold" data-action="start-fold" aria-expanded="false"><span class="sf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span><span class="sf-t"><b>Starting point</b><small id="startSum"></small></span><span class="sf-car" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
       <div class="card-head">
         <div><h2>Starting point<button type="button" class="help" data-help="start" aria-label="What is the starting point?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub">What you have at the start of the plan. Everything else is projected from here.</p></div>
@@ -289,10 +289,12 @@
         <label class="field" for="s-nodayout"><span>Money going out without a day<button type="button" class="help" data-help="nodayout" aria-label="When does money going out without a day count?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></span>
           <select id="s-nodayout"><option value="first">On the 1st</option><option value="last">At the end of the month</option></select>
         </label>
-        <label class="field" for="s-current"><span>Current account</span><input type="text" id="s-current" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
-        <label class="field" for="s-savings"><span>Savings</span><input type="text" id="s-savings" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
+        <label class="field legacy-acct" for="s-current"><span>Current account</span><input type="text" id="s-current" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
+        <label class="field legacy-acct" for="s-savings"><span>Savings</span><input type="text" id="s-savings" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"></label>
         <label class="field" for="s-buffer"><span>Safety buffer<button type="button" class="help" data-help="buffer" aria-label="What is the safety buffer?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></span><input type="text" id="s-buffer" inputmode="decimal" data-fmt="money" data-dec="2" autocomplete="off"></label>
-      </div>      <p class="settings-note">Enter your balances as they were on the morning of the date above; the plan counts everything from that day on. The safety buffer is the least you want to keep at all times: it is only a warning line and is never taken off your money.</p>
+      </div>
+      <div class="acct-box" id="acctBox"></div>
+      <p class="settings-note">Enter your balances as they were on the morning of the date above; the plan counts everything from that day on. The safety buffer is the least you want to keep at all times: it is only a warning line and is never taken off your money.</p>
     </article>
 
     <article class="card">
@@ -676,6 +678,7 @@
 <script src="app/charts.js"></script>
 <script src="app/months.js"></script>
 <script src="app/editor.js"></script>
+<script src="app/accounts.js"></script>
 <script src="app/focus.js"></script>
 <script src="app/combobox.js"></script>
 <script src="app/selects.js"></script>

@@ -17,8 +17,26 @@ Google recognises the app by its **package name** and the **SHA-1 fingerprint of
 register once in your own Google Cloud project. Until you do, "Sign in with Google" shows *"Google doesn't recognise
 this copy of the app"*.
 
-This takes about 15 minutes. You need the Google account that should own the project, and the release keystore (the
-file behind the `ANDROID_KEYSTORE_B64` secret, see [the phone app](phone-app.md#the-signing-key)).
+This takes about 15 minutes. You need the Google account that should own the project (see the next part about which
+email address people see), and the SHA-1 fingerprint of the release key (step 4: GitHub prints it for you).
+
+## Which email address people see
+
+When someone signs in, Google's screen shows the app's name, and a click on it shows the **user support email**. Google
+only lets you pick the address of the Google account you are signed in with (or a Google group you manage) as the
+support email. So if you create the project with your personal Gmail account, that address is what people can see.
+
+To show only `moneytimeline@navidyazdi.com`:
+
+1. Make a separate Google account **with that address**: on [accounts.google.com/signup](https://accounts.google.com/signup)
+   choose **Use your existing email** (it may be under "Create account", "For my personal use"), type
+   `moneytimeline@navidyazdi.com` and confirm the code Google sends there. No Gmail address is made and your personal
+   account isn't linked to it.
+2. Do everything below **signed in with that account** (use a separate browser profile or a private window, so you
+   don't mix up the accounts).
+
+The **developer contact email** (step 3) is only for messages from Google to you; people signing in never see it. The
+project owner's address isn't shown to them either.
 
 ## 1. Make a Google Cloud project
 
@@ -38,8 +56,7 @@ Without this, a backup fails with *"The Google Drive API isn't turned on for thi
 Menu, **Google Auth Platform** (in older consoles: APIs & Services, **OAuth consent screen**). Click **Get started**.
 
 1. **App information:** App name `Money Timeline`, User support email `moneytimeline@navidyazdi.com`.
-   (The support email has to be an address of your Google account or a Google group you manage; add it to the
-   account first if the list doesn't offer it.)
+   (The list only offers the address of the account you are signed in with: see "Which email address people see".)
 2. **Audience:** **External** (anyone with a Google account, not only your organisation).
 3. **Contact information:** `moneytimeline@navidyazdi.com`.
 4. Agree to the user data policy, then **Create**.
@@ -73,8 +90,18 @@ app's name and logo first, which takes a few days).
 
 ### Find the SHA-1 of the release key
 
-On a computer with Java (Android Studio includes it; `keytool` is in its `jbr/bin` folder), in the folder with the
-keystore file:
+**The easy way: GitHub prints it.** Open the repository on GitHub, **Actions**, the newest **Release** run, and scroll
+down to its summary: the `android` job writes *"Signing key SHA-1 (for Google sign-in): `1A:2B:3C:…`"* (20 pairs).
+It comes from the key in the `ANDROID_*` secrets, so it is exactly the key the APKs are signed with. A SHA-1
+fingerprint isn't a secret: it only identifies the key, it can't sign anything.
+
+**Or on your own computer**, with the keystore file. `keytool` comes with Java; if your terminal says
+`Command 'keytool' not found`, either install Java (Ubuntu/Debian: `sudo apt install openjdk-21-jre-headless`; macOS
+with Homebrew: `brew install openjdk`) or use the one inside Android Studio:
+
+- Windows: `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`
+- macOS: `"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"`
+- Linux: `<where you unpacked Android Studio>/jbr/bin/keytool`
 
 ```bash
 keytool -list -v -keystore release.jks -alias <key alias>
@@ -85,6 +112,9 @@ the base64 text, turn it back into the file first: `base64 -d keystore.txt > rel
 `[IO.File]::WriteAllBytes("release.jks", [Convert]::FromBase64String((Get-Content keystore.txt -Raw)))`).
 It asks for the keystore password, then prints the certificate. Copy the line that starts with **`SHA1:`**, like
 `SHA1: 1A:2B:3C:…` (20 pairs).
+
+Without Java, `openssl` works too (most keystores made since 2017 are PKCS12):
+`openssl pkcs12 -in release.jks -nokeys | openssl x509 -noout -fingerprint -sha1`
 
 ### Make the client
 

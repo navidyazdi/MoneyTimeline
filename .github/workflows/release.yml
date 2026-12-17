@@ -91,6 +91,20 @@ jobs:
           else
             echo "::warning::No ANDROID_KEYSTORE_B64 secret: the APK is signed with a debug key"
           fi
+      # the SHA-1 Google needs for the app's Android sign-in client (docs/google-drive-backup.md): not a secret
+      - name: Signing key fingerprint
+        if: env.ANDROID_KEYSTORE_PATH != ''
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          sha1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -m1 'SHA1:' | sed 's/.*SHA1: *//')" || true
+          if [ -n "$sha1" ]; then
+            echo "Signing key SHA-1 (for Google sign-in): $sha1"
+            echo "Signing key SHA-1 (for Google sign-in, see docs/google-drive-backup.md): \`$sha1\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Couldn't read the signing key's SHA-1"
+          fi
       - name: Build the APK
         working-directory: mobile/android
         env:

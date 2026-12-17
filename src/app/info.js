@@ -40,6 +40,9 @@
     holiday: { label: 'Holiday', color: 'var(--s4)' },
     task: { label: 'Task or deadline', color: 'var(--s3)' },
     other: { label: 'Other', color: 'var(--s6)' },
+    // made from a purchase (engine.js: purchaseEvents), not chosen in the event window
+    warranty: { label: 'Warranty', color: 'var(--s2)', auto: true },
+    returnby: { label: 'Return window', color: 'var(--s4)', auto: true },
   };
   export const IMP_SVG = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.1v4.6" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.7" r="1.15" fill="var(--surface)"/></svg>');
   export const impBadge = () => html`<span class="imp" role="img" aria-label="Important">${IMP_SVG}</span>`;

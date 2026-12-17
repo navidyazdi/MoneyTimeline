@@ -4,13 +4,14 @@
 //   PUT  /api/plan       save the plan (or a plan locked with a passphrase); every save is also kept as a version
 //   GET  /api/versions   the saved versions (newest first), GET /api/versions/:id one of them
 //   GET  /api/backup     the backup folder's status
+//   /api/files           receipts (src/app/files.js): GET the list, GET/PUT/DELETE /api/files/:id one file, kept in DATA_DIR/files
 //   /api/sync...         synced cloud backup (server/sync.mjs): settings, targets, test, run now, latest copy
 //   GET  /oauth/start?target=:id, /oauth/callback   signing in to Dropbox, Google Drive or OneDrive
 //   GET  /health         for Docker
 //   GET  /manifest.webmanifest, /icon.svg, /sw.js   what the browser needs to install the app (service worker: server/sw.js)
 // Settings (environment): PORT (8080), DATA_DIR (./data), KEEP_VERSIONS (500), BACKUP_DIR, SEED_FROM, ALLOWED_HOSTS
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, renameSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, readdirSync, unlinkSync, mkdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -26,6 +27,17 @@ const ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'].concat(String(
 const DATA_DIR = process.env.DATA_DIR || join(root, 'data');
 const KEEP = +process.env.KEEP_VERSIONS || 500;
 const MAX_BODY = 20 * 1024 * 1024;
+// Receipts and other files of the plan: one JSON record per file in DATA_DIR/files (see src/app/files.js), encrypted
+// by the page when the plan has a password. A PDF can be up to 5 MB, in base64 about 6.7 MB: 8 MB leaves room.
+const FILES_DIR = join(DATA_DIR, 'files');
+const MAX_FILE_BODY = 8 * 1024 * 1024;
+// a strict id: letters, digits, - and _ only, so a name can never point outside the files folder
+const FILE_ID = /^[A-Za-z0-9_-]{6,64}$/;
+const FILE_TYPES = ['image/jpeg', 'application/pdf'];
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const isFileRecord = (d, id) => !!d && typeof d === 'object' && !Array.isArray(d) && d.id === id && typeof d.data === 'string' && d.data.length > 0 && B64.test(d.data) &&
+  (d.encrypted === true ? typeof d.iv === 'string' && B64.test(d.iv) : FILE_TYPES.includes(d.type) && Number.isFinite(d.size));
+const filePath = id => join(FILES_DIR, id + '.json');
 // Optional backup folder: after every save the plan is also written there as JSON (plus one copy per day, the
 // last 30 days). Point it at a OneDrive, Dropbox, Google Drive or iCloud Drive folder and the plan is backed up to the cloud.
 const BACKUP_DIR = process.env.BACKUP_DIR || '';
@@ -129,6 +141,11 @@ window.MoneyTimelineHost = {
   purgeUnencrypted: () => fetch('api/versions/purge-unencrypted', { method: 'POST' }).then(r => { if (!r.ok) throw new Error('purge ' + r.status); return r.json(); }),
   // synced cloud backup, run by the server (see server/sync.mjs)
   sync: (method, path, body) => fetch('api/sync' + (path || ''), { method, cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then(async r => { const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = t; } if (!r.ok) throw Object.assign(new Error((d && d.error) || 'error ' + r.status), { status: r.status }); return d; }),
+  // receipts (src/app/files.js): kept on the server too, so your other devices see them
+  putFile: (id, rec) => fetch('api/files/' + encodeURIComponent(id), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rec) }).then(r => { if (!r.ok) throw new Error('file ' + r.status); }),
+  getFile: id => fetch('api/files/' + encodeURIComponent(id), { cache: 'no-store' }).then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error('file ' + r.status); return r.json(); }),
+  deleteFile: id => fetch('api/files/' + encodeURIComponent(id), { method: 'DELETE' }).then(r => { if (!r.ok && r.status !== 404) throw new Error('file ' + r.status); }),
+  listFiles: () => fetch('api/files', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('files ' + r.status); return r.json(); }),
   save: data => fetch('api/plan', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then(r => { if (r.status === 409) throw Object.assign(new Error('changed elsewhere'), { conflict: true }); if (!r.ok) throw new Error('save ' + r.status); }),
 };
 </script>`;
@@ -152,11 +169,12 @@ function send(res, status, body, type, headers) {
   res.end(body);
 }
 const json = (res, status, o) => send(res, status, JSON.stringify(o));
-function readBody(req) {
+function readBody(req, limit) {
+  const max = limit || MAX_BODY;
   return new Promise((resolve, reject) => {
     const chunks = []; let size = 0;
     let over = false;
-    req.on('data', c => { if (over) return; size += c.length; if (size > MAX_BODY) { over = true; chunks.length = 0; reject(Object.assign(new Error('too large'), { status: 413 })); } else chunks.push(c); });
+    req.on('data', c => { if (over) return; size += c.length; if (size > max) { over = true; chunks.length = 0; reject(Object.assign(new Error('too large'), { status: 413 })); } else chunks.push(c); });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
@@ -222,6 +240,36 @@ const server = createServer(async (req, res) => {
       return send(res, 200, JSON.stringify({ removed: purgeUnencrypted() }));
     }
     if (p === '/api/backup' && req.method === 'GET') return send(res, 200, JSON.stringify({ enabled: !!BACKUP_DIR, lastAt: backupState.lastAt, error: backupState.error }));
+    // receipts: the list, and one file by its id
+    if (p === '/api/files' && req.method === 'GET') {
+      let names = [];
+      try { names = readdirSync(FILES_DIR); } catch (e) { names = []; }
+      const list = names.map(n => n.match(/^([A-Za-z0-9_-]{6,64})\.json$/)).filter(Boolean).map(x => { const st = statSync(join(FILES_DIR, x[0])); return { id: x[1], size: st.size, at: st.mtime.toISOString() }; });
+      return json(res, 200, list);
+    }
+    const fm = p.match(/^\/api\/files\/([^/]*)$/);
+    if (fm) {
+      let id = '';
+      try { id = decodeURIComponent(fm[1]); } catch (e) { id = ''; }
+      if (!FILE_ID.test(id)) return json(res, 400, { error: 'not a file id' });
+      if (req.method === 'GET') { try { return send(res, 200, readFileSync(filePath(id), 'utf8')); } catch (e) { return json(res, 404, { error: 'not found' }); } }
+      if (req.method === 'PUT') {
+        const text = await readBody(req, MAX_FILE_BODY);
+        let d;
+        try { d = JSON.parse(text); } catch (e) { return json(res, 400, { error: 'not JSON' }); }
+        if (!isFileRecord(d, id)) return json(res, 400, { error: 'not a Money Timeline file' });
+        mkdirSync(FILES_DIR, { recursive: true });
+        const tmp = join(FILES_DIR, '.' + id + '.tmp');
+        writeFileSync(tmp, JSON.stringify(d)); renameSync(tmp, filePath(id));
+        return json(res, 200, { ok: true });
+      }
+      if (req.method === 'DELETE') {
+        if (!existsSync(filePath(id))) return json(res, 404, { error: 'not found' });
+        unlinkSync(filePath(id));
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 405, { error: 'method not allowed' });
+    }
     const m = p.match(/^\/api\/versions\/(\d+)$/);
     if (m && req.method === 'GET') { const row = q.version.get(+m[1]); return row ? send(res, 200, row.json) : send(res, 404, '{"error":"not found"}'); }
 

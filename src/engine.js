@@ -475,6 +475,57 @@
     }).filter(Boolean);
   }
 
+  /* ---------- purchases: a one-time item you bought, with details and receipts ---------- */
+  // it.purchase = { store, notes, warrantyUntil, returnBy, files: [file ids] } on a one-time item (kind 'once').
+  // The receipts themselves are kept outside the plan (src/app/files.js); the plan only holds their ids.
+  const FILE_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+  const MAX_PURCHASE_FILES = 20;
+  const realDate = s => typeof s === 'string' && DATE_RE.test(s) && addDays(s, 0) === s;   // 2027-02-30 isn't a day
+  const isPurchase = it => !!(it && it.kind === 'once' && it.purchase && typeof it.purchase === 'object' && !Array.isArray(it.purchase));
+  // what a purchase may hold; anything else (or the wrong type) is left out. null: not a purchase at all.
+  function normPurchase(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    const out = {};
+    const line = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+    const store = line(p.store, 80);
+    if (store) out.store = store;
+    const notes = typeof p.notes === 'string' ? p.notes.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 1000) : '';
+    if (notes) out.notes = notes;
+    if (realDate(p.warrantyUntil)) out.warrantyUntil = p.warrantyUntil;
+    if (realDate(p.returnBy)) out.returnBy = p.returnBy;
+    const files = Array.isArray(p.files) ? Array.from(new Set(p.files.filter(f => typeof f === 'string' && FILE_ID_RE.test(f)))).slice(0, MAX_PURCHASE_FILES) : [];
+    if (files.length) out.files = files;
+    return out;
+  }
+  // every receipt id the items point to (to know whether a receipt is still used somewhere: another scenario, an undo)
+  function purchaseFileIds(itemLists) {
+    const ids = new Set();
+    (itemLists || []).forEach(list => (list || []).forEach(it => { if (isPurchase(it) && Array.isArray(it.purchase.files)) it.purchase.files.forEach(f => ids.add(f)); }));
+    return ids;
+  }
+  // the warranty and the return window on `today`: state 'ok' / 'soon' / 'ended' and the days left (negative: past)
+  const WARRANTY_SOON = 30, RETURN_SOON = 7;
+  function purchaseStatus(it, today) {
+    const p = isPurchase(it) ? it.purchase : {}, out = {};
+    const left = iso => utcDays(iso) - utcDays(today);
+    if (realDate(p.warrantyUntil)) { const d = left(p.warrantyUntil); out.warranty = { until: p.warrantyUntil, days: d, state: d < 0 ? 'ended' : d <= WARRANTY_SOON ? 'soon' : 'ok' }; }
+    if (realDate(p.returnBy)) { const d = left(p.returnBy); out.ret = { by: p.returnBy, days: d, state: d < 0 ? 'ended' : d <= RETURN_SOON ? 'soon' : 'ok' }; }
+    return out;
+  }
+  // The end of a warranty and the last day to return something, as agenda events of their own (not saved: made from
+  // the purchase each time). Reminded a month before the warranty ends and 3 days before the return window closes.
+  const PURCHASE_REMIND = { warranty: 30, returnby: 3 };
+  function purchaseEvents(items) {
+    const out = [];
+    (items || []).forEach(it => {
+      if (!isPurchase(it) || it.active === false) return;
+      const p = it.purchase, name = it.name || 'Purchase';
+      if (realDate(p.warrantyUntil)) out.push({ id: 'pw-' + it.id, kind: 'event', type: 'warranty', name, purchaseLabel: 'Warranty ends', start: p.warrantyUntil, remind: PURCHASE_REMIND.warranty, virtual: true, src: it.id });
+      if (realDate(p.returnBy)) out.push({ id: 'pr-' + it.id, kind: 'event', type: 'returnby', name, purchaseLabel: 'Last day to return', start: p.returnBy, remind: PURCHASE_REMIND.returnby, virtual: true, src: it.id });
+    });
+    return out;
+  }
+
   /* ---------- projection ---------- */
   // an asset's value in month mi: its value at the plan's start (or in the month you get it), growing (or losing value,
   // with a negative growth) by its yearly percentage; nothing before you have it or after you sell it
@@ -1338,7 +1389,7 @@
     return canUndoAlone(log, k) ? applyChanges(flatNow, log[k].ch, 'before') : null;
   }
   const KIND_WORDS = { income: 'income', expense: 'regular cost', loan: 'loan', debt: 'debt', once: 'one-time item', saving: 'savings transfer', goal: 'savings goal', event: 'event' };
-  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', toAccount: 'account it goes to', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done' };
+  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', toAccount: 'account it goes to', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done', purchase: 'purchase details' };
   const SETTING_WORDS = { openingCurrent: 'current account', openingSavings: 'savings', buffer: 'safety buffer', startMonth: 'start date', startDay: 'start date', horizon: 'months to show', currency: 'currency', locale: 'number format', pots: 'budget pots', categories: 'categories', accounts: 'accounts' };
   const fmtNum = v => typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null || v === '' ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v);
   const nameOf = (ch, key) => { const v = ch.a || ch.b || {}; return v[key] || ''; };
@@ -1368,7 +1419,7 @@
       if (!list.length) return;
       if (list.length > 3) { parts.push(`${where}Changed ${list.length} items`); return; }
       list.forEach(ch => {
-        const it = ch.a || ch.b, kw = KIND_WORDS[it.kind] || 'item';
+        const it = ch.a || ch.b, kw = isPurchase(it) ? 'purchase' : KIND_WORDS[it.kind] || 'item';
         if (!ch.b) parts.push(`${where}Added ${kw} “${it.name || 'untitled'}”`);
         else if (!ch.a) parts.push(`${where}Deleted ${kw} “${it.name || 'untitled'}”`);
         else {
@@ -2238,8 +2289,9 @@
     MONTH_RE, DATE_RE, num, okMonth, mIdx, mKey, idxOr, daysIn, dayOf, pad2, isoOf, isLeap, utcDays, addDays,
     FIN_KINDS, ALL_KINDS, assetValue, EVERY, LOAN_MODES, LOCALES, HORIZONS, EV_LABELS,
     DEFAULT_CATS, SYSTEM_CATS, CAT_ICONS, catIconFor, normCategories, categoriesOf, renameCategory, renameInCategories,
-    normSettings, accountsOf, resolveAccount, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
-    loanSchedule, loanRestAt, debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, compute, effectOf, runningFor, portion, balanceAt,
+    normSettings, accountsOf, resolveAccount, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt, loanSchedule, loanRestAt,
+    debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, FILE_ID_RE, MAX_PURCHASE_FILES, isPurchase, normPurchase, purchaseFileIds,
+    purchaseStatus, purchaseEvents, PURCHASE_REMIND, compute, effectOf, runningFor, portion, balanceAt,
     projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress, planSpan, flowBetween, flowCategory, flowTree,
   };
 });

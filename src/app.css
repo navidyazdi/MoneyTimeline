@@ -2157,3 +2157,59 @@ dialog.rv-dlg { width: min(760px, calc(100vw - 32px)); }
   .rv-cat .rv-bar { grid-column: 1 / -1; grid-row: 2; height: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .rv-card, .rv-card.dismissing { animation: none; transition: none; } }
+/* ---------- purchases: the list, the receipts in the item's window, a receipt full size ---------- */
+.pu-sum { margin: 0 0 10px; color: var(--ink-2); font-size: 13.5px; }
+.pu-m + .pu-m::before { content: "·"; margin-inline: 6px; color: var(--muted); font-weight: 400; }
+.pu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pu-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.pu-row:hover { border-color: var(--line-strong); box-shadow: var(--sh-1); }
+.pu-row.off { opacity: .6; }
+.pu-thumb, .rc-thumb { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); cursor: pointer; font: inherit; }
+.pu-thumb.none { cursor: default; color: var(--s5); background: color-mix(in srgb, var(--s5) 10%, var(--surface)); border-color: transparent; }
+.pu-thumb img, .rc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pu-thumb small, .rc-thumb small { font-size: 10px; font-weight: 700; letter-spacing: .04em; margin-top: -10px; }
+.pu-thumb.gone, .rc-thumb.gone { border-style: dashed; cursor: help; }
+button.pu-thumb:focus-visible, button.rc-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pu-main { display: grid; gap: 3px; min-width: 0; }
+.pu-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pu-name { font-size: 14.5px; overflow-wrap: anywhere; }
+.pu-amt { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
+.pu-meta { font-size: 12.5px; color: var(--muted); }
+.pu-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.pu-notes { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pu-m > [translate="no"], .pu-name > [translate="no"] { unicode-bidi: isolate; }
+.pu-row .acts { display: flex; gap: 6px; align-self: center; }
+.pu-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 28px 16px; }
+.pu-empty svg { width: 34px; height: 34px; color: var(--s5); }
+.pu-empty p { margin: 0; max-width: 46ch; }
+@media (max-width: 640px) {
+  .pu-row { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .pu-thumb { width: 48px; height: 48px; }
+  .pu-row .acts { grid-column: 2; justify-self: start; }
+}
+.rc-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.rc-list:empty { display: none; }
+.rc-item { display: grid; justify-items: center; gap: 3px; }
+.rc-item .rc-del { font-size: 12px; }
+.rc-busy small { color: var(--muted); }
+.rc-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rc-add .btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.rc-add .btn svg { width: 16px; height: 16px; }
+.rc-add small { flex: 1 1 220px; }
+.rc-add:has(input:focus-visible) .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.spin-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spin-dot { animation: none; border-top-color: var(--line-strong); } }
+.pq { display: flex; flex-wrap: wrap; gap: 6px; }
+.pq-btn { appearance: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 26px; }
+.pq-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ag-pre { font-weight: 500; color: var(--ink-2); }
+.file-dlg { width: min(880px, calc(100vw - 24px)); }
+.file-dlg h3 small { font-size: 13px; font-weight: 500; margin-inline-start: 6px; }
+.file-name { margin: -4px 0 10px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.file-view { display: grid; place-items: center; min-height: 160px; max-height: 72vh; overflow: auto; background: var(--surface-2); border-radius: var(--r-sm); }
+.file-view img { max-width: 100%; max-height: 72vh; object-fit: contain; display: block; }
+.file-view iframe { width: 100%; height: 70vh; border: 0; background: #fff; }
+.file-view > p, .fv-pdf { padding: 20px; text-align: center; }
+.fv-pdf svg { width: 36px; height: 36px; color: var(--muted); }
+/* hide amounts: a receipt shows them too */
+.hide-amounts .pu-thumb img, .hide-amounts .rc-thumb img, .hide-amounts .file-view img, .hide-amounts .file-view iframe { filter: blur(10px); }

@@ -3,6 +3,7 @@
   import { flash, runAction } from './search.js';
   import { openDialog } from './dialog.js';
   import { setTab, toast } from './actions.js';
+  import { BAG_SVG, purchasePre } from './purchases.js';
   import { NOTE } from './notes.js';
   import { prefs, savePrefs } from './prefs.js';
   import { MENU, MI_ICON, closeMenu, menuItem, openMenu } from './shell.js';
@@ -15,6 +16,7 @@
     { id: 'once-in', sec: 'Money in', label: 'Add one-time income', hint: 'A bonus, a refund', color: 'var(--s2)', icon: 'once', kind: 'once', pre: { dir: 'in' }, on: true },
     { id: 'expense', sec: 'Money out', label: () => KINDS.expense.add, hint: 'Rent, bills, budgets', color: 'var(--s3)', icon: 'out', kind: 'expense', on: true },
     { id: 'once-out', sec: 'Money out', label: 'Add one-time spending', hint: 'A sofa, a repair', color: 'var(--s5)', icon: 'once', kind: 'once', pre: { dir: 'out' }, on: true },
+    { id: 'purchase', sec: 'Money out', label: 'Add purchase', hint: 'With the receipt and warranty', color: 'var(--s5)', icon: 'bag', kind: 'once', pre: () => purchasePre(), on: true },
     { id: 'loan', sec: 'Money out', label: () => KINDS.loan.add, hint: 'Car, student loan, mortgage', color: 'var(--s4)', icon: 'loan', kind: 'loan', on: true },
     { id: 'debt', sec: 'Money out', label: () => KINDS.debt.add, hint: 'Money you owe', color: 'var(--s4)', icon: 'loan', kind: 'debt', on: true },
     { id: 'pot', sec: 'Money out', label: 'Add a budget pot', hint: 'Keeps what you don’t spend', color: 'var(--s3)', icon: 'save', kind: 'expense', pre: { pot: true, category: 'Travel' } },
@@ -31,6 +33,7 @@
     { id: 'person', sec: 'Other', label: 'Money with a person', hint: 'Lent, borrowed, shared', color: 'var(--accent)', icon: 'person', when: () => !!prefs.featPeople, action: () => setTab('people') },
   ];
   const ICONS = {
+    bag: BAG_SVG,
     note: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h4"/></svg>'),
     scenario: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v8a4 4 0 0 0 4 4h8"/><path d="M15 13l3 3-3 3"/><circle cx="6" cy="4" r="1.5"/></svg>'),
     bank: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/></svg>'),
@@ -61,7 +64,7 @@
     closeMenu();
     if (it.action) { it.action(); return; }
     // a quick note you are turning into an item gives it its name
-    const pre = Object.assign({}, it.pre || {});
+    const pre = Object.assign({}, (typeof it.pre === 'function' ? it.pre() : it.pre) || {});
     if (NOTE.pending) { pre.name = NOTE.pending.text.split('\n')[0].slice(0, 120); NOTE.forItem = NOTE.pending; NOTE.pending = null; }
     openDialog(it.kind, Object.keys(pre).length ? pre : null);
   }

@@ -4,6 +4,7 @@
   import { VAULT } from './storage.js';
   import { render, renderCharts } from './overview.js';
   import { MAIN_COLORS, accent, applyPlanColor, setAccent } from './editor.js';
+  import { agendaItems } from './agenda.js';
   import { applyTab, fileName, offerFile, setTab, toast } from './actions.js';
   import { maybeCheckUpdate, renderUpdateCard } from './updates.js';
   import { isLocked, renderLockForm } from './vault-ui.js';
@@ -78,8 +79,8 @@
     const due = !prefs.notifyImportant ? [] : importantTomorrow().filter(x => !done.includes(x.key));
     due.forEach(x => { try { new Notification(MTI18n.t(`${APP.name}: tomorrow`), { body: VAULT.on ? MTI18n.t('An important payment is due tomorrow.') : `${x.name}: ${money(x.amt)}`, tag: x.key }); } catch (e) { /* not allowed here */ } });
     // agenda reminders: once per event and date
-    const rem = !prefs.notifyImportant ? [] : attention(state.items, todayIso(), { days: 0 }).filter(o => o.reminded && o.status !== 'overdue').map(o => ({ key: 'r:' + o.item.id + ':' + o.start, o })).filter(x => !done.includes(x.key));
-    rem.forEach(({ key, o }) => { try { new Notification(MTI18n.t(`${APP.name}: reminder`), { body: VAULT.on ? MTI18n.t('Something on your agenda needs you.') : `${o.item.name || 'Agenda'}: ${o.task ? MTI18n.t('due ' + fmtDate(o.end)) : fmtDate(o.start)}`, tag: key }); } catch (e) { /* not allowed here */ } });
+    const rem = !prefs.notifyImportant ? [] : attention(agendaItems(), todayIso(), { days: 0 }).filter(o => o.reminded && o.status !== 'overdue').map(o => ({ key: 'r:' + o.item.id + ':' + o.start, o })).filter(x => !done.includes(x.key));
+    rem.forEach(({ key, o }) => { try { new Notification(MTI18n.t(`${APP.name}: reminder`), { body: VAULT.on ? MTI18n.t('Something on your agenda needs you.') : `${o.item.purchaseLabel ? MTI18n.t(o.item.purchaseLabel) + ', ' : ''}${o.item.name || 'Agenda'}: ${o.task ? MTI18n.t('due ' + fmtDate(o.end)) : fmtDate(o.start)}`, tag: key }); } catch (e) { /* not allowed here */ } });
     due.push(...rem);
     // a low point coming up, this month or the next (Settings: warn me a month ahead), once per month it is about
     if (prefs.notifyAhead && state.c) {

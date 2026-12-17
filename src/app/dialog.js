@@ -6,6 +6,7 @@
   import { clearEditPills } from './focus.js';
   import { allCategories } from './bank.js';
   import { CAL_ICON, pickBtnHtml } from './picker.js';
+  import { receiptIds, receiptsBusy, receiptsField, startReceipts } from './purchases.js';
   import { NOTE } from './notes.js';
   /* ---------- dialog ---------- */
   export const dlg = $('#dlg');
@@ -63,7 +64,7 @@
   const whenVal = it => okMonth(it.month) ? (dayOf(it) ? isoDate(it.month, dayOf(it)) : it.month) : '';
   function fPick(id, label, value, kind, o) {
     o = o || {};
-    return html`<label class="field${o.wide ? ' wide' : ''}" for="f-${id}"${o.when ? html` data-when="${o.when}"` : ''}><span>${label}${o.help ? helpBtn(o.help) : ''}</span>${pickBtnHtml('f-' + id, id, value, kind, o)}${o.hint ? html`<small>${o.hint}</small>` : ''}</label>`;
+    return html`<label class="field${o.wide ? ' wide' : ''}" for="f-${id}"${o.when ? html` data-when="${o.when}"` : ''}><span>${label}${o.help ? helpBtn(o.help) : ''}</span>${pickBtnHtml('f-' + id, id, value, kind, o)}${o.hint ? html`<small>${o.hint}</small>` : ''}${o.extra || ''}</label>`;
   }
   function fCheck(id, label, on, o) {
     o = o || {};
@@ -109,6 +110,31 @@
     if (DATE_RE.test(d)) { o.month = d.slice(0, 7); o.day = +d.slice(8, 10); } else if (okMonth(d)) o.month = d; else o.month = '';
     return o;
   });
+  /* a purchase: where you bought it, the warranty, the return window, receipts and notes (purchases.js) */
+  const PURCHASE_HINT = 'Something you bought. It counts as one-time spending in your plan, with the store, the receipt and the warranty kept with it. You get a reminder before the warranty or the return window ends.';
+  const quickDates = (field, opts) => html`<span class="pq">${opts.map(([k, n, t]) => html`<button type="button" class="pq-btn" data-pq="${field}" data-${k}="${n}">${t}</button>`)}</span>`;
+  function purchaseFields(it) {
+    const p = it.purchase || {}, when = 'dir=out&isPurchase=1';
+    const stores = Array.from(new Set(state.items.filter(E.isPurchase).map(x => x.purchase.store).filter(Boolean))).sort();
+    return join([
+      fInput('store', 'Where (store or website)', p.store, { ph: 'Electronics store', list: 'storeList', when }),
+      fPick('warrantyUntil', 'Warranty until (optional)', p.warrantyUntil || '', 'date', { clear: true, ph: 'No warranty', when, extra: quickDates('warrantyUntil', [['months', 12, '1 year'], ['months', 24, '2 years'], ['months', 36, '3 years']]) }),
+      fPick('returnBy', 'Return by (optional)', p.returnBy || '', 'date', { clear: true, ph: 'Not set', when, extra: quickDates('returnBy', [['days', 14, '14 days'], ['days', 30, '30 days']]) }),
+      receiptsField(when),
+      html`<label class="field wide" for="f-notes" data-when="${when}"><span>Notes (optional)</span><textarea id="f-notes" name="notes" dir="auto" rows="2" maxlength="1000" placeholder="Serial number, size, colour, what was agreed">${p.notes || ''}</textarea></label>`,
+      html`<datalist id="storeList">${stores.map(x => html`<option value="${x}"></option>`)}</datalist>`,
+    ]);
+  }
+  function readPurchase(c) {
+    const { out, errs, v, formVal } = c;
+    const bought = out.month ? out.month + '-' + pad2(out.day || 1) : '';
+    const date = (k, label) => { const s = v(k); if (s && !(DATE_RE.test(s) && E.addDays(s, 0) === s)) { errs.push(`\u201c${label}\u201d isn\u2019t a date.`); return ''; } return s; };
+    const w = date('warrantyUntil', 'Warranty until'), r = date('returnBy', 'Return by');
+    if (w && bought && w < bought) errs.push('The warranty can\u2019t end before the day you bought it.');
+    if (r && bought && r < bought) errs.push('The last day to return it can\u2019t be before the day you bought it.');
+    if (receiptsBusy()) errs.push('Wait a moment: a receipt is still being added.');
+    out.purchase = E.normPurchase({ store: v('store'), notes: formVal('notes'), warrantyUntil: w, returnBy: r, files: receiptIds() });
+  }
   let xSeq = 0;
   // the part of reading an income, expense or saving that they share; `extra` runs after the dates are read
   function readRecurring(c, extra) {
@@ -300,24 +326,28 @@
       },
     },
     once: {
+      // a purchase is a one-time item with details: where, notes, warranty, return by and receipts (purchases.js)
       fields: (it, { S }) => join([
         fSeg('dir', 'Direction', it.dir || 'out', [['out', 'Money out'], ['in', 'Money in']]),
-        fInput('name', 'Name', it.name, { ph: 'New sofa' }),
+        fInput('name', it.purchase ? 'What you bought' : 'Name', it.name, { ph: it.purchase ? 'Washing machine' : 'New sofa' }),
         fInput('amount', 'Amount', it.amount, { type: 'money' }),
         fPick('when', 'When', whenVal(it) || S, 'date', { whole: true, hint: 'Pick a day, or choose \u201cWhole month\u201d' }),
         raw('<p class="field wide warn-text first-day-hint" id="firstDayHint" role="status" hidden></p>'),
         fInput('category', 'Category', it.category, { list: 'catList', ph: 'Furniture & home', when: 'dir=out' }),
         fSelect('account', 'Account', onceAcct(it.account), accountOptions()),
+        fCheck('isPurchase', 'A purchase: keep where you bought it, the receipt and the warranty', !!it.purchase, { when: 'dir=out' }),
+        purchaseFields(it),
         impField(it),
         catList(),
       ]),
       read: c => {
-        const { out, v, amount, whenValue } = c;
+        const { out, v, formVal, amount, whenValue } = c;
         out.dir = v('dir') === 'in' ? 'in' : 'out';
         out.amount = amount('amount', 'Amount');
         whenValue('When');
         out.account = readOnceAcct(v('account'));
         if (out.dir === 'out') out.category = (v('category') || 'Other').slice(0, 60);
+        if (out.dir === 'out' && formVal('isPurchase') === '1') readPurchase(c);
       },
     },
     goal: {
@@ -371,7 +401,7 @@
     event: {
       fields: (it, { S }) => join([
         fInput('name', 'Title', it.name, { wide: true, ph: 'Mum\u2019s birthday' }),
-        fSelect('type', 'Type', it.type || 'other', Object.keys(EV_TYPES).map(k => [k, EV_TYPES[k].label])),
+        fSelect('type', 'Type', it.type || 'other', Object.keys(EV_TYPES).filter(k => !EV_TYPES[k].auto).map(k => [k, EV_TYPES[k].label])),
         fPick('start', 'Date', it.start || (state.c ? isoOf(Math.floor(state.c.S / 12), state.c.S % 12, 1) : todayIso()), 'date'),
         fPick('end', 'Until (optional)', it.end || '', 'date', { clear: true, ph: 'A single day', hint: 'For trips and holidays that last several days' }),
         fCheck('repeat', 'Repeats every year (birthdays, anniversaries)', it.repeat === 'yearly'),
@@ -387,7 +417,7 @@
       ]),
       read: c => {
         const { out, errs, v, formVal, optAmount } = c;
-        out.type = EV_TYPES[v('type')] ? v('type') : 'other';
+        out.type = EV_TYPES[v('type')] && !EV_TYPES[v('type')].auto ? v('type') : 'other';
         const s = v('start'), e = v('end');
         if (!DATE_RE.test(s)) errs.push('Pick a date for the event.'); else out.start = s;
         if (e) { if (!DATE_RE.test(e)) errs.push('The end date isn\u2019t valid.'); else if (out.start && e < out.start) errs.push('The end can\u2019t be before the start.'); else out.end = e; }
@@ -530,9 +560,11 @@
   export let dlgOpenedAt = -Infinity;   // when the window opened: the rest of a double-click there selects no words (focus.js)
   export function openDialog(kind, item, fromGlass, copyOf) {
     editing = copyOf ? { kind, id: null, copyOf: copyOf.id } : item ? { kind, id: item.id, example: !!item.example, active: item.active } : { kind, id: null };
-    $('#dlgTitle').textContent = copyOf ? `Copy of “${copyOf.name || 'Untitled'}”` : (item && item.id ? 'Edit ' : 'Add ') + KINDS[kind].title;
-    $('#dlgIntro').textContent = copyOf ? 'A new item with the same data. What you haven’t changed yet is marked “unchanged”; change what is different and save.' : KINDS[kind].hint;
+    const buy = kind === 'once' && !!(item && item.purchase);
+    $('#dlgTitle').textContent = copyOf ? `Copy of “${copyOf.name || 'Untitled'}”` : (item && item.id ? 'Edit ' : 'Add ') + (buy ? 'purchase' : KINDS[kind].title);
+    $('#dlgIntro').textContent = copyOf ? 'A new item with the same data. What you haven’t changed yet is marked “unchanged”; change what is different and save.' : buy ? PURCHASE_HINT : KINDS[kind].hint;
     $('#dlgFields').innerHTML = formFields(kind, item || {});
+    startReceipts(kind === 'once' ? item : null);
     $('#dlgError').hidden = true;
     updateWhen();
     dlg.classList.toggle('is-copy', !!copyOf);

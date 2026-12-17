@@ -2,6 +2,7 @@
   import { APP, CURRENCIES } from './info.js';
   import { state } from './state.js';
   import { FS, HOST, MV, VAULT, applyPayload, clearDraft, comparable, draftKey, planPayload, readDraft, restoreHandle, startRecording, updateSync } from './storage.js';
+  import { sendPendingFiles } from './files.js';
   import { render } from './overview.js';
   import { fullscreenTip } from './tour.js';
   import { renderAbout } from './about.js';
@@ -56,6 +57,7 @@
     startRecording();   // changes are recorded from here on
     render();
     restoreHandle();
+    sendPendingFiles();   // receipts that didn't reach the server last time
   }
   export function boot() {
     applyLang();

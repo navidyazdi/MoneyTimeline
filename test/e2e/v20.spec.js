@@ -21,7 +21,7 @@ test('the Add menu: the standard items, and the rest (a new goal, an asset, a ta
   await usePrefs(page);
   await usePlan(page, request, ST(), [SAL]);
   await page.locator('#addAnyBtn').click();
-  expect(await mainIds(page)).toEqual(['income', 'once-in', 'expense', 'once-out', 'loan', 'debt', 'saving', 'event']);
+  expect(await mainIds(page)).toEqual(['income', 'once-in', 'expense', 'once-out', 'purchase', 'loan', 'debt', 'saving', 'event']);
   await expect(page.locator('#addMore')).toBeHidden();
   const plus = page.locator('.menu [data-action="add-more"]');
   await expect(plus).toHaveAttribute('aria-expanded', 'false');

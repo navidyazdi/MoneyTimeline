@@ -17,7 +17,7 @@
   export function newPurchase() { openDialog('once', purchasePre()); }
   // every receipt the plans point to: the one you have open, the main plan and the scenarios. `except`: an item that
   // is about to go (in the plan you have open; a copy of it in a scenario still counts)
-  function fileRefs(except) {
+  export function fileRefs(except) {
     const lists = [state.items.filter(x => x.id !== except)];
     if (state.active !== 'main' && state.mainStash) lists.push(state.mainStash.items);
     state.scenarios.forEach(s => { if (s.id !== state.active) lists.push(s.items); });

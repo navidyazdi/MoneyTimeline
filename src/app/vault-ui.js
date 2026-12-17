@@ -9,7 +9,8 @@
   import { ask, fileName, offerFile, setTab, toast } from './actions.js';
   import { closeHelp } from './explain.js';
   import { prefs, savePrefs } from './prefs.js';
-  import { SERVER_SYNC, backupTargets, bkReseal, bkSave, bkSecrets, localTargets } from './cloud-ui.js';
+  import { SERVER_SYNC, backupTargets, bkReseal, bkSave, bkSecrets, localTargets, renderBackupCard } from './cloud-ui.js';
+  import { renderDriveCard } from './gdrive-ui.js';
   /* ---------- AI (only the buttons for now) ---------- */
   const AI_TASKS = {
     categorize: 'Sorting your bank transactions into categories',
@@ -240,6 +241,8 @@
     return y;
   }
   document.addEventListener('change', ev => { if (ev.target.id === 'weakOk') $('#askYes').disabled = !ev.target.checked; });
+  // the backup cards say whether backups are encrypted: redrawn as soon as that changes
+  function backupCardsChanged() { renderBackupCard(); renderDriveCard(); }
   export async function lockAction(kind) {
     if (kind === 'set') {
       const pw = fv('lk-new');
@@ -254,7 +257,7 @@
       state.nextLabel = 'Encrypted the plan with a password';
       persistLocal();
       clearTimeout(FS.timer); FS.timer = null; await flushSave();   // the encrypted plan is stored before the old copies can go
-      renderLockForm(); render();
+      renderLockForm(); render(); backupCardsChanged();
       const purged = await vaultPurgeOld();
       const note = String(afterEncryptNote());
       if (note) ask({ title: 'Encrypted', body: note, cancel: false });
@@ -281,7 +284,7 @@
         VAULT.on = false; VAULT.key = null; VAULT.slots = null; VAULT.weak = false;
         state.nextLabel = 'Turned off encryption';
         FS.rev++; persistLocal();
-        renderLockForm(); render();
+        renderLockForm(); render(); backupCardsChanged();
         toast('Encryption is off.');
       } else {
         if (!(await checkPassword(fv('lk-new')))) { toast('Type the old lock’s password in the first field to remove it.'); return; }

@@ -141,7 +141,7 @@
     return { id: rec.id, name: rec.name, type: rec.type, size: rec.size, at: rec.at };
   }
   // the stored record: from this browser, or else from the server (and kept here from then on)
-  async function getRecord(id) {
+  export async function getRecord(id) {
     if (!E.FILE_ID_RE.test(String(id))) return null;
     let rec = null;
     try { rec = await fileLocalGet(id); } catch (e) { rec = null; }

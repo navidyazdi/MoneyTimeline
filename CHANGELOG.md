@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.37.0 (17 Dec 2026)
+
+The Android app can now back up your plan to your own Google Drive, like WhatsApp does with chats. Sign in once under Settings, Google Drive backup, and it backs up daily, weekly or monthly when you open or leave the app, or only when you tap Back up now. Your receipts go along, each one sent once, and come back when you restore. On a new phone, choose Restore from Google Drive on the first screen. With a password set, the backup and the receipts are encrypted.
+
 ## 0.36.0 (17 Dec 2026)
 
 Keep track of what you buy. Add a purchase with the store, a note, the receipt (a photo or PDF) and how long the warranty lasts, and find it under Income & costs, Purchases. Money Timeline reminds you before the warranty or the return window ends. Receipts stay on your device (and on your own server with the Docker app), are encrypted with your password, and go along in downloaded backups.

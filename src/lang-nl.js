@@ -2808,4 +2808,13 @@
   "Then fill in what a statement can’t show, in Income & costs: what you have today (Starting point), yearly bills, loans and the goals you save for.": "Vul daarna in Inkomsten en kosten in wat een afschrift niet laat zien: wat je vandaag hebt (Startpunt), jaarlijkse rekeningen, leningen en de doelen waarvoor je spaart.",
   "Go to Income & costs": "Naar Inkomsten en kosten",
   "Start your plan": "Begin je plan",
+  "Prices that changed": "Prijzen die veranderd zijn",
+  "Your bank paid a different amount than your plan has, twice in a row. Update the plan, so it counts with what you really pay or get.": "Je bank liet twee keer achter elkaar een ander bedrag zien dan je plan heeft. Werk het plan bij, zodat het rekent met wat je echt betaalt of krijgt.",
+  "In your plan: {} · last paid on {}": "In je plan: {} · laatst betaald op {}",
+  "Update the plan": "Plan bijwerken",
+  "Keep": "Houden",
+  "Change the amount of this year to {}.": "Zet het bedrag van dit jaar op {}.",
+  "Updated: your plan counts with {} now.": "Bijgewerkt: je plan rekent nu met {}.",
+  "Changed “{}” to {}, as your bank paid": "„{}” op {} gezet, zoals je bank betaalde",
+  "Kept “{}” at {} in the plan": "„{}” op {} gehouden in het plan",
 });

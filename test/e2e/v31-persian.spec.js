@@ -60,5 +60,6 @@ test('Persian: amounts keep their sign and euro sign in reading order, and days 
   // the cash flow chart keeps running left to right
   await page.locator('#tab-flow').click();
   await expect(page.locator('#cfBody .cf-svg')).toBeVisible();
-  expect(await page.locator('#cfBody .cf-svg').evaluate(el => getComputedStyle(el).direction)).toBe('ltr');
+  // the chart redraws once after it shows: a removed chart has no style, so ask again until it settles (flaky, 2026-12-17)
+  await expect.poll(() => page.locator('#cfBody .cf-svg').evaluate(el => el.isConnected ? getComputedStyle(el).direction : '')).toBe('ltr');
 });

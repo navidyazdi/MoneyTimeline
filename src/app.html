@@ -92,6 +92,7 @@
     </div>
     <div class="view" id="overviewBody" hidden>
       <div class="verdict" id="verdict" role="status"></div>
+      <article class="card rv-card" id="reviewCard" hidden></article>
       <div class="card viewbar" id="viewBar">
         <div class="vb-group">
           <div class="vb-block">
@@ -226,7 +227,7 @@
     <article class="card">
       <div class="card-head">
         <div><h2>Month by month</h2><p class="sub">Every item in every month. Open a group to see its items, or select a month name to highlight it; it stays selected on the overview too.</p></div>
-        <button class="btn small" data-action="export-csv">Download as spreadsheet (.csv)</button>
+        <div class="ag-actions"><button class="btn small" data-action="review-open" id="monthsReviewBtn" hidden>Month in review</button><button class="btn small" data-action="export-csv">Download as spreadsheet (.csv)</button></div>
       </div>
       <div class="ml-switch" role="group" aria-label="Show as"><button type="button" data-action="months-view" data-v="list" aria-pressed="true">List</button><button type="button" data-action="months-view" data-v="table" aria-pressed="false">Table</button></div>
       <div class="mlist" id="monthList"></div>
@@ -689,6 +690,7 @@
 <script src="app/widgets.js"></script>
 <script src="app/networth.js"></script>
 <script src="app/daychart.js"></script>
+<script src="app/review.js"></script>
 <script src="app/bank.js"></script>
 <script src="app/about.js"></script>
 <script src="app/picker.js"></script>

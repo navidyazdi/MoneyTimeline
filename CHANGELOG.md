@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.35.0 (17 Dec 2026)
+
+When a month ends, Overview shows “November in review”: how much came in, went out and what you kept, against your plan and the month before. Open it for your biggest categories, where you spent more or less than planned, prices that changed, and what’s coming next month. It uses your bank transactions when you have them and tells you when it’s your plan only. Look back at earlier months from Month by month, a month’s header or search.
+
 ## 0.34.0 (17 Dec 2026)
 
 You can now have more than one account: a joint account next to your own, or a second savings account. Add them under Starting point and pick the account when you add an item. Month by month and the Overview show each balance on its own, and you get a warning when one account runs below zero even if your total is fine. Bank imports and check-ins work per account too.

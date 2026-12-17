@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.31.0',
+    version: '0.32.0',
     released: '2026-12-17',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.32.0', '2026-12-17', 'Bank shows prices that changed: when your bank paid a monthly bill or income at another amount than your plan has, twice in a row (your insurance went from €132 to €139.50, a subscription got dearer, a raise), it says so with both amounts. Update the plan takes the new amount, also for items with a yearly increase; Keep leaves the plan as it is and asks again only when the price moves once more.'],
     ['0.31.0', '2026-12-17', 'Money Timeline speaks Persian (فارسی). Choose it in Settings, Language: the whole app turns right to left, with the menu on the right and arrows that point the way you read, while amounts keep their sign and currency in the right order (−€1,200) and the cash flow chart still runs from left to right. Dates use Persian month names on the usual calendar. Your own words and the demo plans stay as they are.'],
     ['0.30.0', '2026-12-17', 'An easier start. An empty plan offers two ways in: fill in your plan yourself (recommended: you know what’s coming, about 10 minutes), or start blank with your bank statement. That one says plainly what it can and can’t do: it finds the payments that come back every month and you add them with one click each, but a statement can’t show a yearly bill, a raise, a loan that ends or a trip you save for. After the import, the Bank page shows what to do next until your plan has something in it. And Edit plan has a clearer name: Income & costs (Inkomsten en kosten).'],
     ['0.29.0', '2026-12-16', 'Every category has an icon. The app\'s own categories come with one (🏠 Housing, 🛒 Groceries, 🚗 Car & transport…), and the ones you add get one from their name (🧸 for children, 🐾 for pets, also in Dutch); you can change any of them in Edit plan, Categories: tap the icon, pick one or type any emoji, or choose No icon. The icons show in Cash flow, Month by month, Edit plan, Bank transactions, the spending table and the category list.'],
     ['0.28.0', '2026-12-16', 'New page: Cash flow, where the money goes. A flow chart shows what comes in (each income), the money in, and where it goes: what you keep, split over your current account, savings and budget pots, and every category with the items in it (or, with By type, regular costs, loans and debts and one-time spending with their categories). Choose a month, quarter, year, the whole plan or your own dates, and step back and forward with the arrows. On top: money in, money out, in minus out and your savings rate. Point at a part to light up its path and see its amount and share; double-click an item to change it. A list under the chart has the same numbers, and on a phone it shows what is in each group. The numbers are the same as in Month by month, also for a few days: dated payments count on their day, the rest is spread over the month. Under More on a phone.'],
-    ['0.27.5', '2026-12-11', 'About’s What’s new shows the 5 newest versions, which makes the app smaller. Every version is in CHANGELOG.md on GitHub, linked from About as Every version on GitHub.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

@@ -2805,4 +2805,13 @@
   "Then fill in what a statement can’t show, in Income & costs: what you have today (Starting point), yearly bills, loans and the goals you save for.": "بعد در «درآمد و هزینه‌ها» چیزهایی را پر کنید که صورت‌حساب نمی‌تواند نشان دهد: آنچه امروز دارید (نقطهٔ شروع)، قبض‌های سالانه، وام‌ها و اهدافی که برایشان پس‌انداز می‌کنید.",
   "Go to Income & costs": "رفتن به درآمد و هزینه‌ها",
   "Start your plan": "برنامه‌تان را شروع کنید",
+  "Prices that changed": "قیمت‌هایی که تغییر کرده‌اند",
+  "Your bank paid a different amount than your plan has, twice in a row. Update the plan, so it counts with what you really pay or get.": "بانک شما دو بار پشت سر هم مبلغی متفاوت با برنامه‌تان پرداخت کرده است. برنامه را به‌روز کنید تا با آنچه واقعاً می‌پردازید یا می‌گیرید حساب کند.",
+  "In your plan: {} · last paid on {}": "در برنامهٔ شما: {} · آخرین پرداخت در {}",
+  "Update the plan": "به‌روزرسانی برنامه",
+  "Keep": "نگه داشتن",
+  "Change the amount of this year to {}.": "مبلغ امسال را به {} تغییر دهید.",
+  "Updated: your plan counts with {} now.": "به‌روز شد: برنامهٔ شما اکنون با {} حساب می‌کند.",
+  "Changed “{}” to {}, as your bank paid": "«{}» به {} تغییر کرد، همان‌طور که بانک شما پرداخت کرد",
+  "Kept “{}” at {} in the plan": "«{}» با {} در برنامه نگه داشته شد",
 });

@@ -1582,6 +1582,32 @@
     return out.sort((a, b) => b.months - a.months || b.amount - a.amount);
   }
 
+  /* ---------- a regular payment in the plan that costs something else now (a price change) ---------- */
+  // For each monthly income or cost in the plan, its payments in the bank (same name, same direction): when the last
+  // two agree with each other but not with the plan's amount for that month (more than 2% and 50 cents), the price
+  // changed. ignore holds 'price:<id>:<amount>' for a change you kept, so it comes back only when the price moves again.
+  // Returns [{ id, name, dir, from (the plan's amount), to (the bank's), date (the last payment), m (its month), months }].
+  function priceChanges(txns, items, S, ignore) {
+    const skip = new Set(ignore || []), out = [];
+    const list = (txns || []).filter(t => Math.abs(+t.amount) > 0 && DATE_RE.test(t.date || '')).map(t => ({ t, key: payeeKey(t.name || t.desc) })).filter(x => x.key);
+    (items || []).forEach(it => {
+      if (!it || it.pot || (it.kind !== 'income' && it.kind !== 'expense') || !(num(it.amount) > 0)) return;
+      if ((EVERY[it.every] && +it.every > 1) || payMonthsOf(it).length) return;   // monthly only
+      const nm = payeeKey(it.name), dir = it.kind === 'income' ? 1 : -1;
+      if (nm.length < 3) return;
+      const pays = list.filter(x => Math.sign(+x.t.amount) === dir && (x.key.includes(nm) || (x.key.length >= 3 && nm.includes(x.key)))).map(x => x.t).sort((a, b) => a.date < b.date ? 1 : -1);
+      const months = new Set(pays.map(t => t.date.slice(0, 7)));
+      if (pays.length < 2 || months.size < 2 || pays[0].date.slice(0, 7) === pays[1].date.slice(0, 7)) return;
+      const a = Math.abs(+pays[0].amount), b = Math.abs(+pays[1].amount);
+      if (Math.abs(a - b) > Math.max(0.5, a * 0.01)) return;                      // the last two agree
+      const m = mIdx(pays[0].date.slice(0, 7)), from = Math.round(amountAt(it, m, S) * 100) / 100, to = Math.round(a * 100) / 100;
+      if (Math.abs(to - from) <= Math.max(0.5, from * 0.02)) return;              // the plan has it right
+      if (skip.has('price:' + it.id + ':' + to.toFixed(2))) return;
+      out.push({ id: it.id, name: it.name, dir: dir > 0 ? 'in' : 'out', from, to, date: pays[0].date, m, months: months.size });
+    });
+    return out.sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
+  }
+
   /* ---------- money rhythm: the days of the month most money comes in and goes out ---------- */
   // Over the next months of the plan (from month i, at most 12), the dated money in and out by day of the month; the
   // busiest day is where a 3-day window around it holds the most, so "around the 24th" means most money lands then.
@@ -1830,7 +1856,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, payeeKey, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,

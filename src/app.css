@@ -1698,6 +1698,9 @@ dialog.qb-dlg { width: min(1180px, calc(100vw - 24px)); }
 .recur-main { display: grid; gap: 2px; min-width: 0; }
 .recur-main small { color: var(--muted); font-size: 12px; }
 .recur-amt { font-weight: 650; font-variant-numeric: tabular-nums; }
+.recur-amt.neg { color: var(--crit); }
+.price-was { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.price-list + .card-head { margin-top: 18px; }
 @media (max-width: 560px) { .recur { grid-template-columns: minmax(0, 1fr) auto; } .recur .ag-actions { grid-column: 1 / -1; } }
 
 /* net worth (src/app/networth.js) */
@@ -1997,4 +2000,5 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
 /* ---------- right to left (Persian): arrows point the way you read, charts keep running left to right ---------- */
 [dir="rtl"] svg:has(> path:is([d="M9 6l6 6-6 6"], [d="M14.5 6l-6 6 6 6"], [d="M9.5 6l6 6-6 6"], [d="M15 5l-7 7 7 7"], [d="M9 5l7 7-7 7"])) { transform: scaleX(-1); }
 [dir="rtl"] .cf-svg { direction: ltr; }
+[dir="rtl"] .price-arrow { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] .mc-group details summary .nm::before { margin: 0 2px 2px 9px; }

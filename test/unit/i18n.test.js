@@ -63,3 +63,13 @@ test('demo library: every question, answer and item has a Dutch translation', ()
   walk(lib.blocks);
   assert.deepEqual([...texts].filter(t => !(t in tr)), []);
 });
+
+test('dictionaries: no text is listed twice (a later entry would silently replace the first; found 2026-12-17, "Saved in")', () => {
+  const fs = require('fs'), path = require('path');
+  for (const f of ['lang-nl.js', 'lang-fa.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8');
+    const keys = [...src.matchAll(/^ {2}("(?:[^"\\]|\\.)*"):/gm)].map(m => JSON.parse(m[1]));
+    const seen = new Set(), twice = keys.filter(k => seen.has(k) || !seen.add(k));
+    assert.deepEqual(twice, [], f);
+  }
+});

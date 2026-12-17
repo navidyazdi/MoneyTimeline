@@ -4,6 +4,7 @@
   import { catIcon, catLabel, exact, fmtInputNum, money, pa, potName, settings, signed, state } from './state.js';
   import { lastAction, persistLocal, planName, saveSettings, updatePlan } from './storage.js';
   import { render, sumOf } from './overview.js';
+  import { accounts, acctName, acctValue, multiAccounts, renderAccountsBox } from './accounts.js';
   import { applyListSearch, searchBox, searchText } from './listsearch.js';
   import { allCategories } from './bank.js';
   import { setPick } from './picker.js';
@@ -26,7 +27,8 @@
     $('#prefsSummary').textContent = `${st.currency} \u00b7 ${fmtInputNum(1234.56, 2)}`;
     // on a phone the card folds into one row that says what is in it
     const when = $('#s-start .pv');
-    $('#startSum').textContent = [when ? when.textContent : '', 'Current ' + money(st.openingCurrent), 'Savings ' + money(st.openingSavings), st.buffer ? 'Buffer ' + money(st.buffer) : ''].filter(Boolean).join(' \u00b7 ');
+    $('#startSum').textContent = [when ? when.textContent : '', 'Current ' + money(st.openingCurrent), 'Savings ' + money(st.openingSavings), st.accounts ? st.accounts.length + ' accounts' : '', st.buffer ? 'Buffer ' + money(st.buffer) : ''].filter(Boolean).join(' \u00b7 ');
+    renderAccountsBox(st);
   }
   onAction('start-fold', btn => {
     const open = !$('#startCard').classList.contains('open');
@@ -62,10 +64,19 @@
     return dShort(mIdx(month), day);
   }
   const MODE_LABEL = { balance: 'fixed payment', linear: 'linear', interest: 'interest only', until: 'fixed until a month' };
-  const acctLabel = a => !a || a === 'current' ? 'Current account' : a === 'savings' ? 'Savings' : a.startsWith('pot:') ? potName(a.slice(4)) + ' (pot)' : a;
+  // where a one-time item is paid from or into; with several accounts, the account's name
+  const acctLabel = a => a && a.startsWith('pot:') ? potName(a.slice(4)) + ' (pot)' : multiAccounts() ? acctName(acctValue(a, null)) : !a || a === 'current' || acctValue(a, null) !== 'savings' ? 'Current account' : 'Savings';
+  // with several accounts: which one a regular item uses, when it isn't the main one (a transfer: from → to)
+  function acctTag(it) {
+    if (!multiAccounts() || !['income', 'expense', 'loan', 'debt', 'saving', 'goal'].includes(it.kind)) return '';
+    const all = accounts(), main = id => (all.find(a => a.id === id) || {}).main;
+    if (it.kind === 'saving') return html`<span class="tag" translate="no">${acctName(acctValue(it.account, null))} → ${acctName(acctValue(it.toAccount || 'savings', null))}</span>`;
+    const id = acctValue(it.account, 'current');
+    return main(id) ? '' : html`<span class="tag" translate="no">${acctName(id)}</span>`;
+  }
   function editorSpec(kind, c) {
     const info = it => c.info[it.id] || {};
-    const name = { label: kind === 'debt' ? 'Who or what' : 'Name', key: 'name', get: it => String(it.name || '').toLowerCase(), cell: it => html`<td class="nm"><button type="button" class="imp-btn${it.important ? ' on' : ''}" data-action="important" data-id="${it.id}" aria-pressed="${it.important ? 'true' : 'false'}" aria-label="${it.important ? 'Important, click to remove the mark from' : 'Mark as important:'} ${it.name}" title="${it.important ? 'Important (click to remove)' : 'Mark as important'}">${IMP_SVG}</button><span class="${it.important ? 'is-imp' : ''}">${uname(it.name, 'Untitled')}</span>${it.pot ? raw('<span class="tag">Budget pot</span>') : ''}${it.example ? raw('<span class="tag">Example</span>') : ''}</td>` };
+    const name = { label: kind === 'debt' ? 'Who or what' : 'Name', key: 'name', get: it => String(it.name || '').toLowerCase(), cell: it => html`<td class="nm"><button type="button" class="imp-btn${it.important ? ' on' : ''}" data-action="important" data-id="${it.id}" aria-pressed="${it.important ? 'true' : 'false'}" aria-label="${it.important ? 'Important, click to remove the mark from' : 'Mark as important:'} ${it.name}" title="${it.important ? 'Important (click to remove)' : 'Mark as important'}">${IMP_SVG}</button><span class="${it.important ? 'is-imp' : ''}">${uname(it.name, 'Untitled')}</span>${it.pot ? raw('<span class="tag">Budget pot</span>') : ''}${acctTag(it)}${it.example ? raw('<span class="tag">Example</span>') : ''}</td>` };
     const active = { label: 'In plan', help: 'inplan', key: 'active', get: it => it.active === false ? 0 : 1, cell: it => html`<td class="ctl"><input type="checkbox" class="switch" data-action="toggle" data-id="${it.id}" ${it.active === false ? '' : 'checked'} aria-label="Include ${it.name} in the plan"></td>` };
     // the weekend rule only in the tooltip: the table says "Every 1st" (Navid, 0.25.1)
     const dayNote = it => dayOf(it) ? html`<span class="note">on the ${ordinal(dayOf(it))}</span>` : '';   // loans: under Monthly

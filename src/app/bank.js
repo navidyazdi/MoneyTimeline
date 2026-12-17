@@ -1,6 +1,7 @@
   import { $, DATE_LOCALE, DEFAULT_CATS, E, fmtDate, html, mIdx, mLong, raw } from './core.js';
   import { chip } from './info.js';
   import { catLabel, exact, money, settings, signed, state } from './state.js';
+  import { accounts, acctName, acctOptions, acctValue, multiAccounts } from './accounts.js';
   import { cbxTrigger, setCbx, txAmountHtml } from './combobox.js';
   import { applyListSearch, searchBox, searchText } from './listsearch.js';
   import { aiBtn } from './vault-ui.js';
@@ -22,7 +23,7 @@
   }
   // everything else the bank sent with a transaction, folded away
   export function txnDetails(t) {
-    const rows = [['Their account', t.account], ['Type', t.type]].concat(Object.entries(t.extra || {})).filter(([, v]) => v);
+    const rows = [['Your account', multiAccounts() && t.acct ? acctName(t.acct) : ''], ['Their account', t.account], ['Type', t.type]].concat(Object.entries(t.extra || {})).filter(([, v]) => v);
     if (!rows.length) return html``;
     return html`<details class="tx-info"><summary>More</summary><dl>${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></details>`;
   }
@@ -56,6 +57,7 @@
       <div class="field wide"><span>Check the columns of ${s.name} (${s.rows.length - 1} rows)</span>${s.map.bank ? html`<small class="pos">Recognized as an export from ${(E.BANKS.find(b => b.id === s.map.bank) || {}).name || s.map.bank}: the columns below are set for you.</small>` : raw('<small>Bank not recognized: check which column holds what.</small>')}</div>
       <label class="field" for="csvBank"><span>Bank</span><select id="csvBank"><option value="">Other: I\u2019ll choose the columns</option>${E.BANKS.map(b => html`<option value="${b.id}"${b.id === s.map.bank ? ' selected' : ''}>${b.name}</option>`)}</select></label>
       ${colSel('csvDate', 'Date', s.map.date)}${colSel('csvAmount', 'Amount', s.map.amount)}${colSel('csvName', 'Merchant or name (optional)', s.map.name, true)}${colSel('csvDesc', 'Description (optional)', s.map.desc, true)}${colSel('csvAccount', 'Their account number (optional)', s.map.account, true)}${colSel('csvType', 'Transaction type (optional)', s.map.type, true)}${colSel('csvSign', 'Debit/credit column (optional)', s.map.sign, true)}
+      ${multiAccounts() ? html`<label class="field" for="csvMine"><span>Your account</span><select id="csvMine">${acctOptions().map(([v, t]) => html`<option value="${v}"${v === (s.mine || acctValue('', 'current')) ? ' selected' : ''} translate="no">${t}</option>`)}</select><small>The account this file comes from</small></label>` : ''}
       <label class="field" for="csvFmt"><span>Date format</span><select id="csvFmt" data-csv="1">${Object.keys(DATE_FORMATS).map(f => html`<option${f === s.map.fmt ? ' selected' : ''}>${f}</option>`)}</select></label>
       <div class="field wide"><span>Preview</span>${preview.length ? html`<div class="table-wrap"><table class="items"><tbody>${preview.map(t => html`<tr><td class="nowrap">${fmtDate(t.date)}</td><td>${txnLabel(t)}</td><td class="num">${exact(t.amount)}</td></tr>`)}</tbody></table></div>` : raw('<small class="muted">No rows could be read with these settings. Check the date and amount columns.</small>')}</div>
       <div class="ag-actions"><button class="btn primary" data-action="csv-import">Import transactions</button><button class="btn ghost" data-action="csv-cancel">Cancel</button></div>
@@ -83,7 +85,10 @@
     const months = Array.from(new Set(state.txns.map(t => t.date.slice(0, 7)))).sort().reverse();
     if (!months.includes(state.actMonth)) state.actMonth = months[0];
     const ym = state.actMonth, mi = mIdx(ym), i = mi - c.S;
-    const txns = state.txns.filter(t => t.date.startsWith(ym)).sort((a, b) => a.date.localeCompare(b.date));
+    // with several accounts (0.33): only the transactions of one account; those without one are the main current account's
+    const many = multiAccounts();
+    if (!many || !accounts().some(a => a.id === state.actAcct)) state.actAcct = '';
+    const txns = state.txns.filter(t => t.date.startsWith(ym) && (!state.actAcct || acctValue(t.acct, null) === state.actAcct)).sort((a, b) => a.date.localeCompare(b.date));
     const actual = new Map();
     let actIn = 0;
     txns.forEach(t => { if (t.cat === IGNORE) return; if (t.cat === 'Income') { actIn += t.amount; return; } const k = t.cat || 'Not categorized'; actual.set(k, (actual.get(k) || 0) - t.amount); });
@@ -107,6 +112,7 @@
     el.innerHTML = html`
       <div class="ledger-tools" style="margin-bottom:12px">
         <label class="toggle-row" for="actMonth">Month <select id="actMonth" class="ctl-select">${months.map(m => html`<option value="${m}"${m === ym ? ' selected' : ''}>${mLong(mIdx(m))}</option>`)}</select></label>
+        ${many ? html`<label class="toggle-row" for="actAcct">Account <select id="actAcct" class="ctl-select"><option value="">All accounts</option>${acctOptions().map(([v, t]) => html`<option value="${v}"${v === state.actAcct ? ' selected' : ''} translate="no">${t}</option>`)}</select></label>` : ''}
         ${uncategorized ? chip('warn', `${uncategorized} not categorized`) : chip('good', 'All categorized')}
         ${inPlan ? '' : raw('<span class="muted">This month is outside your plan, so there’s nothing planned to compare with.</span>')}
       </div>

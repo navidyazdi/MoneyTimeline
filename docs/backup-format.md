@@ -108,8 +108,9 @@ Older files may miss fields; the app fills in defaults. Unknown fields are kept 
 |---|---|---|
 | `startMonth` | this month | the month the plan starts |
 | `startDay` | `1` | balances are as of the morning of this day. Items before it in the first month have already happened. |
-| `openingCurrent` | `0` | current account on that morning |
-| `openingSavings` | `0` | savings on that morning |
+| `openingCurrent` | `0` | current account on that morning (with `accounts`: the sum of the current accounts) |
+| `openingSavings` | `0` | savings on that morning (with `accounts`: the sum of the savings accounts) |
+| `accounts` | missing | 0.33 and later, only when you added an account: your accounts, see below |
 | `pots` | `{}` | budget pot balances on that morning: `{ "<item id>": amount }` |
 | `horizon` | `24` | months to show: 12, 18, 24, 36, 48 or 60 |
 | `buffer` | `0` | safety buffer: only a warning line, it changes no number |
@@ -119,6 +120,14 @@ Older files may miss fields; the app fills in defaults. Unknown fields are kept 
 | `categories` | | `{ hidden: [names], added: [names], budgets: { name: per month }, icons: { name: emoji } }` (an icon you chose; `""` is no icon; categories without one get the app's own or a guess from the name) |
 | `history` | `[]` | check-ins: `{ date, at, planned, plannedCur, plannedSav, plannedPots, plannedTotal, actualCur, actualSav, actualPots, actualTotal, … }` |
 | `example` | `false` | `true` while the plan is the demo |
+
+**`accounts`** (0.33 and later): `[{ id, name, type, opening }]`, in your order. `type` is `"current"` or
+`"savings"`, `opening` the balance on the morning of the start date. The first account of each type is the main one:
+an item without an account uses it, and so do the words `"current"` and `"savings"` that items had before 0.33 (and an
+account id that no longer exists). There is always at least one of each type. When the list is there, its balances
+win: `openingCurrent` and `openingSavings` are saved as their sums, so a version before 0.33 still gets the right
+totals (it shows one current account and one savings account, and drops the list when it saves). A plan without the
+field works exactly as before. A check-in sets each account's `opening`.
 
 ### `items`
 
@@ -137,6 +146,8 @@ number), `example` (part of the demo or the starter examples) and `updatedAt` (t
 | `growth`, `growthMonth` | yearly increase in %, applied in that month (1–12) every year after the plan start |
 | `yearAmounts` | known amounts per year `[{ year, amount }]`; years after the last one grow by `growth` |
 | `category` | expense only |
+| `account` | 0.33: the id of the account it is paid into (income) or from (expense); missing: the main current account |
+| `toAccount` | 0.33, saving only: the account it goes to (missing: the main savings account). A saving's `account` is where it comes from (missing: the main current account). From a current account to a savings account it is set aside; between any other two accounts it only moves money between your accounts and is no money in, out or set aside |
 | `pot` | expense only: a budget pot that keeps what isn't spent |
 | `spread` | expense only, without a `day`: spread evenly over the days of the month |
 
@@ -156,6 +167,7 @@ the last day (`settings.noDayOut`).
 | `excludeDebt` | leave out of debt totals (e.g. a mortgage); its payments still count |
 | `balanceFrom` | `"start"` (0.24.0 and later): `balance` is what was owed at the first payment (`start`, which may be before the plan); missing: what is owed at the plan start |
 | `original` | the original loan amount, for the progress bar |
+| `account` | 0.33: the id of the account the payments come from (and the loan money goes into); missing: the main current account |
 | `received` | optional `{ month, day?, amount }` (0.25.0): the loan money comes into the current account on that date; the plan adds it as money in ("<name> (loan paid out)"). Repayments are not changed |
 
 **`debt`** (money you owe, without interest)
@@ -166,17 +178,19 @@ the last day (`settings.noDayOut`).
 | `plan` | `"lump"` paid in one go, `"split"` in `parts` equal monthly payments, `"custom"` (0.25.0) the payments in `payments`, `"later"` no date yet |
 | `month`, `day` | when (the first payment for `split`) |
 | `excludeDebt` | leave out of debt totals and the debt chart, like a loan (0.25.3); its payments still count, net worth still counts it |
+| `account` | 0.33: the id of the account it is paid from; missing: the main current account |
 | `payments` | `custom` only: `[{ month: "YYYY-MM", day?: 1-31, amount }]`, sorted by date. Less than `amount` in total leaves the rest open (like `later`) |
 
 **`once`** (one-time income or spending)
 
-`dir` (`"in"` or `"out"`), `amount`, `month`, `day`, `account` (`"current"`, `"savings"` or `"pot:<item id>"`),
-`category` (money out only).
+`dir` (`"in"` or `"out"`), `amount`, `month`, `day`, `account` (`"current"`, `"savings"`, `"pot:<item id>"`, or from
+0.33 an account's id), `category` (money out only).
 
 **`goal`** (savings goal)
 
 `target`, `deadline` (month), `have` (already saved), `monthly` (fixed amount per month instead of what's needed),
-`spend` with `category` (the money is spent at the deadline).
+`spend` with `category` (the money is spent at the deadline). From 0.33 `account` (the current account it is set aside
+from) and `toAccount` (the savings account it is saved in, and spent from); missing: the main ones.
 
 **`asset`** (0.19.0 and later: what you own, for net worth; it changes no balance)
 
@@ -199,8 +213,9 @@ counts loans and debts with `excludeDebt`.
 ### `actuals`
 
 **`txns`**, imported bank transactions:
-`{ id, date, amount, name, desc, account, type, cat, manual, origAmount, note, extra }`.
-`amount` is negative for money out. `cat` is the category; `manual: true` when you chose it yourself instead of a
+`{ id, date, amount, name, desc, account, type, cat, manual, origAmount, note, extra, acct }`.
+`amount` is negative for money out. `account` is the other party's account number; `acct` (0.33) the id of your own
+account the file was imported for (missing: the main current account). `cat` is the category; `manual: true` when you chose it yourself instead of a
 rule. `origAmount` is the bank's amount when you changed it. `extra` holds the other columns of the bank's CSV.
 
 **`rules`**, which category a transaction gets:

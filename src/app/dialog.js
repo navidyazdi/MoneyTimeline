@@ -2,6 +2,7 @@
   import { ASSET_TYPES, EV_TYPES, KINDS } from './info.js';
   import { helpBtn } from './help-texts.js';
   import { exact, fmtInputNum, money, pa, parseAmount, settings, state } from './state.js';
+  import { accounts, acctOptions, acctValue, manyOf, multiAccounts } from './accounts.js';
   import { clearEditPills } from './focus.js';
   import { allCategories } from './bank.js';
   import { CAL_ICON, pickBtnHtml } from './picker.js';
@@ -71,7 +72,18 @@
   const impField = it => fCheck('important', 'Important: mark this everywhere', !!it.important, { help: 'important' });
   const MONTH_OPTS = Array.from({ length: 12 }, (_, m) => [String(m + 1), LONG_M.format(new Date(2000, m, 15)).replace(/\s*\d+$/, '')]);
   const potOptions = () => state.items.filter(x => x.kind === 'expense' && x.pot && x.active !== false).map(x => ['pot:' + x.id, x.name + ' (budget pot)']);
-  const accountOptions = () => [['current', 'Current account'], ['savings', 'Savings']].concat(potOptions());
+  // where a one-time item or an agenda cost is paid from or into: your accounts (by name when you have several) or a pot
+  const accountOptions = () => (multiAccounts() ? acctOptions() : [['current', 'Current account'], ['savings', 'Savings']]).concat(potOptions());
+  const onceAcct = a => {
+    if (a && a.startsWith('pot:')) return a;
+    const id = acctValue(a, null);
+    if (multiAccounts()) return id;
+    return (accounts().find(x => x.id === id) || {}).type === 'savings' ? 'savings' : 'current';
+  };
+  const readOnceAcct = a => a.startsWith('pot:') || a === 'savings' || accounts().some(x => x.id === a) ? a : 'current';
+  // several accounts (0.33): which one, only asked when there is more than one of the kind
+  const acctField = (id, label, val, type) => manyOf(type) ? fSelect(id, label, acctValue(val, type), acctOptions(type)) : '';
+  const readAcct = (out, v, id) => { const x = v(id); if (x && accounts().some(a => a.id === x)) out[id] = x; };
   const dayFields = (it, label, hint) => join([
     fPick('day', label || 'Day of the month (optional)', dayOf(it) || '', 'dom', { ph: 'Any day', hint: hint || 'Leave empty if it has no fixed day', help: 'daily' }),
     // a new item moves to the next working day by default; a saved item keeps what it has
@@ -128,11 +140,12 @@
         fPick('start', 'First month', it.start || S, 'month'),
         fPick('end', 'Last month (optional)', it.end, 'month', { clear: true, ph: 'Keeps going' }),
         dayFields(it, '', 'For example the 24th when your salary arrives'),
+        acctField('account', 'Paid into', it.account, 'current'),
         growthFields(it),
         raw('<p class="calc-note" id="recurCalc"></p>'),
         impField(it),
       ]),
-      read: c => readRecurring(c, () => {}),
+      read: c => readRecurring(c, () => { readAcct(c.out, c.v, 'account'); }),
     },
     expense: {
       fields: (it, { S }) => join([
@@ -144,6 +157,7 @@
         fPick('start', 'First month', it.start || S, 'month'),
         fPick('end', 'Last month (optional)', it.end, 'month', { clear: true, ph: 'Keeps going', hint: 'For example when a lease or contract ends' }),
         dayFields(it),
+        acctField('account', 'Paid from', it.account, 'current'),
         fCheck('spread', 'Spread over the month, day by day (for groceries, energy, eating out, transport). Only used when no day is set.', it.id ? E.spreads(Object.assign({ kind: 'expense' }, it, { day: undefined })) : it.spread === true, { help: 'daily' }),   // off for a new item
         growthFields(it),
         yearsField(it),
@@ -156,6 +170,7 @@
         const { out, v, formVal } = c;
         readRecurring(c, () => {
           out.category = (v('category') || 'Other').slice(0, 60); if (formVal('pot') === '1') out.pot = true; out.spread = formVal('spread') === '1';
+          readAcct(out, v, 'account');
         });
       },
     },
@@ -163,6 +178,9 @@
       fields: (it, { S }) => join([
         fInput('name', 'Name', it.name, { wide: true, ph: 'Emergency buffer' }),
         fInput('amount', 'Amount', it.amount, { type: 'money' }),
+        // with several accounts, a transfer goes from any of them to any other (0.33)
+        multiAccounts() ? fSelect('account', 'From', acctValue(it.account, null), acctOptions()) : '',
+        multiAccounts() ? fSelect('toAccount', 'To', acctValue(it.toAccount || 'savings', null), acctOptions()) : '',
         fSelect('every', 'How often', everyVal(it), everyOpts),
         monthsField(it),
         fPick('start', 'First month', it.start || S, 'month'),
@@ -172,7 +190,10 @@
         raw('<p class="calc-note" id="recurCalc"></p>'),
         impField(it),
       ]),
-      read: c => readRecurring(c, () => {}),
+      read: c => readRecurring(c, () => {
+        readAcct(c.out, c.v, 'account'); readAcct(c.out, c.v, 'toAccount');
+        if (c.out.account && c.out.account === c.out.toAccount) c.errs.push('Pick two different accounts.');
+      }),
     },
     loan: {
       fields: (it, { S }) => {
@@ -188,6 +209,7 @@
           fPick('start', 'First payment', it.start || S, 'month', { hint: 'In the past for a loan that is already running' }),
           fSeg('balanceFrom', 'The outstanding balance is what you owe', it.balanceFrom === 'start' ? 'start' : 'now', [['now', 'Today'], ['start', 'At the first payment']], { when: 'mode=balance|linear|interest' }),
           dayFields(it, 'Payment day (optional)', 'The day of the month the installment is taken'),
+          acctField('account', 'Paid from', it.account, 'current'),
           html`<div class="field wide" data-when="mode=balance|linear|interest"><span>Extra repayments (optional)${helpBtn('extras')}</span><small>Pay off faster. The page shows how much sooner and how much interest you save.</small></div>`,
           fInput('extraMonthly', 'Extra each month', it.extraMonthly, { type: 'money', when: 'mode=balance|linear|interest' }),
           fPick('extraFrom', 'Starting', it.extraFrom || it.start || S, 'month', { when: 'mode=balance|linear|interest' }),
@@ -206,6 +228,7 @@
         out.mode = LOAN_MODES.includes(v('mode')) ? v('mode') : 'balance';
         out.start = month('start', 'First payment');
         if (v('balanceFrom') === 'start') out.balanceFrom = 'start';
+        readAcct(out, v, 'account');
         dayOpt();
         if (out.mode === 'balance' || out.mode === 'until') out.payment = amount('payment', 'Monthly payment');
         if (out.mode !== 'until') {
@@ -247,6 +270,7 @@
         raw('<p class="calc-note" id="debtEqCalc" data-when="plan=parts&partsMode=equal"></p>'),
         html`<div class="field wide" data-when="plan=parts&partsMode=custom"><span>Payments</span><small>Each payment has a date (a day, or a whole month) and an amount.</small><div class="x-list" id="dpList">${(Array.isArray(it.payments) && it.payments.length ? it.payments : [{}]).map(p => partRow(p, xSeq++))}</div><div><button type="button" class="btn small" data-x="dp-add">Add a payment</button></div></div>`,
         raw('<p class="calc-note" id="debtCustCalc" data-when="plan=parts&partsMode=custom"></p>'),
+        acctField('account', 'Paid from', it.account, 'current'),
         fCheck('nodebt', 'Leave out of debt totals and the debt chart. Its payments still count as money out.', !!it.excludeDebt),
         impField(it),
       ]),
@@ -254,6 +278,7 @@
         const { out, errs, v, formVal, amount, optAmount, whenValue } = c;
         if (formVal('nodebt') === '1') out.excludeDebt = true;
         out.amount = amount('amount', 'Amount you still owe');
+        readAcct(out, v, 'account');
         { const o = optAmount('original'); if (o > out.amount) out.original = o; }
         const ui = ['lump', 'parts', 'later'].includes(v('plan')) ? v('plan') : 'lump';
         out.plan = ui === 'parts' ? (v('partsMode') === 'custom' ? 'custom' : 'split') : ui;
@@ -282,7 +307,7 @@
         fPick('when', 'When', whenVal(it) || S, 'date', { whole: true, hint: 'Pick a day, or choose \u201cWhole month\u201d' }),
         raw('<p class="field wide warn-text first-day-hint" id="firstDayHint" role="status" hidden></p>'),
         fInput('category', 'Category', it.category, { list: 'catList', ph: 'Furniture & home', when: 'dir=out' }),
-        fSelect('account', 'Account', it.account || 'current', accountOptions()),
+        fSelect('account', 'Account', onceAcct(it.account), accountOptions()),
         impField(it),
         catList(),
       ]),
@@ -291,8 +316,7 @@
         out.dir = v('dir') === 'in' ? 'in' : 'out';
         out.amount = amount('amount', 'Amount');
         whenValue('When');
-        const acc = v('account');
-        out.account = acc === 'savings' || acc.startsWith('pot:') ? acc : 'current';
+        out.account = readOnceAcct(v('account'));
         if (out.dir === 'out') out.category = (v('category') || 'Other').slice(0, 60);
       },
     },
@@ -303,6 +327,8 @@
         fPick('deadline', 'Reach it by', it.deadline || mKey(mIdx(S) + 11), 'month'),
         fInput('have', 'Already saved for it', it.have, { type: 'money', hint: 'This is part of your savings balance already' }),
         fInput('monthly', 'Set aside per month (optional)', it.monthly, { type: 'money', hint: 'Leave empty to set aside exactly what\u2019s needed' }),
+        acctField('account', 'Set aside from', it.account, 'current'),
+        acctField('toAccount', 'Kept in', it.toAccount, 'savings'),
         fCheck('spend', 'Spend it at the deadline (paid from savings)', !!it.spend),
         fInput('category', 'Category of the spending', it.category, { list: 'catList', ph: 'Car & transport', when: 'spend=1' }),
         raw('<p class="calc-note" id="goalCalc"></p>'),
@@ -315,6 +341,7 @@
         out.deadline = month('deadline', 'Reach it by');
         const have = optAmount('have'); if (have) out.have = have;
         const mo = optAmount('monthly'); if (mo) out.monthly = mo;
+        readAcct(out, v, 'account'); readAcct(out, v, 'toAccount');
         if (formVal('spend') === '1') { out.spend = true; out.category = (v('category') || 'Savings goal').slice(0, 60); }
       },
     },
@@ -352,7 +379,7 @@
         fCheck('task', 'A task: once you’ve done it, it’s done', isTask(Object.assign({ kind: 'event' }, it)), { hint: 'Like a tax return: Date is when you can start, Until is the deadline. Mark it done and it leaves your overview. A yearly task comes back next year.' }),
         fSelect('remind', 'Remind me', it.remind == null ? '' : String(it.remind), [['', 'No reminder'], ['0', 'On the day'], ['1', '1 day before'], ['3', '3 days before'], ['7', 'A week before'], ['14', '2 weeks before'], ['30', 'A month before'], ['60', '2 months before']]),
         fInput('cost', 'Estimated cost (optional)', it.cost, { type: 'money' }),
-        fSelect('costFrom', 'Paid from', it.costFrom || 'current', accountOptions()),
+        fSelect('costFrom', 'Paid from', onceAcct(it.costFrom), accountOptions()),
         fInput('costCategory', 'Spending category', it.costCategory, { list: 'catList', ph: 'Travel' }),
         fCheck('countCost', 'Count the cost in the plan', it.countCost !== false),
         fInput('note', 'Note (optional)', it.note, { wide: true }),
@@ -375,7 +402,7 @@
         const cost = optAmount('cost');
         if (cost) {
           out.cost = cost;
-          const from = v('costFrom'); out.costFrom = from === 'savings' || from.startsWith('pot:') ? from : 'current';
+          out.costFrom = readOnceAcct(v('costFrom'));
           out.costCategory = (v('costCategory') || (EV_TYPES[out.type] || EV_TYPES.other).label).slice(0, 60);
           if (formVal('countCost') !== '1') out.countCost = false;
         }

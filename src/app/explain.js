@@ -6,7 +6,7 @@
   /* ---------- where a number comes from: a double-click (or double-tap) on it; Ctrl+Shift+click works too ---------- */
   const X = { stack: [], fwd: [], byKind: false, open: new Set() };
   // the kinds a long breakdown can be grouped in, in this order (review, 2026-11-03: a balance had some 30 lines)
-  const X_GROUPS = [['income', 'Income'], ['extra', 'One-time income'], ['costs', 'Regular costs'], ['budget', 'Into budget pots'], ['loans', 'Loan payments'], ['debts', 'Debt payments'], ['spend', 'One-time spending'], ['saved', 'Set aside']];
+  const X_GROUPS = [['income', 'Income'], ['extra', 'One-time income'], ['costs', 'Regular costs'], ['budget', 'Into budget pots'], ['loans', 'Loan payments'], ['debts', 'Debt payments'], ['spend', 'One-time spending'], ['saved', 'Set aside'], ['move', 'Between your accounts']];
   const X_GROUP_FROM = 8;   // from this many lines on, the window offers the grouped view
   try { X.byKind = localStorage.getItem('money-timeline-breakdown') === 'kind'; } catch (e) { /* storage unavailable */ }
   function explainHtml(spec) {

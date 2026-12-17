@@ -28,7 +28,7 @@
     $('#prefsSummary').textContent = `${st.currency} \u00b7 ${fmtInputNum(1234.56, 2)}`;
     // on a phone the card folds into one row that says what is in it
     const when = $('#s-start .pv');
-    $('#startSum').textContent = [when ? when.textContent : '', 'Current ' + money(st.openingCurrent), 'Savings ' + money(st.openingSavings), st.accounts ? st.accounts.length + ' accounts' : '', st.buffer ? 'Buffer ' + money(st.buffer) : ''].filter(Boolean).join(' \u00b7 ');
+    $('#startSum').textContent = [when ? when.textContent : '', 'Current account ' + money(st.openingCurrent), 'Savings ' + money(st.openingSavings), st.accounts ? st.accounts.length + ' accounts' : '', st.buffer ? 'Safety buffer ' + money(st.buffer) : ''].filter(Boolean).join(' \u00b7 ');
     renderAccountsBox(st);
   }
   onAction('start-fold', btn => {

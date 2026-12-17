@@ -93,9 +93,13 @@
     const txns = state.txns.filter(t => t.date.startsWith(ym) && (!state.actAcct || acctValue(t.acct, null) === state.actAcct)).sort((a, b) => a.date.localeCompare(b.date));
     // spending per category as everywhere (engine.js bankTotals): a split transaction counts in each part's category
     const bt = E.bankTotals(txns, state.rules), actual = bt.byCat, actIn = bt.inn;
-    const inPlan = i >= 0 && i < c.H;
-    const planned = inPlan ? c.catsByMonth[i] : new Map();
-    const planIn = inPlan ? c.totalIn[i] : null;
+    // a month before your plan starts (a check-in moved the start on, or older bank history): your items as they are
+    // now, run for that month (engine reviewPlan, as Month in review does); after the plan's end there is no plan
+    const early = i < 0 ? E.reviewPlan(settings(), state.items, mi, c) : null;
+    const pc = early ? early.c : c, pi = early ? early.i : i;
+    const inPlan = pi >= 0 && pi < pc.H;
+    const planned = inPlan ? pc.catsByMonth[pi] : new Map();
+    const planIn = inPlan ? pc.totalIn[pi] : null;
     const budgets = settings().categories.budgets;
     const cats = Array.from(new Set(Array.from(planned.keys()).concat(Array.from(actual.keys()), Object.keys(budgets)))).sort((a, b) => (actual.get(b) || 0) - (actual.get(a) || 0));
     let tp = 0, ta = 0, tb = 0;
@@ -133,7 +137,7 @@
         <label class="toggle-row" for="actMonth">Month <select id="actMonth" class="ctl-select">${months.map(m => html`<option value="${m}"${m === ym ? ' selected' : ''} translate="no">${mLong(mIdx(m))}</option>`)}</select></label>
         ${many ? html`<label class="toggle-row" for="actAcct">Account <select id="actAcct" class="ctl-select"><option value="">All accounts</option>${acctOptions().map(([v, t]) => html`<option value="${v}"${v === state.actAcct ? ' selected' : ''} translate="no">${t}</option>`)}</select></label>` : ''}
         ${uncategorized ? chip('warn', `${uncategorized} not categorized`) : chip('good', 'All categorized')}
-        ${inPlan ? '' : raw('<span class="muted">This month is outside your plan, so there’s nothing planned to compare with.</span>')}
+        ${early ? raw('<span class="muted act-early">This month is before your plan starts: it is compared with your items as they are now.</span>') : inPlan ? '' : raw('<span class="muted">This month is outside your plan, so there’s nothing planned to compare with.</span>')}
       </div>
       <div class="table-wrap"><table class="items"><thead><tr><th>Spending</th><th class="num">Planned</th><th class="num">Budget</th><th class="num">Actual</th><th class="num">Difference with plan</th></tr></thead><tbody>${rowsHtml.length ? rowsHtml : raw('<tr class="empty-row"><td colspan="5">No spending this month.</td></tr>')}</tbody>
         <tfoot><tr><td class="lbl">Total spending</td><td class="num">${money(tp)}</td><td class="num">${tb ? money(tb) : '—'}</td><td class="num">${money(ta)}</td><td class="num"><span class="${ta - tp > 0.5 ? 'neg' : 'pos'}">${signed(ta - tp)}</span></td></tr>

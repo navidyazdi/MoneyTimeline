@@ -60,7 +60,7 @@
       add('Actions', 'Month in review', `How ${mLong(rr.last)} went`, () => openReview(rr.last), 'recap summary look back last month report how did it go');
       for (let m = rr.last; m >= rr.first; m--) { const mi = m; add('Month in review', `${mLong(mi)} in review`, 'Money in and out, categories, against your plan', () => openReview(mi), 'recap summary look back month review'); }
     }
-    ['data', 'overview', 'advanced'].concat(PAGE_TOUR_LIST, TOUR_GUIDES).forEach(k => add('Tours and guides', TOURS[k].title, TOURS[k].steps.length + ' steps', () => startTour(k), 'tour guide help how do i start learn'));
+    ['data', 'overview', 'advanced'].concat(PAGE_TOUR_LIST.filter(k => k !== 'review' || rr), TOUR_GUIDES).forEach(k => add('Tours and guides', TOURS[k].title, TOURS[k].steps.length + ' steps', () => startTour(k), 'tour guide help how do i start learn'));
     if (hasLock()) add('Actions', 'Lock now', 'Hide the app until you enter your password', () => runAction('lock-now'), 'password');
     // the fields of the Settings page, and of Starting point on Income & costs (bug found 2026-11-03: search couldn't find Starting point)
     const fieldCards = (cards, tab, page) => cards.forEach(card => {

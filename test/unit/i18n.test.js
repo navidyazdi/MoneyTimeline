@@ -73,3 +73,38 @@ test('dictionaries: no text is listed twice (a later entry would silently replac
     assert.deepEqual(twice, [], f);
   }
 });
+
+// found 2026-12-17: the phone steps of the Month by month tour (0.27) stayed English in Dutch and Persian; every
+// title and text of every tour and guide needs both
+test('i18n: every tour step has a Dutch and a Persian translation', () => {
+  const fa = require('../../src/lang-fa.js');
+  const src = fs.readFileSync(path.join(__dirname, '../../src/app/tour.js'), 'utf8');
+  const block = src.slice(src.indexOf('export const TOURS'), src.indexOf('export const TOUR_GUIDES'));
+  const texts = [];
+  const re = /(?:title|text): '((?:[^'\\]|\\.)*)'/g;
+  for (let m = re.exec(block); m; m = re.exec(block)) texts.push(m[1].replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1'));
+  assert.ok(texts.length > 100, 'the tours were read');
+  assert.ok(texts.includes('Tour: Bills') && texts.includes('Tour: Purchases') && texts.includes('Tour: Month in review'));
+  assert.deepEqual(texts.filter(t => !(t in nl)), [], 'Dutch');
+  assert.deepEqual(texts.filter(t => !(t in fa)), [], 'Persian');
+});
+
+// found 2026-12-17: on a phone, Starting point folded said "Current €2,300 · Buffer €500" in Dutch and Persian
+test('i18n: the folded Starting point summary is translated part by part', () => {
+  const fa = require('../../src/lang-fa.js');
+  const line = '1 Oct 2026 · Current account €2,300 · Savings €4,600 · 4 accounts · Safety buffer €500';
+  I.add('nl', nl); I.use('nl');
+  assert.equal(I.t(line), '1 Oct 2026 · Betaalrekening €2,300 · Spaarrekening €4,600 · 4 rekeningen · Veiligheidsbuffer €500');
+  I.add('fa', fa); I.use('fa');
+  assert.ok(!/[A-Za-z]{3,}/.test(I.t(line).replace('Oct', '')), I.t(line));
+  I.use('en');
+});
+
+// found 2026-12-17: the check-in said "Plan verwachtte €4,000 · Matches the plan": "Plan expected {}" took the rest of
+// the line as its value, so the part after the dot was never looked up
+test('i18n: a value never runs over the dot between two parts', () => {
+  I.add('nl', nl); I.use('nl');
+  assert.equal(I.t('Plan expected €4,000 · Matches the plan'), 'Plan verwachtte €4,000 · Klopt met het plan');
+  assert.equal(I.t('Plan expected €4,000'), 'Plan verwachtte €4,000');
+  I.use('en');
+});

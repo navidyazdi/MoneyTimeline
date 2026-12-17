@@ -3,6 +3,7 @@
   import { render } from './overview.js';
   import { closeSearch, runAction } from './search.js';
   import { markTourSeen, updatePageTour } from './page-tours.js';
+  import { openReview } from './review.js';
   import { openDialog } from './dialog.js';
   import { setTab, toast } from './actions.js';
   import { prefs, savePrefs } from './prefs.js';
@@ -11,6 +12,7 @@
   // A step: { tab, sel (what to light up), card (light up the card around it), title, text, go() (runs first) }
   const goKind = k => () => { setTab('plan'); state.kindTab = k; render(); };
   const closeDlgs = () => $$('dialog[open]').forEach(d => d.close());
+  const openRv = () => { if (!$('#reviewDlg').open) openReview(); };
   export const TOURS = {
     data: { title: 'Part 1: put in your numbers', steps: [
       { tab: 'plan', title: 'Welcome to Money Timeline', text: 'This tour has three parts. First you put in your numbers, then you learn to read the overview, and last the advanced parts: time travel, scenarios, the bank and more. You can stop any time and pick it up again under About.' },
@@ -109,6 +111,28 @@
       { tab: 'about', sel: '#aboutCard .tour-card', title: 'Tours and guides', text: 'Start any tour again here, or follow a short guide for one task, such as adding your salary.' },
       { tab: 'about', sel: '#aboutCard .changelog', title: 'What is new', text: 'What changed in each version, in plain words.' },
       { tab: 'about', sel: '#aboutCard .help-search', title: 'Every explanation', text: 'Every “?” in the app in one place. Search for a word such as buffer or interest.' },
+    ] },
+    bills: { title: 'Tour: Bills', steps: [
+      { tab: 'bills', sel: '#blHead', title: 'One month at a time', text: 'Bills start with this month. Step to the months before and after with the arrows.' },
+      { tab: 'bills', sel: '#blKpis', title: 'What you pay', text: 'Your bills this month, what is already paid, what is left and what your bills cost in a year.' },
+      { tab: 'bills', sel: '#blMonth', title: 'By the day they are due', text: 'Your bank import ticks off what is paid. Overdue and due soon get a color, so nothing slips. Click a bill to change it.' },
+      { tab: 'bills', sel: '#blSubs', title: 'Subscriptions', text: 'Everything in the category Subscriptions, with what it costs a month and a year. Small amounts add up.' },
+      { tab: 'bills', sel: '#blLater', title: 'Not every month', text: 'Car tax, a yearly insurance: bills that skip months show here with their month, so they don’t catch you out.' },
+    ] },
+    purchases: { title: 'Tour: Purchases', steps: [
+      { go: goKind('purchases'), sel: '#purchPanel .editor-head [data-action="purchase-add"]', title: 'Add a purchase', text: 'Bought something? Add it with the price, the day and the store. It counts as one-time spending in your plan.' },
+      { go: goKind('purchases'), sel: '#purchBody', title: 'Your purchases', text: 'Newest first, with the store and the category. Search to find one again, or click Edit to change it.' },
+      { go: goKind('purchases'), sel: '#purchList .pu-thumb', title: 'Receipts', text: 'Add a photo or a PDF of the receipt in the purchase’s window. Tap it to see it full size or save a copy. Receipts go along in your backups.' },
+      { go: goKind('purchases'), sel: '#purchList .pu-chips', title: 'Warranty and returns', text: 'Add how long the warranty lasts and the last day to return it. You get a reminder before either one ends.' },
+    ] },
+    // the Month in review window (review.js): opened for the last month you can look back at when it isn't open yet.
+    // Offered only when there is a month to look back at (About, search; the window's own button)
+    review: { title: 'Tour: Month in review', steps: [
+      { go: openRv, sel: '#reviewDlg .rv-verdict', title: 'The answer first', text: 'One line on how the month went: more or less spending than your plan, and what you kept.' },
+      { go: openRv, sel: '#reviewDlg .rv-kpis', title: 'The numbers', text: 'Money in, money out and what you kept, against your plan and the month before. With bank transactions for the month, these are what really happened.' },
+      { go: openRv, sel: '#reviewDlg .rv-cats', title: 'Where the money went', text: 'Your biggest categories. With your bank, the mark on each bar is what your plan expected.' },
+      { go: openRv, sel: '#reviewDlg .rv-next', title: 'What’s next', text: 'The month after: big one-time items and bills that don’t come every month.' },
+      { go: openRv, sel: '#reviewDlg .rv-nav', title: 'Other months', text: 'Step back to earlier months with the arrows. You can also open a review from Month by month or search.' },
     ] },
     salary: { title: 'Add my salary', steps: [
       { go: goKind('income'), sel: '#addBtn', title: 'Go to Income', text: 'Salary is income: it lives under Income & costs, Income. Click Add income (we’ll open it for you).' },

@@ -5,6 +5,7 @@
   import { HOST } from './storage.js';
   import { TOURS, TOUR_GUIDES } from './tour.js';
   import { PAGE_TOUR_LIST } from './page-tours.js';
+  import { reviewRangeNow } from './review.js';
   import { prefs } from './prefs.js';
   /* ---------- about and the calculation check ---------- */
   export function selfCheck() {
@@ -90,7 +91,7 @@
       <article class="card tour-card">
         <div class="card-head"><div><h2>Tour and guides</h2><p class="sub">See where to start and what every part does, or follow a guide for one task.</p></div></div>
         <div class="ag-actions">${['data', 'overview', 'advanced'].map(k => html`<button class="btn small${k === 'data' ? ' primary' : ''}" data-action="tour" data-tour-id="${k}">${TOURS[k].title}</button>`)}</div>
-        <p class="tour-guides"><span class="muted">Tours of each page:</span> ${join(PAGE_TOUR_LIST.filter(k => k !== 'people' || prefs.featPeople).map(k => html`<button type="button" class="linkbtn" data-action="tour" data-tour-id="${k}">${TOURS[k].title}</button>`), ' · ')}</p>
+        <p class="tour-guides"><span class="muted">Tours of each page:</span> ${join(PAGE_TOUR_LIST.filter(k => k !== 'review' && (k !== 'people' || prefs.featPeople)).map(k => html`<button type="button" class="linkbtn" data-action="tour" data-tour-id="${k}">${TOURS[k].title}</button>`), ' · ')}<span class="tour-rv"${reviewRangeNow() ? '' : raw(' hidden')}> · <button type="button" class="linkbtn" data-action="tour" data-tour-id="review">${TOURS.review.title}</button></span></p>
         <p class="tour-guides"><span class="muted">How do I…</span> ${join(TOUR_GUIDES.map(k => html`<button type="button" class="linkbtn" data-action="tour" data-tour-id="${k}">${TOURS[k].title}</button>`), ' · ')}</p>
       </article>
       <article class="card">

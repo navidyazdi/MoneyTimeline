@@ -22,6 +22,7 @@
   import { renderCashflow } from './cashflow.js';
   import { updateBanners } from './updates.js';
   import { renderRecurring, renderWhatIf } from './whatif.js';
+  import { renderBills } from './bills.js';
   import { applyDashboard, dashCollapse, prefs } from './prefs.js';
   import { lockConf } from './vault-ui.js';
   /* ---------- render ---------- */
@@ -84,6 +85,7 @@
     renderRecurring();
     if (state.tab === 'dashboards') renderDashboards();
     if (state.tab === 'flow') renderCashflow();
+    if (state.tab === 'bills') renderBills();
     applyDashboard(true);
     focusableNumbers();
   }

@@ -2002,3 +2002,49 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
 [dir="rtl"] .cf-svg { direction: ltr; }
 [dir="rtl"] .price-arrow { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] .mc-group details summary .nm::before { margin: 0 2px 2px 9px; }
+
+/* ---------- Bills: this month's bills with their status, subscriptions, what doesn't come every month (bills.js) ---------- */
+.bl-top { display: flex; flex-direction: column; gap: 14px; }
+.bl-when { margin-top: 0; flex-wrap: wrap; }
+.bl-when .btn.small { margin-inline-start: 6px; }
+.bl-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
+.bl-side { display: grid; gap: 16px; min-width: 0; }
+.bl-list { list-style: none; margin: 0; padding: 0; }
+.bl-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto minmax(7.5em, auto); align-items: center; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.bl-list > li:first-child { border-top: 0; }
+.bl-later .bl-row { grid-template-columns: 5.6em minmax(0, 1fr) auto; }
+.bl-day { display: grid; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bl-day b { color: var(--ink); font-weight: 600; }
+.bl-day small { color: var(--muted); font-size: 12px; }
+.bl-day.none { color: var(--muted); font-size: 12px; }
+.bl-main { display: grid; gap: 1px; min-width: 0; }
+.bl-main small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-name { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
+.bl-name:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.bl-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bl-amt { font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
+.bl-st { display: grid; justify-items: end; gap: 2px; }
+.bl-chip { white-space: nowrap; }
+.bl-bank { color: var(--muted); font-size: 11.5px; }
+.bl-row[data-status="paid"] .bl-amt { color: var(--ink-2); }
+.bl-h3 { margin: 18px 0 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.bl-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bl-empty { display: grid; justify-items: start; gap: 8px; padding: 6px 0 4px; }
+.bl-empty p { margin: 0; }
+.bl-sub { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.bl-per { display: grid; justify-items: end; font-variant-numeric: tabular-nums; min-width: 5.5em; }
+.bl-per small { color: var(--muted); font-size: 11.5px; }
+.bl-per b { font-weight: 650; }
+.bl-total { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; margin-top: 4px; padding: 10px 0 0; border-top: 1.5px solid var(--line-strong); font-weight: 600; }
+.bl-prices .price-list .recur { grid-template-columns: minmax(0, 1fr) auto; }
+.bl-prices .price-list .ag-actions { grid-column: 1 / -1; }
+@media (max-width: 1000px) { .bl-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .bl-row { grid-template-columns: 3.9em minmax(0, 1fr) auto; }
+  .bl-st { grid-column: 2 / -1; justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
+  .bl-st:empty { display: none; }
+  .bl-later .bl-row { grid-template-columns: 4.6em minmax(0, 1fr) auto; }
+  .bl-sub, .bl-total { gap: 4px 10px; }
+  .bl-per { min-width: 4.6em; }
+}
+.bl-kpis .kpi-sub.neg { color: var(--crit-ink); }

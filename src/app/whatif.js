@@ -92,8 +92,7 @@
     const st = settings(), starting = !!state.txns.length && !state.items.some(i => !i.example) && !st.openingCurrent && !st.openingSavings;
     const guide = starting ? html`<div class="start-guide" role="note"><b>Your plan is still empty.</b><ol><li>${found.length ? 'Add the regular payments below that you expect to keep paying or getting.' : 'No payments come back every month in this file yet: a statement of 3 months or more finds more.'}</li><li>Then fill in what a statement can’t show, in Income & costs: what you have today (Starting point), yearly bills, loans and the goals you save for.</li></ol><button type="button" class="btn small primary" data-action="tab" data-tab="plan">Go to Income & costs</button></div>` : '';
     const changed = priceChangesNow();
-    const prices = changed.length ? html`<div class="card-head"><div><h2>Prices that changed</h2><p class="sub">Your bank paid a different amount than your plan has, twice in a row. Update the plan, so it counts with what you really pay or get.</p></div></div>
-      <ul class="recur-list price-list">${changed.slice(0, 8).map(p => html`<li class="recur price" data-id="${p.id}"><span class="recur-main"><b>${uname(p.name)}</b><small>${MTI18n.t('In your plan: {} · last paid on {}').replace('{}', exact(p.from)).replace('{}', fmtDate(p.date))}</small></span><span class="recur-amt ${p.to > p.from === (p.dir === 'in') ? 'pos' : 'neg'}"><span class="price-was">${exact(p.from)}</span> <span class="price-arrow" aria-hidden="true">\u2192</span> ${exact(p.to)}</span><span class="ag-actions"><button type="button" class="btn small primary" data-action="price-update" data-id="${p.id}">Update the plan</button><button type="button" class="btn small ghost" data-action="price-keep" data-id="${p.id}">Keep</button></span></li>`)}</ul>` : '';
+    const prices = changed.length ? pricesHtml(changed) : '';
     box.hidden = !found.length && !guide && !prices;
     if (!found.length) { box.innerHTML = guide ? html`<div class="card-head"><div><h2>Start your plan</h2></div></div>${guide}${prices}` : prices; return; }
     box.innerHTML = html`${guide}${prices}<div class="card-head"><div><h2>Regular payments in your bank</h2><p class="sub">These come back every month for about the same amount, and aren’t in your plan yet. Add them, so the plan knows about them.</p></div></div>
@@ -111,7 +110,10 @@
     persistLocal(); renderRecurring();
   });
   // a monthly payment in the plan the bank shows at another amount (engine.js: priceChanges)
-  const priceChangesNow = () => state.txns.length && state.c ? E.priceChanges(state.txns, state.items, state.c.S, state.recurIgnore) : [];
+  // the list of prices that changed, with Update the plan and Keep (on Bank and on Bills)
+  export const pricesHtml = changed => html`<div class="card-head"><div><h2>Prices that changed</h2><p class="sub">Your bank paid a different amount than your plan has, twice in a row. Update the plan, so it counts with what you really pay or get.</p></div></div>
+      <ul class="recur-list price-list">${changed.slice(0, 8).map(p => html`<li class="recur price" data-id="${p.id}"><span class="recur-main"><b>${uname(p.name)}</b><small>${MTI18n.t('In your plan: {} · last paid on {}').replace('{}', exact(p.from)).replace('{}', fmtDate(p.date))}</small></span><span class="recur-amt ${p.to > p.from === (p.dir === 'in') ? 'pos' : 'neg'}"><span class="price-was">${exact(p.from)}</span> <span class="price-arrow" aria-hidden="true">\u2192</span> ${exact(p.to)}</span><span class="ag-actions"><button type="button" class="btn small primary" data-action="price-update" data-id="${p.id}">Update the plan</button><button type="button" class="btn small ghost" data-action="price-keep" data-id="${p.id}">Keep</button></span></li>`)}</ul>`;
+  export const priceChangesNow = () => state.txns.length && state.c ? E.priceChanges(state.txns, state.items, state.c.S, state.recurIgnore) : [];
   const priceOf = b => priceChangesNow().find(p => p.id === b.dataset.id);
   onAction('price-update', b => {
     const p = priceOf(b), it = p && state.items.find(x => x.id === p.id);
@@ -131,7 +133,7 @@
     if (!p) return;
     updatePlan({ recurIgnore: state.recurIgnore.concat('price:' + p.id + ':' + p.to.toFixed(2)) });
     state.nextLabel = `Kept “${p.name}” at ${exact(p.from)} in the plan`;
-    persistLocal(); renderRecurring();
+    persistLocal(); render();
   });
   onAction('rec-add', b => {
     const f = recurOf(b);

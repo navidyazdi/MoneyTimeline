@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.33.0 (17 Dec 2026)
+
+New page: Bills. See what you pay this month by due day: your bank import ticks off what's paid, and the page warns you about bills that are overdue or due in the next few days. Subscriptions show what each one costs a month and a year, with a total. Bills that don't come every month, like car tax or a yearly insurance, show with their month for the next 12 months, and prices that changed can be updated right there.
+
 ## 0.32.0 (17 Dec 2026)
 
 Bank shows prices that changed: when your bank paid a monthly bill or income at another amount than your plan has, twice in a row (your insurance went from €132 to €139.50, a subscription got dearer, a raise), it says so with both amounts. Update the plan takes the new amount, also for items with a yearly increase; Keep leaves the plan as it is and asks again only when the price moves once more.

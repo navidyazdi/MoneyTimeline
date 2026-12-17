@@ -32,7 +32,7 @@
   function searchIndex() {
     const R = [];
     const add = (group, title, sub, go, extra, subHay) => R.push({ group, title, sub: sub || '', go, hay: fold(title + ' ' + (subHay === false ? '' : sub || '') + ' ' + (extra || '')) });
-    const tabs = [['overview', 'Overview', 'dashboard home widgets'], ['months', 'Month by month', 'ledger table balance per month'], ['flow', 'Cash flow', 'where the money goes sankey sources spending categories savings rate'], ['dashboards', 'Dashboards', 'charts custom query graphs widgets new relic'], ['plan', 'Edit plan', 'income costs loans debts savings goals'], ['agenda', 'Agenda', 'events birthdays trips holidays tasks calendar'], ['actuals', 'Bank', 'transactions import csv rules categories'], ['settings', 'Settings', 'preferences options'], ['about', 'About', 'version changelog license help how the numbers work']];
+    const tabs = [['overview', 'Overview', 'dashboard home widgets'], ['months', 'Month by month', 'ledger table balance per month'], ['flow', 'Cash flow', 'where the money goes sankey sources spending categories savings rate'], ['dashboards', 'Dashboards', 'charts custom query graphs widgets new relic'], ['plan', 'Income & costs', 'income costs loans debts savings goals'], ['agenda', 'Agenda', 'events birthdays trips holidays tasks calendar'], ['actuals', 'Bank', 'transactions import csv rules categories'], ['settings', 'Settings', 'preferences options'], ['about', 'About', 'version changelog license help how the numbers work']];
     if (prefs.featPeople) tabs.splice(5, 0, ['people', 'People', 'money lent borrowed friends family']);
     tabs.forEach(([t, n, x]) => add('Pages', n, 'Go to ' + n, () => setTab(t), x));
     KIND_ORDER.concat('event').forEach(k => add('Actions', KINDS[k].add, KINDS[k].tab, () => openDialog(k), 'new create ' + KINDS[k].title));
@@ -52,7 +52,7 @@
      ['Add a banner', 'Your own message at the top of the page', 'banner-add', 'banner message reminder']].forEach(([n, s, a, x]) => add('Actions', n, s, () => { if (a === 'selfcheck') setTab('about'); runAction(a); }, x));
     ['data', 'overview', 'advanced'].concat(PAGE_TOUR_LIST, TOUR_GUIDES).forEach(k => add('Tours and guides', TOURS[k].title, TOURS[k].steps.length + ' steps', () => startTour(k), 'tour guide help how do i start learn'));
     if (hasLock()) add('Actions', 'Lock now', 'Hide the app until you enter your password', () => runAction('lock-now'), 'password');
-    // the fields of the Settings page, and of Starting point on Edit plan (bug found 2026-11-03: search couldn't find Starting point)
+    // the fields of the Settings page, and of Starting point on Income & costs (bug found 2026-11-03: search couldn't find Starting point)
     const fieldCards = (cards, tab, page) => cards.forEach(card => {
       const h = card.querySelector('h2'); const sec = h ? h.childNodes[0].textContent.trim() : page;
       card.querySelectorAll('label').forEach(l => {
@@ -64,7 +64,7 @@
       if (h) add('Settings', sec, page, () => { setTab(tab); setTimeout(() => flash(card), 60); }, ((card.querySelector('.sub') || {}).textContent || '') + ' ' + (card.dataset.search || ''));
     });
     fieldCards($$('#view-settings article.card'), 'settings', 'Settings');
-    fieldCards([$('#startCard')].filter(Boolean), 'plan', 'Edit plan');
+    fieldCards([$('#startCard')].filter(Boolean), 'plan', 'Income & costs');
     state.items.forEach(it => {
       const k = KINDS[it.kind]; if (!k) return;
       const amt = it.kind === 'event' ? num(it.cost) : it.kind === 'loan' || it.kind === 'debt' ? num(it.balance) || num(it.amount) : num(it.amount);

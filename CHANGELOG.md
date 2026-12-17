@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.30.0 (17 Dec 2026)
+
+An easier start. An empty plan offers two ways in: fill in your plan yourself (recommended: you know what’s coming, about 10 minutes), or start blank with your bank statement. That one says plainly what it can and can’t do: it finds the payments that come back every month and you add them with one click each, but a statement can’t show a yearly bill, a raise, a loan that ends or a trip you save for. After the import, the Bank page shows what to do next until your plan has something in it. And Edit plan has a clearer name: Income & costs (Inkomsten en kosten).
+
 ## 0.29.0 (16 Dec 2026)
 
 Every category has an icon. The app's own categories come with one (🏠 Housing, 🛒 Groceries, 🚗 Car & transport…), and the ones you add get one from their name (🧸 for children, 🐾 for pets, also in Dutch); you can change any of them in Edit plan, Categories: tap the icon, pick one or type any emoji, or choose No icon. The icons show in Cash flow, Month by month, Edit plan, Bank transactions, the spending table and the category list.

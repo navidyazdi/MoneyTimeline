@@ -3,7 +3,7 @@ const { test, expect } = require('./fixtures');
 
 const pad = n => String(n).padStart(2, '0');
 const thisMonth = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-// next month: a one-time item this month is hidden in Edit plan once its day has passed (the copy test failed from the 13th, found 2026-11-15)
+// next month: a one-time item this month is hidden in Income & costs once its day has passed (the copy test failed from the 13th, found 2026-11-15)
 const nextMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 const payload = (settings, items, extra) => Object.assign({ app: 'money-timeline', version: 2, fileId: 'f-e2e', savedAt: new Date().toISOString(), settings, items, scenarios: [], actuals: { txns: [], rules: [] } }, extra || {});
 async function usePlan(page, request, settings, items, extra) {
@@ -29,7 +29,7 @@ test('Settings, Language: the page switches to Dutch, months too, and back to En
   await page.locator('#set-lang').selectOption('nl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(page.locator('#tab-overview')).toContainText('Overzicht');
-  await expect(page.locator('#tab-plan')).toContainText('Plan bewerken');
+  await expect(page.locator('#tab-plan')).toContainText('Inkomsten en kosten');
   await expect(page).toHaveTitle(/^Instellingen · Money Timeline$/);
   await page.locator('#tab-overview').click();
   const monthName = new Intl.DateTimeFormat('nl-NL', { month: 'long' }).format(new Date());
@@ -144,12 +144,12 @@ test('Back and Forward between pages: the buttons at the top and the browser’s
   await page.locator('#tab-plan').click();
   await page.locator('#tab-agenda').click();
   await page.locator('#navBack').click();
-  await expect(page.locator('#pageTitle')).toHaveText('Edit plan');
+  await expect(page.locator('#pageTitle')).toHaveText('Income & costs');
   await page.goBack();
   await expect(page.locator('#pageTitle')).toHaveText('Overview');
   await expect(page.locator('#navBack')).toBeDisabled();
   await page.locator('#navFwd').click();
-  await expect(page.locator('#pageTitle')).toHaveText('Edit plan');
+  await expect(page.locator('#pageTitle')).toHaveText('Income & costs');
   await page.goForward();
   await expect(page.locator('#pageTitle')).toHaveText('Agenda');
   await expect(page.locator('#navFwd')).toBeDisabled();

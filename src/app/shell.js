@@ -12,7 +12,7 @@
   import { hasLock } from './vault-ui.js';
   import { addMenu } from './addmenu.js';
   /* ---------- the shell: page titles, the quick Add menu and the More sheet on phones ---------- */
-  export const PAGE_TITLES = { overview: 'Overview', months: 'Month by month', flow: 'Cash flow', dashboards: 'Dashboards', plan: 'Edit plan', agenda: 'Agenda', actuals: 'Bank', people: 'People', settings: 'Settings', about: 'About' };
+  export const PAGE_TITLES = { overview: 'Overview', months: 'Month by month', flow: 'Cash flow', dashboards: 'Dashboards', plan: 'Income & costs', agenda: 'Agenda', actuals: 'Bank', people: 'People', settings: 'Settings', about: 'About' };
   // the top bar gets a hairline once the page scrolls under it
   window.addEventListener('scroll', () => { const s = window.scrollY > 4; const top = $('header.top'); if (top.classList.contains('stuck') !== s) top.classList.toggle('stuck', s); }, { passive: true });
   export const MENU = { el: null, anchor: null };

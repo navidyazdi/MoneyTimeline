@@ -3,7 +3,7 @@
   import { startTour } from './tour.js';
   import { isLocked } from './vault-ui.js';
   /* ---------- Show me around: the tour of the page you are on (sidebar; on a phone under More) ---------- */
-  // page (state.tab) -> the tour that explains it. Edit plan and Overview reuse parts 1 and 2.
+  // page (state.tab) -> the tour that explains it. Income & costs and Overview reuse parts 1 and 2.
   const PAGE_TOURS = { overview: 'overview', months: 'months', dashboards: 'dashboards', plan: 'data', agenda: 'agenda', actuals: 'actuals', people: 'people', settings: 'settings', about: 'about' };
   // the tours that only exist for one page, in the order of the menu (the About page lists them)
   export const PAGE_TOUR_LIST = ['months', 'dashboards', 'agenda', 'actuals', 'people', 'settings', 'about'];

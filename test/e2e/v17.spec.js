@@ -86,7 +86,7 @@ test('a long breakdown: in date order with the balance after each step, or by ki
   await expect(page.locator('#askBody input[name="xOrder"][value="kind"]')).toBeChecked();
 });
 
-test('Edit plan’s tables fit a laptop screen', async ({ page, request }) => {
+test('Income & costs’s tables fit a laptop screen', async ({ page, request }) => {
   await usePrefs(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await usePlan(page, request, ST(), [SAL, RENT(1200), { id: 'g', kind: 'expense', name: 'Groceries', amount: 400, category: 'Groceries', growth: 2.5, growthMonth: 1 },

@@ -270,7 +270,7 @@
     return out;
   }
   const isAmountText = (str, extra) => splitAmounts(str, extra).some(p => p.amt);
-  // "How often" in Edit plan's tables, in plain words: "Every 1st", "2nd every 2 months", "Monthly" (no day),
+  // "How often" in Income & costs's tables, in plain words: "Every 1st", "2nd every 2 months", "Monthly" (no day),
   // "3× a year" with the months as a note. The weekend rule isn't said here (Navid, 0.25.1): it is in the tooltip.
   // { every, day, months: ['Jan', 'Apr', …] } -> { main, note }
   const ordinalEn = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };

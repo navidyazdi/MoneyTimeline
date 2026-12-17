@@ -3285,6 +3285,4 @@
   "{} minutes": "{} minuten",
   // polish: the check-in, a field that matches the plan (the first letter made a capital)
   "Matches the plan": "Klopt met het plan",
-  // polish: Month by month on a phone, a month without items
-  "Nothing in this month yet. Add items in Income & costs.": "Nog niets in deze maand. Voeg posten toe in Inkomsten en kosten.",
 });

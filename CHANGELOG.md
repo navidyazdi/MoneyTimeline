@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.40.0 (17 Dec 2026)
+
+Show me around now has short tours of Bills, Purchases and the Month in review window. With more than one current or savings account, tick Each account on Overview’s balance chart to see every account as its own line. Bank compares months before your plan starts with your plan, too. And a round of fixes: Persian charts and typed amounts read right, text box hints are translated, and a few texts that stayed English in Dutch and Persian are translated now.
+
 ## 0.39.0 (17 Dec 2026)
 
 Bank keeps up with you now: new transactions wait in a To review list, so you can check the category with one tap or mark them all as reviewed. Add a note or tags like “vacation” to any transaction, split a supermarket receipt over groceries and household (budgets count each part), and move a transaction to another of your accounts. The new Merchants and Tags views show who you pay most and what each tag cost, and you can make a rule straight from a merchant.

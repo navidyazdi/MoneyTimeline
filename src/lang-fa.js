@@ -3282,6 +3282,4 @@
   "{} minutes": "{} دقیقه",
   // polish: the check-in, a field that matches the plan (the first letter made a capital)
   "Matches the plan": "با برنامه می‌خواند",
-  // polish: Month by month on a phone, a month without items
-  "Nothing in this month yet. Add items in Income & costs.": "هنوز چیزی در این ماه نیست. اقلام را در درآمد و هزینه‌ها اضافه کنید.",
 });

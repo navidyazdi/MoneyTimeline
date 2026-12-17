@@ -103,3 +103,49 @@ test('server: the app refuses to be shown inside another site’s frame', async 
     }
   } finally { s.stop(); }
 });
+
+// 0.33: receipts are kept on the server too (src/app/files.js), one file per receipt in DATA_DIR/files
+test('server: stores, lists, returns and deletes receipts; refuses bad ids, other content, other sites and oversized files', async () => {
+  const tmp = mkdtempSync(join(os.tmpdir(), 'mt-'));
+  const dataDir = join(tmp, 'data');
+  const s = await startServer({ DATA_DIR: dataDir, BACKUP_DIR: '' });
+  const put = (id, body, headers) => fetch(s.url + '/api/files/' + id, { method: 'PUT', headers: Object.assign({ 'content-type': 'application/json' }, headers || {}), body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const photo = id => ({ id, at: '2026-12-17T10:00:00.000Z', name: 'receipt.jpg', type: 'image/jpeg', size: 4, data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') });
+  const sealed = id => ({ id, at: '2026-12-17T10:00:00.000Z', encrypted: true, v: 1, iv: 'AAAAAAAAAAAAAAAA', data: 'c2VjcmV0' });
+  try {
+    assert.deepEqual(await (await fetch(s.url + '/api/files')).json(), [], 'none yet');
+    assert.equal((await fetch(s.url + '/api/files/r1abc234')).status, 404);
+    assert.equal((await put('r1abc234', photo('r1abc234'))).status, 200);
+    assert.equal((await put('r2abc234', sealed('r2abc234'))).status, 200);
+    assert.deepEqual(await (await fetch(s.url + '/api/files/r1abc234')).json(), photo('r1abc234'));
+    assert.deepEqual(await (await fetch(s.url + '/api/files/r2abc234')).json(), sealed('r2abc234'));
+    assert.deepEqual((await (await fetch(s.url + '/api/files')).json()).map(f => f.id).sort(), ['r1abc234', 'r2abc234']);
+    assert.deepEqual(readdirSync(join(dataDir, 'files')).sort(), ['r1abc234.json', 'r2abc234.json'], 'one file each, nothing half-written');
+    // ids that could point outside the folder, or aren't ids at all
+    for (const bad of ['..%2F..%2Fmoney-timeline', '..%2Fx1234567', 'a%2Fb12345', 'abc', 'r1abc234.json', '%00r1abc234', 'x'.repeat(65)]) {
+      assert.equal((await put(bad, photo(bad))).status, 400, bad);
+      assert.equal((await fetch(s.url + '/api/files/' + bad)).status, 400, bad);
+    }
+    assert.equal((await fetch(s.url + '/api/files/..%2F..%2Fmoney-timeline.db')).status, 400);
+    // the id in the body must be the one in the address; only photos, PDFs or encrypted files; base64 only
+    assert.equal((await put('r3abc234', photo('r9zz9999'))).status, 400);
+    assert.equal((await put('r3abc234', Object.assign(photo('r3abc234'), { type: 'text/html' }))).status, 400);
+    assert.equal((await put('r3abc234', Object.assign(photo('r3abc234'), { data: '<script>' }))).status, 400);
+    assert.equal((await put('r3abc234', 'not json')).status, 400);
+    assert.equal((await put('r3abc234', [1, 2])).status, 400);
+    // another site can't store or delete files
+    assert.equal((await put('r3abc234', photo('r3abc234'), { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await fetch(s.url + '/api/files/r1abc234', { method: 'DELETE', headers: { origin: 'https://evil.example' } })).status, 403);
+    // too big: a clear 413
+    const big = Object.assign(photo('r4abc234'), { data: 'A'.repeat(9 * 1024 * 1024) });
+    assert.equal((await put('r4abc234', big)).status, 413);
+    // delete
+    assert.equal((await fetch(s.url + '/api/files/r1abc234', { method: 'DELETE' })).status, 200);
+    assert.equal((await fetch(s.url + '/api/files/r1abc234')).status, 404);
+    assert.equal((await fetch(s.url + '/api/files/r1abc234', { method: 'DELETE' })).status, 404);
+    assert.deepEqual((await (await fetch(s.url + '/api/files')).json()).map(f => f.id), ['r2abc234']);
+    // the page gets the calls to reach them
+    const html = await (await fetch(s.url + '/')).text();
+    assert.ok(html.includes('putFile:') && html.includes('getFile:') && html.includes('listFiles:'));
+  } finally { s.stop(); }
+});

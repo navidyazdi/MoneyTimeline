@@ -289,7 +289,7 @@ test('appdata: list asks the hidden app folder and remembers each copy’s id', 
   assert.equal(u.origin + u.pathname, 'https://www.googleapis.com/drive/v3/files');
   assert.equal(u.searchParams.get('spaces'), 'appDataFolder');
   assert.equal(u.searchParams.get('q'), 'trashed = false');
-  assert.match(u.searchParams.get('fields'), /files\(id,name,size,modifiedTime\)/);
+  assert.equal(u.searchParams.get('fields'), 'nextPageToken,files(id,name,size,modifiedTime,appProperties)');
   assert.equal(fk.calls[0].headers.Authorization, 'Bearer AT');
   assert.deepEqual(files.map(f => [f.name, f.size]), [['money-timeline-plan.json', 1234], ['money-timeline-daily-thursday.json', 1200]]);
   assert.deepEqual(cfg.ids, { 'money-timeline-plan.json': 'L', 'money-timeline-daily-thursday.json': 'D' });
@@ -377,4 +377,54 @@ test('backupDue: daily once a day, weekly after 7 days, monthly once a month, ne
   assert.equal(C.backupDue('daily', at(2026, 11, 20), now), false, 'a clock that went back');
   assert.equal(C.backupDue('daily', 'garbage', now), true);
   assert.deepEqual(C.FREQS, ['daily', 'weekly', 'monthly', 'off']);
+});
+
+test('appdata: list reads every page (a backup with many receipts), with each file’s labels', async () => {
+  const fk = fake([
+    [200, { nextPageToken: 'P2', files: [{ id: 'A', name: 'money-timeline-file-rabc123', size: '10', appProperties: { enc: '1' } }] }],
+    [200, { files: [{ id: 'B', name: 'money-timeline-plan.json', size: '5' }] }],
+  ]);
+  const cfg = {};
+  const files = await C.appdata.list(cfg, actx(fk));
+  assert.equal(new URL(fk.calls[0].url).searchParams.get('pageToken'), null);
+  assert.equal(new URL(fk.calls[1].url).searchParams.get('pageToken'), 'P2');
+  assert.deepEqual(files.map(f => [f.name, f.props]), [['money-timeline-file-rabc123', { enc: '1' }], ['money-timeline-plan.json', {}]]);
+  assert.deepEqual(cfg.ids, { 'money-timeline-file-rabc123': 'A', 'money-timeline-plan.json': 'B' });
+});
+test('appdata: a Blob body is uploaded as bytes, with labels (appProperties); a labelled update is a multipart PATCH', async () => {
+  const fk = fake([[200, { id: 'F1' }], [200, { id: 'F1' }]]);
+  const cfg = { ids: {} }, blob = new Blob([new Uint8Array([0, 255, 1, 2])], { type: 'application/octet-stream' });
+  const r = await C.appdata.put(cfg, 'money-timeline-file-rabc123', blob, actx(fk), { props: { enc: '0' } });
+  assert.deepEqual(r, { id: 'F1', size: 4 });
+  const up = fk.calls[0];
+  assert.equal(up.method, 'POST');
+  assert.ok(up.body instanceof Blob, 'the bytes are not turned into text');
+  const bytes = new Uint8Array(await up.body.arrayBuffer()), text = Buffer.from(bytes).toString('latin1');
+  const boundary = up.headers['Content-Type'].match(/boundary=(.+)$/)[1];
+  const parts = text.split('--' + boundary);
+  assert.deepEqual(JSON.parse(parts[1].split('\r\n\r\n')[1]), { name: 'money-timeline-file-rabc123', parents: ['appDataFolder'], mimeType: 'application/json', appProperties: { enc: '0' } });
+  assert.match(parts[2], /^\r\nContent-Type: application\/octet-stream\r\n\r\n\x00\xff\x01\x02\r\n$/);
+  await C.appdata.put(cfg, 'money-timeline-file-rabc123', '{"x":1}', actx(fk), { props: { enc: '1' } });
+  const p = fk.calls[1];
+  assert.equal(p.method, 'PATCH');
+  assert.equal(p.url, 'https://www.googleapis.com/upload/drive/v3/files/F1?uploadType=multipart&fields=id');
+  const b2 = p.headers['Content-Type'].match(/boundary=(.+)$/)[1];
+  assert.deepEqual(JSON.parse(p.body.split('--' + b2)[1].split('\r\n\r\n')[1]), { appProperties: { enc: '1' } });
+});
+
+test('receipts: one Drive file each, sent once, and again when its encryption changed', () => {
+  assert.equal(C.fileCopyName('rabc123'), 'money-timeline-file-rabc123');
+  assert.equal(C.fileCopyId('money-timeline-file-rabc123'), 'rabc123');
+  assert.equal(C.fileCopyId('money-timeline-plan.json'), null);
+  const remote = [
+    { name: 'money-timeline-plan.json', props: {} },
+    { name: 'money-timeline-file-rA00001', props: { enc: '0' } },
+    { name: 'money-timeline-file-rB00002', props: { enc: '0' } },
+    { name: 'money-timeline-file-rC00003', props: {} },
+  ];
+  const local = [{ id: 'rA00001', encrypted: false }, { id: 'rB00002', encrypted: true }, { id: 'rC00003', encrypted: false }, { id: 'rD00004', encrypted: false }];
+  // A is there as it is; B was sent before the password was set; C has no label (sent by hand?); D is new
+  assert.deepEqual(C.filesToSend(local, remote), ['rB00002', 'rC00003', 'rD00004']);
+  assert.deepEqual(C.filesToSend([], remote), []);
+  assert.deepEqual(C.filesToSend(local.slice(0, 1), []), ['rA00001']);
 });

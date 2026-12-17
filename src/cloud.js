@@ -394,12 +394,27 @@
     if (res.status === 403 && /accessnotconfigured|has not been used|is disabled/.test(low)) return authErr('The Google Drive API isn’t turned on for this app yet (Google Cloud console).', 'setup');
     return fail('Google Drive', res, what);
   }
-  const sizeOf = text => utf8(String(text)).length;
-  // every copy in the app folder, newest first: [{ id, name, size, modifiedTime }]
+  const isBlob = b => typeof Blob !== 'undefined' && b instanceof Blob;
+  const sizeOf = body => isBlob(body) ? body.size : utf8(String(body)).length;
+  // a multipart upload body: the details (JSON) and the content; a Blob stays a Blob (bytes are not turned into text)
+  function multipart(meta, body) {
+    const boundary = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const head = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + boundary + '\r\nContent-Type: ' + (isBlob(body) && body.type ? body.type : 'application/json') + '\r\n\r\n';
+    const tail = '\r\n--' + boundary + '--';
+    return { type: 'multipart/related; boundary=' + boundary, body: isBlob(body) ? new Blob([head, body, tail]) : head + body + tail };
+  }
+  // every file in the app folder, newest first: [{ id, name, size, modifiedTime, props }] (props: its appProperties).
+  // Page by page: a backup with receipts can hold more files than one answer gives.
   async function aList(cfg, ctx) {
-    const res = await aCall(ctx, endpoints.appdata.files + query({ spaces: APP_FOLDER, q: 'trashed = false', fields: 'files(id,name,size,modifiedTime)', orderBy: 'modifiedTime desc', pageSize: '100' }), { method: 'GET', headers: {} });
-    if (!res.ok) throw aFail(res, 'looking at your backups');
-    const files = ((res.json && res.json.files) || []).filter(f => f && f.id && typeof f.name === 'string').map(f => ({ id: f.id, name: f.name, size: +f.size || 0, modifiedTime: f.modifiedTime || '' }));
+    const files = [];
+    let page = '';
+    for (let n = 0; n < 50; n++) {
+      const res = await aCall(ctx, endpoints.appdata.files + query({ spaces: APP_FOLDER, q: 'trashed = false', fields: 'nextPageToken,files(id,name,size,modifiedTime,appProperties)', orderBy: 'modifiedTime desc', pageSize: '1000', pageToken: page }), { method: 'GET', headers: {} });
+      if (!res.ok) throw aFail(res, 'looking at your backups');
+      ((res.json && res.json.files) || []).filter(f => f && f.id && typeof f.name === 'string').forEach(f => files.push({ id: f.id, name: f.name, size: +f.size || 0, modifiedTime: f.modifiedTime || '', props: f.appProperties && typeof f.appProperties === 'object' ? f.appProperties : {} }));
+      page = res.json && typeof res.json.nextPageToken === 'string' ? res.json.nextPageToken : '';
+      if (!page) break;
+    }
     if (cfg) { cfg.ids = {}; files.slice().reverse().forEach(f => { cfg.ids[f.name] = f.id; }); }
     return files;
   }
@@ -412,22 +427,25 @@
     label: LABELS.gdrive,
     scope: 'https://www.googleapis.com/auth/drive.appdata',
     list: aList,
-    // saves one copy: in place when it is there, a new file in the app folder when not; returns { id, size }
-    async put(cfg, name, text, ctx) {
+    // saves one file: in place when it is there, a new file in the app folder when not; returns { id, size }.
+    // body: text or a Blob; opts.props: small labels kept with the file (appProperties), such as whether it is encrypted
+    async put(cfg, name, body, ctx, opts) {
       cfg.ids = cfg.ids || {};
+      const props = opts && opts.props;
       let id = cfg.ids[name] || null, res = null;
       if (id) {
-        res = await aCall(ctx, endpoints.appdata.upload + '/' + encodeURIComponent(id) + '?uploadType=media&fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text });
+        const url = endpoints.appdata.upload + '/' + encodeURIComponent(id) + (props ? '?uploadType=multipart&fields=id' : '?uploadType=media&fields=id');
+        if (props) { const m = multipart({ appProperties: props }, body); res = await aCall(ctx, url, { method: 'PATCH', headers: { 'Content-Type': m.type }, body: m.body }); }
+        else res = await aCall(ctx, url, { method: 'PATCH', headers: { 'Content-Type': isBlob(body) && body.type ? body.type : 'application/json' }, body });
         if (res.status === 404) { delete cfg.ids[name]; id = null; }   // deleted in the meantime: make it again
       }
       if (!id) {
-        const boundary = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2);
-        const body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name, parents: [APP_FOLDER], mimeType: 'application/json' }) + '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + text + '\r\n--' + boundary + '--';
-        res = await aCall(ctx, endpoints.appdata.upload + '?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body });
+        const m = multipart(Object.assign({ name, parents: [APP_FOLDER], mimeType: 'application/json' }, props ? { appProperties: props } : {}), body);
+        res = await aCall(ctx, endpoints.appdata.upload + '?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': m.type }, body: m.body });
       }
       if (!res.ok) throw aFail(res, 'saving');
       if (res.json && res.json.id) cfg.ids[name] = res.json.id;
-      return { id: cfg.ids[name] || id, size: sizeOf(text) };
+      return { id: cfg.ids[name] || id, size: sizeOf(body) };
     },
     // the text of one copy, or null when there is none
     async get(cfg, name, ctx) {
@@ -453,6 +471,18 @@
       return { email: String(u.emailAddress || ''), name: String(u.displayName || '') };
     },
   };
+  // Receipts (purchases): each one its own file in the app folder, money-timeline-file-<id>, holding the record as the
+  // app keeps it (src/app/files.js: encrypted when the plan has a password). Sent once; again only when its encryption
+  // changed since (a password set or removed), which the label enc ('1' or '0') on the Drive file tells.
+  const FILE_PREFIX = 'money-timeline-file-';
+  const fileCopyName = id => FILE_PREFIX + id;
+  const fileCopyId = name => typeof name === 'string' && name.startsWith(FILE_PREFIX) ? name.slice(FILE_PREFIX.length) : null;
+  // local: [{ id, encrypted }]; remote: what list() gave. Returns the ids to send.
+  function filesToSend(local, remote) {
+    const there = new Map();
+    (remote || []).forEach(f => { const id = fileCopyId(f && f.name); if (id) there.set(id, f); });
+    return (local || []).filter(r => { const f = there.get(r.id); return !f || ((f.props || {}).enc) !== (r.encrypted ? '1' : '0'); }).map(r => r.id);
+  }
   // Automatic backups (the phone app): is one due? freq: daily (not yet today), weekly (7 days on), monthly (not yet
   // this month), off (only when you tap). lastAt: the last backup (ISO); no backup yet: always due.
   const FREQS = ['daily', 'weekly', 'monthly', 'off'];
@@ -467,5 +497,5 @@
     return days >= 7;
   }
 
-  return { names, copiesToWrite, allCopies, isCopyName, planCount, pkce, oauth, endpoints, setBase, providers: { webdav, dropbox, gdrive, onedrive }, appdata, backupDue, FREQS };
+  return { names, copiesToWrite, allCopies, isCopyName, planCount, pkce, oauth, endpoints, setBase, providers: { webdav, dropbox, gdrive, onedrive }, appdata, backupDue, FREQS, fileCopyName, fileCopyId, filesToSend };
 });

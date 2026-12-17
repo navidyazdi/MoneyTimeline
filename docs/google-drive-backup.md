@@ -8,8 +8,9 @@ The Android app can back up the plan to the user's own Google Drive, the way Wha
   than the chosen interval. The app is a web page inside Android, so it can't back up while it is closed; the card
   says so.
 - **What is stored:** the latest plan, one copy per weekday (the last 7 days) and one per month (the last 12), in
-  Drive's hidden **app folder**. Only Money Timeline can open that folder; the user doesn't see it in Drive. A plan with
-  a password is uploaded encrypted, like every other backup.
+  Drive's hidden **app folder**, plus each receipt (Purchases) as its own file, sent once. Only Money Timeline can open
+  that folder; the user doesn't see it in Drive. With a password, the plan and the receipts are uploaded encrypted.
+  Receipts are never deleted from Drive by the app, because an older day's or month's copy may still need them.
 - **A new phone or a fresh install:** the welcome screen offers "Restore from Google Drive".
 
 Nothing goes through a server of ours: the phone talks to Google directly. There is no client ID or secret in the code.
@@ -23,20 +24,23 @@ email address people see), and the SHA-1 fingerprint of the release key (step 4:
 ## Which email address people see
 
 When someone signs in, Google's screen shows the app's name, and a click on it shows the **user support email**. Google
-only lets you pick the address of the Google account you are signed in with (or a Google group you manage) as the
-support email. So if you create the project with your personal Gmail account, that address is what people can see.
+lets you pick one of these as the support email:
 
-To show only `moneytimeline@navidyazdi.com`:
+- the address of the Google account you are signed in with, or
+- a **Google Group** that you manage, for example a group in Google Workspace or a free `googlegroups.com` group
+  (make it at [groups.google.com](https://groups.google.com) and add your account as owner; mail to the group reaches you).
 
-1. Make a separate Google account **with that address**: on [accounts.google.com/signup](https://accounts.google.com/signup)
-   choose **Use your existing email** (it may be under "Create account", "For my personal use"), type
-   `moneytimeline@navidyazdi.com` and confirm the code Google sends there. No Gmail address is made and your personal
-   account isn't linked to it.
-2. Do everything below **signed in with that account** (use a separate browser profile or a private window, so you
-   don't mix up the accounts).
+To show `moneytimeline@navidyazdi.com` and not your personal address, any of these works:
 
-The **developer contact email** (step 3) is only for messages from Google to you; people signing in never see it. The
-project owner's address isn't shown to them either.
+- That address is a Google Group you manage (for example in Google Workspace for `navidyazdi.com`): pick it.
+- Make a Google account **with that address**: on [accounts.google.com/signup](https://accounts.google.com/signup)
+  choose **Use your existing email** and confirm the code Google sends there (no Gmail address is made). Do the steps
+  below signed in with that account, or add it to the project (IAM, **Grant access**, role Owner) and pick it while
+  signed in with it.
+- Or pick a `googlegroups.com` group you made for the app.
+
+The **developer contact email** (step 3) is only for messages from Google to you: people signing in never see it.
+Neither do they see the project owner's address.
 
 ## 1. Make a Google Cloud project
 
@@ -56,7 +60,8 @@ Without this, a backup fails with *"The Google Drive API isn't turned on for thi
 Menu, **Google Auth Platform** (in older consoles: APIs & Services, **OAuth consent screen**). Click **Get started**.
 
 1. **App information:** App name `Money Timeline`, User support email `moneytimeline@navidyazdi.com`.
-   (The list only offers the address of the account you are signed in with: see "Which email address people see".)
+   (The list offers the signed-in account's address and the Google Groups you manage: see "Which email address
+   people see".)
 2. **Audience:** **External** (anyone with a Google account, not only your organisation).
 3. **Contact information:** `moneytimeline@navidyazdi.com`.
 4. Agree to the user data policy, then **Create**.

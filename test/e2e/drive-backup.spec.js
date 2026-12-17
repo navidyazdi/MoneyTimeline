@@ -67,15 +67,19 @@ async function fakeDrive(page, files) {
     if (u.pathname === '/drive/v3/about') return json(route, 200, { user: { displayName: 'Sam Example', emailAddress: EMAIL } });
     if (u.pathname === '/drive/v3/files' && m === 'GET') {
       expect(u.searchParams.get('spaces')).toBe('appDataFolder');
-      return json(route, 200, { files: Object.entries(drive.files).map(([name, f]) => ({ id: f.id, name, size: String(Buffer.byteLength(f.text)), modifiedTime: f.modifiedTime })) });
+      return json(route, 200, { files: Object.entries(drive.files).map(([name, f]) => ({ id: f.id, name, size: String(Buffer.byteLength(f.text)), modifiedTime: f.modifiedTime, appProperties: f.props })) });
     }
+    // a multipart body: the details (JSON) and the content
+    const parts = () => {
+      const body = req.postDataBuffer().toString('utf8'), boundary = req.headers()['content-type'].match(/boundary=(.+)$/)[1];
+      const p = body.split('--' + boundary);
+      return { meta: JSON.parse(p[1].split('\r\n\r\n')[1]), text: p[2].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '') };
+    };
     if (u.pathname === '/upload/drive/v3/files' && m === 'POST') {
-      const body = req.postData(), boundary = req.headers()['content-type'].match(/boundary=(.+)$/)[1];
-      const parts = body.split('--' + boundary);
-      const meta = JSON.parse(parts[1].split('\r\n\r\n')[1]), text = parts[2].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '');
+      const { meta, text } = parts();
       expect(meta.parents).toEqual(['appDataFolder']);
       const id = 'id' + (++drive.seq);
-      drive.files[meta.name] = { id, text, modifiedTime: new Date().toISOString() };
+      drive.files[meta.name] = { id, text, props: meta.appProperties, modifiedTime: new Date().toISOString() };
       drive.uploads.push(meta.name);
       return json(route, 200, { id });
     }
@@ -83,7 +87,8 @@ async function fakeDrive(page, files) {
     if (mm && m === 'PATCH') {
       const f = byId(mm[1]);
       if (!f) return json(route, 404, { error: { code: 404, message: 'File not found' } });
-      f.text = req.postData(); f.modifiedTime = new Date().toISOString();
+      if (u.searchParams.get('uploadType') === 'multipart') { const x = parts(); f.text = x.text; f.props = x.meta.appProperties; } else f.text = req.postData();
+      f.modifiedTime = new Date().toISOString();
       drive.uploads.push(Object.keys(drive.files).find(k => drive.files[k] === f));
       return json(route, 200, { id: f.id });
     }
@@ -137,8 +142,8 @@ test('sign in with Google, back up now: the plan goes to Drive’s app folder as
   // Back up now, later the same day: only the latest copy is replaced, in place
   drive.uploads.length = 0;
   await card.getByRole('button', { name: 'Back up now' }).click();
-  await expect(page.locator('#toast')).toContainText('Backed up to Google Drive.');
-  expect(drive.uploads).toEqual(['money-timeline-plan.json']);
+  await expect.poll(() => drive.uploads).toEqual(['money-timeline-plan.json']);
+  await expect(card.getByRole('button', { name: 'Back up now' })).toBeEnabled();
   expect(Object.keys(drive.files)).toHaveLength(3);
   // how often, said honestly; the setting is kept
   const freq = page.locator('#gd-freq');
@@ -355,3 +360,80 @@ test('with a password the backup in Drive is encrypted, and restoring it asks fo
   await expect(page.locator('#toast')).toContainText('Plan restored');
 });
 
+
+// 0.37.0: receipts (purchases) go to Drive too: each one its own file, sent once, and back with a restored plan
+const FILE_ID = 'rTEST000001';
+const RECEIPT = { id: FILE_ID, at: '2026-12-01T10:00:00.000Z', name: 'laptop.pdf', type: 'application/pdf', size: 9, data: Buffer.from('%PDF-1.4\n').toString('base64') };
+const PURCHASE = { id: 'p1', kind: 'once', dir: 'out', name: 'Laptop', amount: 900, month: ym(new Date()), purchase: { store: 'Computer shop', files: [FILE_ID] } };
+const fileDb = (page, what, rec) => page.evaluate(([what, rec]) => new Promise((res, rej) => {
+  const q = indexedDB.open('money-timeline-files', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('files', { keyPath: 'id' });
+  q.onsuccess = () => {
+    const tx = q.result.transaction('files', what === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('files');
+    const r = what === 'put' ? st.put(rec) : what === 'clear' ? st.clear() : st.get(rec);
+    tx.oncomplete = () => res(what === 'get' ? r.result || null : true); tx.onerror = () => rej(tx.error);
+  };
+}), [what, rec]);
+
+test('receipts go to Drive once each, next to the plan, and come back with a restored plan @phone', async ({ page }) => {
+  await usePhoneApp(page, { granted: true, conf: { email: EMAIL, freq: 'off', lastAt: new Date().toISOString(), lastSize: 900 } });
+  const drive = await fakeDrive(page);
+  await page.goto('/');
+  await fileDb(page, 'put', RECEIPT);
+  await openWithPlan(page, ITEMS.concat([PURCHASE]));
+  await page.goto('/#settings');
+  const card = page.locator('#driveCard');
+  await card.getByRole('button', { name: 'Back up now' }).click();
+  await expect(page.locator('#toast')).toContainText('Backed up to Google Drive.');
+  // the receipt as the app keeps it, labelled as not encrypted, sent before the plan copies
+  const f = drive.files['money-timeline-file-' + FILE_ID];
+  expect(JSON.parse(f.text)).toEqual(RECEIPT);
+  expect(f.props).toEqual({ enc: '0' });
+  expect(drive.uploads[0]).toBe('money-timeline-file-' + FILE_ID);
+  expect(JSON.parse(drive.files['money-timeline-plan.json'].text).items.find(i => i.id === 'p1').purchase.files).toEqual([FILE_ID]);
+  await expect(page.locator('#gdLast .gd-files')).toHaveText(/^1 receipt, \d+ KB$/);
+  // the next backup doesn't send it again
+  drive.uploads.length = 0;
+  await card.getByRole('button', { name: 'Back up now' }).click();
+  await expect.poll(() => drive.uploads).toEqual(['money-timeline-plan.json']);
+  await expect(card.getByRole('button', { name: 'Back up now' })).toBeEnabled();
+  // the receipt is gone from this phone (as on a new phone): restoring the plan brings it back
+  await fileDb(page, 'clear');
+  await page.reload();
+  await card.getByRole('button', { name: 'Restore' }).click();
+  const dlg = page.locator('#askDlg');
+  await dlg.getByRole('button', { name: 'Restore' }).click();
+  await dlg.getByRole('button', { name: 'Replace my plan' }).click();
+  await expect(page.locator('#toast')).toContainText('Your receipt is back too.');
+  expect(await fileDb(page, 'get', FILE_ID)).toEqual(RECEIPT);
+});
+
+test('with a password the receipt in Drive is encrypted too, and sent again when the password is set later @phone', async ({ page }) => {
+  const PW = 'vijf appels op de fiets';
+  await usePhoneApp(page, { granted: true, conf: { email: EMAIL, freq: 'off', lastAt: new Date().toISOString(), lastSize: 900 } });
+  const drive = await fakeDrive(page);
+  await page.goto('/');
+  await fileDb(page, 'put', RECEIPT);
+  await openWithPlan(page, ITEMS.concat([PURCHASE]));
+  await page.goto('/#settings');
+  const card = page.locator('#driveCard');
+  await card.getByRole('button', { name: 'Back up now' }).click();
+  await expect(page.locator('#toast')).toContainText('Backed up to Google Drive.');
+  expect(drive.files['money-timeline-file-' + FILE_ID].props).toEqual({ enc: '0' });
+  // a password now: the receipt on the phone is encrypted, and the next backup replaces the copy in Drive
+  await page.locator('#lk-new').fill(PW);
+  await page.locator('#lk-rep').fill(PW);
+  await page.locator('[data-action="lock-set"]').click();
+  await page.locator('#rcOk').check();
+  await page.locator('#askYes').click();
+  await expect(card.locator('.bk-note.ok')).toBeVisible();
+  await expect.poll(async () => (await fileDb(page, 'get', FILE_ID) || {}).encrypted).toBe(true);
+  drive.uploads.length = 0;
+  await card.getByRole('button', { name: 'Back up now' }).click();
+  await expect.poll(() => drive.uploads).toContain('money-timeline-plan.json');
+  expect(drive.uploads).toContain('money-timeline-file-' + FILE_ID);
+  const f = drive.files['money-timeline-file-' + FILE_ID];
+  expect(f.props).toEqual({ enc: '1' });
+  expect(JSON.parse(f.text).encrypted).toBe(true);
+  expect(f.text).not.toContain('laptop.pdf');
+});

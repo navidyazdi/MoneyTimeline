@@ -186,6 +186,19 @@ the last day (`settings.noDayOut`).
 `dir` (`"in"` or `"out"`), `amount`, `month`, `day`, `account` (`"current"`, `"savings"`, `"pot:<item id>"`, or from
 0.33 an account's id), `category` (money out only).
 
+A purchase is a `once` item with a `purchase` object. Everything in it is optional; plans without it load unchanged.
+
+| Field | Meaning |
+|---|---|
+| `store` | where it was bought: a shop or a website (one line, up to 80 characters) |
+| `notes` | free text, up to 1,000 characters (serial number, size, what was agreed) |
+| `warrantyUntil` | date (`YYYY-MM-DD`) the warranty ends. Shows in the agenda with a reminder 30 days before |
+| `returnBy` | last day to return it (`YYYY-MM-DD`). Shows in the agenda with a reminder 3 days before |
+| `files` | ids of the receipts (photos or PDFs), at most 20. The files themselves are not in the plan, see below |
+
+`src/engine.js`, `normPurchase()` cleans this when a plan is read: bad dates and ids are dropped, text is cut to size.
+The warranty and return reminders are not stored; the agenda makes them from these dates (`purchaseEvents()`).
+
 **`goal`** (savings goal)
 
 `target`, `deadline` (month), `have` (already saved), `monthly` (fixed amount per month instead of what's needed),
@@ -288,6 +301,30 @@ means added, a missing `a` removed. Paths:
 **The history holds copies of items.** Loading and clearing the demo used to leave a full copy of every demo item in
 the history, so it ended up in every backup. **Remove demo data** (Income & costs, Backup) and **Clear examples** take it
 out, and Restore from backup can leave it out.
+
+## Receipts (files)
+
+Receipts are kept apart from the plan, so the plan stays small and quick to save. Each file is one record:
+
+```json
+{ "id": "r…", "at": "2026-12-17T10:00:00.000Z", "name": "receipt.jpg", "type": "image/jpeg", "size": 81234, "data": "<base64>" }
+```
+
+`type` is `image/jpeg` (photos are made at most 1600 pixels on the long side) or `application/pdf` (up to 5 MB). An
+`id` is 6 to 64 letters, digits, `-` or `_`.
+
+With a password set, a stored record is encrypted with the plan's key (AES-256-GCM) and holds no name or type:
+`{ "id", "at", "encrypted": true, "v": 1, "iv", "data" }`. Inside `data` are 4 bytes giving the length of a small JSON
+header (`name`, `type`, `size`), then that header, then the file. Setting or removing the password re-encrypts every file.
+
+| Where | How |
+|---|---|
+| Browser | IndexedDB database `money-timeline-files`, store `files`, one record per id |
+| Docker app | one JSON file per record in `DATA_DIR/files/<id>.json` (`/api/files` lists them, `/api/files/<id>` reads, writes and deletes one) |
+| Backup file | a top-level `files` array with the plain records (inside the encrypted envelope when a password is set). Optional: big sets of receipts can be left out when you download a backup |
+| Cloud backup | receipts are not included yet |
+
+`src/app/files.js` is the code: `listFiles()` lists every record, `getRecord()` reads one, `putRecord()` writes one.
 
 ## Checking a backup by hand
 

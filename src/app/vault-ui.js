@@ -2,6 +2,7 @@
   import { APP, ICON } from './info.js';
   import { state } from './state.js';
   import { FS, HOST, MV, VAULT, flushSave, persistLocal } from './storage.js';
+  import { resealFiles } from './files.js';
   import { render } from './overview.js';
   import { clearEditPills } from './focus.js';
   import { closeSearch, flash } from './search.js';
@@ -252,6 +253,7 @@
       try { localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
       if (!prefs.lockMinutes) { prefs.lockMinutes = 15; savePrefs(); }
       await bkReseal();
+      await resealFiles(VAULT.key);   // the receipts too
       state.nextLabel = 'Encrypted the plan with a password';
       persistLocal();
       clearTimeout(FS.timer); FS.timer = null; await flushSave();   // the encrypted plan is stored before the old copies can go
@@ -278,6 +280,7 @@
         if (!y) return;
         for (const tg of localTargets()) { try { tg.sec = await bkSecrets(tg); tg.sealed = null; } catch (e) { /* stays */ } }
         bkSave();
+        await resealFiles(null);   // the receipts readable again, while the key is still here
         VAULT.on = false; VAULT.key = null; VAULT.slots = null; VAULT.weak = false;
         state.nextLabel = 'Turned off encryption';
         FS.rev++; persistLocal();

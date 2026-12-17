@@ -28,7 +28,9 @@
     askedPersist = true;
     navigator.storage.persist().catch(() => { /* fine: it stays best effort */ });
   }
-  const typeOf = name => name.endsWith('.csv') ? 'text/csv' : name.endsWith('.html') ? 'text/html' : 'application/json';
+  const typeOf = name => name.endsWith('.csv') ? 'text/csv' : name.endsWith('.html') ? 'text/html' : name.endsWith('.pdf') ? 'application/pdf' : /\.jpe?g$/.test(name) ? 'image/jpeg' : 'application/json';
+  // a receipt (a Blob) goes to the share sheet as it is; Capacitor's Filesystem takes it in base64
+  const blobB64 = blob => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
   window.MoneyTimelineHost = {
     name: 'this phone',
     about: 'this phone’s own storage; nothing is sent anywhere. Download a backup now and then: if you remove the app, the plan goes with it',
@@ -51,7 +53,7 @@
     async download(filename, data) {
       const P = native ? window.Capacitor.Plugins : null;
       if (P && P.Filesystem && P.Share) {
-        const f = await P.Filesystem.writeFile({ path: filename, data, directory: 'CACHE', encoding: 'utf8' });
+        const f = data instanceof Blob ? await P.Filesystem.writeFile({ path: filename, data: await blobB64(data), directory: 'CACHE' }) : await P.Filesystem.writeFile({ path: filename, data, directory: 'CACHE', encoding: 'utf8' });
         try { await P.Share.share({ title: filename, files: [f.uri] }); } catch (e) { return false; }   // closed without choosing: nothing to say
         return true;
       }
@@ -60,7 +62,7 @@
         try { await navigator.share({ files: [file], title: filename }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
       }
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], { type: typeOf(filename) }));
+      a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: typeOf(filename) }));
       a.download = filename; document.body.appendChild(a); a.click(); a.remove();
       return true;
     },

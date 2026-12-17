@@ -1,15 +1,19 @@
   import { $, html, onAction, raw } from './core.js';
   import { state } from './state.js';
   import { FS, VAULT, planPayload } from './storage.js';
+  import { getRecord } from './files.js';
   import { whenText } from './editor.js';
   import { ask, restoreData, toast } from './actions.js';
+  import { fileRefs, restoreReceipts } from './purchases.js';
   import { LOCK_ICON } from './vault-ui.js';
   import { MC, backupText, copyLabel } from './cloud-ui.js';
   /* ---------- Google Drive backup in the Android app, like WhatsApp's chat backup ---------- */
   // The phone signs in with its Google account (mobile/android: GoogleDrivePlugin) and hands out short-lived tokens
   // for Drive's hidden app folder; this part does the Drive calls (MTCloud.appdata) and the Settings card.
   // A backup is exactly what the cloud backup sends (backupText): encrypted when your plan is. It holds the latest
-  // copy plus one per weekday and one per month. Automatic backups run when the app opens or goes to the background
+  // copy plus one per weekday and one per month. Receipts (purchases) go next to them, one Drive file each, as the
+  // record files.js keeps (encrypted with the plan's key when there is a password); each is sent once, before the
+  // plan copies that refer to it. Receipts are never deleted from Drive: an older day's or month's copy may need them. Automatic backups run when the app opens or goes to the background
   // and the last one is older than you chose: a page can't run while the app is closed, and the card says so.
   // What is kept on the phone (localStorage): the account's email, how often, and the last backup. No token is stored.
   const GD_KEY = 'money-timeline-gdrive';
@@ -65,7 +69,7 @@
       GD.token = r.accessToken; GD.tokenAt = Date.now();
       const who = await MC.appdata.account(gdCtx());
       const same = !!gdConf.email && who.email === gdConf.email;
-      if (!same) { gdConf.wrote = null; gdConf.lastAt = ''; gdConf.lastSize = 0; }   // another account: its own backups
+      if (!same) { gdConf.wrote = null; gdConf.lastAt = ''; gdConf.lastSize = 0; gdConf.lastFiles = 0; gdConf.lastFilesSize = 0; }   // another account: its own backups
       gdConf.email = who.email; gdConf.name = who.name; gdConf.again = false; gdConf.lastError = ''; gdConf.lastTry = '';
       GD.cfg = { ids: {} }; GD.listed = false;
       gdSave();
@@ -90,16 +94,49 @@
     const now = new Date();
     try {
       const text = await backupText();
-      if (!GD.listed) await gdList();
+      const remote = await gdList();
+      const rc = await gdSendReceipts(remote);   // first the receipts, so no plan copy refers to one that isn't there
       const w = MC.copiesToWrite(gdConf.wrote, now);
       let size = 0;
       for (const n of w.names) size = (await MC.appdata.put(GD.cfg, n, text, gdCtx())).size;
-      Object.assign(gdConf, { lastAt: now.toISOString(), lastSize: size, wrote: w.wrote, lastError: '', lastTry: '', again: false, lastCount: gdPlanCount() });
+      Object.assign(gdConf, { lastAt: now.toISOString(), lastSize: size, lastFiles: rc.count, lastFilesSize: rc.size, wrote: w.wrote, lastError: '', lastTry: '', again: false, lastCount: gdPlanCount() });
       return true;
     } catch (e) {
       Object.assign(gdConf, { lastError: gdExplain(e), lastTry: now.toISOString(), again: GD_AGAIN.includes(e && e.code) });
       return false;
     } finally { GD.running = false; gdSave(); renderDriveCard(); }
+  }
+  // the receipts your plan refers to (main plan and scenarios) that Drive doesn't have yet, or has with another
+  // encryption; returns how many receipts and how many bytes the backup holds for this plan
+  async function gdSendReceipts(remote) {
+    const local = [];
+    for (const id of fileRefs()) { const rec = await getRecord(id); if (rec) local.push({ id, encrypted: rec.encrypted === true, rec }); }
+    const sizes = new Map(remote.filter(f => MC.fileCopyId(f.name)).map(f => [MC.fileCopyId(f.name), f.size]));
+    const send = new Set(MC.filesToSend(local, remote));
+    for (const r of local) {
+      if (!send.has(r.id)) continue;
+      const body = new Blob([JSON.stringify(r.rec)], { type: 'application/json' });
+      const put = await MC.appdata.put(GD.cfg, MC.fileCopyName(r.id), body, gdCtx(), { props: { enc: r.encrypted ? '1' : '0' } });
+      sizes.set(r.id, put.size);
+    }
+    return { count: local.length, size: local.reduce((n, r) => n + (sizes.get(r.id) || 0), 0) };
+  }
+  // after a restore: the receipts the plan now refers to that aren't on this phone come back from Drive
+  async function gdRestoreReceipts() {
+    const missing = [];
+    for (const id of fileRefs()) { if (!(await getRecord(id))) missing.push(id); }
+    if (!missing.length) return;
+    try {
+      await gdList();
+      const recs = [];
+      for (const id of missing) {
+        if (!GD.cfg.ids[MC.fileCopyName(id)]) continue;   // never sent (it wasn't on the phone that backed up)
+        let rec = null;
+        try { rec = JSON.parse((await MC.appdata.get(GD.cfg, MC.fileCopyName(id), gdCtx())) || 'null'); } catch (e) { rec = null; }
+        if (rec && rec.id === id) recs.push(rec);
+      }
+      await restoreReceipts(recs);
+    } catch (e) { toast('Your plan is back, but its receipts couldn’t be read: ' + gdExplain(e)); }
   }
   // automatic: when the app opens or goes to the background and the last backup is older than you chose
   function driveAuto() {
@@ -144,7 +181,8 @@
     if (!text) { toast('That copy isn’t there any more.'); return; }
     let d = null;
     try { d = JSON.parse(text); } catch (e) { d = null; }
-    restoreData(d, 'Google Drive');
+    await restoreData(d, 'Google Drive');
+    await gdRestoreReceipts();
   }
   // after signing in: a backup that is there already can come back; otherwise the first backup goes out now
   async function gdAfterSignIn() {
@@ -160,6 +198,7 @@
         let d = null;
         try { d = JSON.parse(text || ''); } catch (e) { d = null; }
         await restoreData(d, 'Google Drive');
+        await gdRestoreReceipts();
       }
       return;
     }
@@ -171,7 +210,7 @@
     const P = gdPlugin();
     try { if (P) await P.signOut({ email: gdConf.email || '', token: GD.token || '' }); } catch (e) { /* removed on this phone all the same */ }
     GD.token = ''; GD.tokenAt = 0; GD.cfg = { ids: {} }; GD.listed = false;
-    ['email', 'name', 'lastAt', 'lastSize', 'wrote', 'lastError', 'lastTry', 'again', 'lastCount'].forEach(k => { delete gdConf[k]; });
+    ['email', 'name', 'lastAt', 'lastSize', 'lastFiles', 'lastFilesSize', 'wrote', 'lastError', 'lastTry', 'again', 'lastCount'].forEach(k => { delete gdConf[k]; });
     gdSave(); renderDriveCard();
     toast('Signed out. Backups to Google Drive have stopped.');
   }
@@ -186,7 +225,8 @@
     if (!DRIVE) return;
     const body = $('#driveBody'), signedIn = !!gdConf.email;
     const busy = GD.running || !!GD.busy;
-    const last = gdConf.lastAt ? html`${whenText(gdConf.lastAt)} · ${gdSize(gdConf.lastSize || 0)}` : 'Not backed up yet';
+    const files = gdConf.lastAt && gdConf.lastFiles ? html`<span class="gd-files">${gdConf.lastFiles === 1 ? `1 receipt, ${gdSize(gdConf.lastFilesSize || 0)}` : `${gdConf.lastFiles} receipts, ${gdSize(gdConf.lastFilesSize || 0)}`}</span>` : '';
+    const last = gdConf.lastAt ? html`${whenText(gdConf.lastAt)} · ${gdSize(gdConf.lastSize || 0)}${files}` : 'Not backed up yet';
     const status = GD.running ? html`<span class="bk-st"><i></i>Backing up…</span>` : gdConf.lastError ? html`<span class="bk-st err"><i></i>${gdConf.lastError}</span>` : '';
     body.innerHTML = !signedIn ? html`
       <div class="gd-intro"><span class="bk-ico gd-ico" style="--c:var(--s3)">${GD_ICON}</span><p>Sign in with your Google account to back up your plan to your Google Drive. If you lose your phone or reinstall the app, you get your plan back from there.</p></div>
@@ -201,7 +241,7 @@
       <div class="ag-actions">${gdConf.again ? html`<button type="button" class="btn primary" data-action="gd-signin"${busy ? ' disabled' : ''}>Sign in again</button>` : ''}<button type="button" class="btn${gdConf.again ? '' : ' primary'}" data-action="gd-backup"${busy ? ' disabled' : ''}>${GD.running ? 'Backing up…' : 'Back up now'}</button><button type="button" class="btn" data-action="gd-restore"${busy ? ' disabled' : ''}>Restore</button></div>
       <div class="prefs set-grid"><label class="field" for="gd-freq"><span>Back up to Google Drive</span><select id="gd-freq">${GD_FREQS.map(([v, l]) => html`<option value="${v}"${gdConf.freq === v ? ' selected' : ''}>${l}</option>`)}</select><small>Automatic backups happen when you open or leave the app and the last one is older than this. The app can’t back up while it is closed.</small></label></div>
       ${!VAULT.on ? html`<div class="bk-note"><p><b>Your backups aren’t encrypted.</b> Turn on encryption, so nobody who gets into your Google account can read your numbers.</p><button type="button" class="btn small" data-action="go-encrypt">Encrypt my plan</button></div>` : html`<div class="bk-note ok"><p>${LOCK_ICON} Backups are encrypted with your password, like your plan.</p></div>`}
-      <p class="lock-note">Google Drive keeps your latest plan, plus one copy per weekday and one per month, in a hidden folder that only Money Timeline can open. It counts toward your Google storage.</p>
+      <p class="lock-note">Google Drive keeps your latest plan, plus one copy per weekday and one per month, and your receipts, in a hidden folder that only Money Timeline can open. It counts toward your Google storage.</p>
       <div class="ag-actions"><button type="button" class="btn ghost" data-action="gd-signout"${busy ? ' disabled' : ''}>Sign out</button></div>`;
   }
   onAction('gd-signin', async () => {

@@ -16,6 +16,7 @@
   import { clampChangelog, renderAbout, selfCheck } from './about.js';
   import { renderAgendaCard } from './agenda.js';
   import { NL_TEMPLATES, closeDialog, dlg, editing, openCopy, openDialog, readForm, updateWhen } from './dialog.js';
+  import { askDeletePurchase, backupReceipts, receiptsSaved, restoreReceipts } from './purchases.js';
   import { demoDlg, loadDemo, openDemoWizard } from './demos.js';
   import { NOTE, openNotes, renderNoteCount, renderUserBanners, saveBanners } from './notes.js';
   import { renderDashboards } from './dashboards.js';
@@ -157,9 +158,10 @@
     $('#exportText').value = data;
   }
   // a backup file: encrypted with your password when the plan is
-  async function backupJSON() {
+  // extra: more to put in it, such as the receipts ({ files: [...] }, see purchases.js)
+  async function backupJSON(extra) {
     const at = new Date().toISOString();
-    return JSON.stringify(await sealed(Object.assign(planPayload(), { exportedAt: at, fileId: FS.fileId }), FS.savedAt || at), null, VAULT.on ? 0 : 2);
+    return JSON.stringify(await sealed(Object.assign(planPayload(), extra || {}, { exportedAt: at, fileId: FS.fileId }), FS.savedAt || at), null, VAULT.on ? 0 : 2);
   }
   function ledgerCSV(c) {
     const q = s => { s = String(s); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -313,7 +315,7 @@
   onAction('nl-add', (btn) => { $('#nlMenu').hidden = true; $('#nlBtn').setAttribute('aria-expanded', 'false'); openDialog('expense', Object.assign({}, NL_TEMPLATES[btn.dataset.t])); });
   onAction('edit', (btn) => { openEdit(btn.dataset.id); });
   onAction('copy', (btn) => { openCopy(btn.dataset.id); });
-  onAction('del', (btn) => { const id = btn.dataset.id; const it = state.items.find(x => x.id === id); arm(btn, 'Delete', () => removeItem(id), { title: `Delete \u201c${(it && it.name) || 'this item'}\u201d?`, body: 'This will remove it from your plan. You can undo it later under Change history. To leave it out only for now, switch it off with \u201cIn plan\u201d instead.' }); });
+  onAction('del', (btn) => { const id = btn.dataset.id; const it = state.items.find(x => x.id === id); if (it && E.isPurchase(it) && (it.purchase.files || []).length) { askDeletePurchase(it); return; } arm(btn, 'Delete', () => removeItem(id), { title: `Delete \u201c${(it && it.name) || 'this item'}\u201d?`, body: 'This will remove it from your plan. You can undo it later under Change history. To leave it out only for now, switch it off with \u201cIn plan\u201d instead.' }); });
   onAction('month-prev', () => { if (state.sel > 0) selectMonth(state.sel - 1); });
   onAction('month-next', () => { if (state.c && state.sel < state.c.H - 1) selectMonth(state.sel + 1); });
   onAction('sel-month', (btn) => { selectMonth(+btn.dataset.i); });
@@ -405,7 +407,7 @@
   onAction('explain-help', () => { ask({ title: 'Where does a number come from?', body: raw('<p>Double-click a number (on a touch screen: tap it twice) to open its breakdown: every step behind it, from the balance it starts with to each payment, with the amount of each step and the balance after it.</p><p>Each breakdown has its own name, like “End-of-month total balance breakdown” or “Money out breakdown”. Money with no date at all is listed at the bottom: it isn’t counted in any month until you give it a date.</p><p>The numbers you can explain get a dotted line when the mouse is over them. In the window, click a step to see its own breakdown; Back and Forward move between the ones you opened.</p>'), cancel: false }); });
   onAction('load-demo', () => { if (demoDlg.open) demoDlg.close(); loadDemo(window.MTDemo.plan(new Date()), 'the demo family'); });
   onAction('demo-wizard', () => { openDemoWizard(); });
-  onAction('export-json', () => { backupJSON().then(t => offerFile(fileName('money-timeline-backup', 'json'), t, 'backup')); });
+  onAction('export-json', () => { backupReceipts().then(extra => backupJSON(extra)).then(t => offerFile(fileName('money-timeline-backup', 'json'), t, 'backup')); });
   onAction('export-csv', () => { if (state.c) offerFile(fileName('money-timeline-month-by-month', 'csv'), ledgerCSV(state.c), 'spreadsheet data'); });
   onAction('import-json', () => { $('#importFile').click(); });
   onAction('reset-all', (btn) => {
@@ -486,8 +488,11 @@
     const fromNote = !editing.id && NOTE.forItem;
     closeDialog();
     if (fromNote) { updatePlan({ notes: state.notes.filter(n => n.id !== fromNote.id) }); renderNoteCount(); }
+    // the list it is in shows next (a purchase saved from anywhere but the One-time list: Purchases); set before the
+    // redraw, so Income & costs already shows it (it used to change only on the next redraw)
+    if (kind !== 'event') state.kindTab = item.purchase && state.kindTab !== 'once' ? 'purchases' : kind;
     upsertItem(item);
-    if (kind !== 'event') state.kindTab = kind;
+    receiptsSaved();
     toast(`Saved “${item.name}”.`);
   });
   $('#importFile').addEventListener('change', async ev => {
@@ -521,6 +526,7 @@
     state.nextLabel = noDemo ? 'Restored a backup, without the demo data' : 'Restored a backup';
     applyPayload(noDemo ? demo.plan : Object.assign({}, p.raw, { settings: p.settings, items: p.items }));
     render(); persistLocal(); toast(noDemo ? 'Plan restored, without the demo data.' : 'Plan restored.');
+    restoreReceipts(p.raw.files);   // a backup with receipts in it
   }
 
   // the demo's bank rules have no id: they are recognized by comparing with the demo plan itself

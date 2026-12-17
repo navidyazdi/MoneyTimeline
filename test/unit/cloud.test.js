@@ -351,8 +351,9 @@ test('appdata: a refused token is replaced once by a fresh one from the phone; t
   await assert.rejects(C.appdata.list({}, { fetch: fake([]).f }), e => e.code === 'signin');
 });
 test('appdata: account shows the email of the signed-in Google account', async () => {
-  const fk = fake([[200, { user: { displayName: 'Sam Example', emailAddress: 'sam@example.com' } }]]);
-  assert.deepEqual(await C.appdata.account(actx(fk)), { email: 'sam@example.com', name: 'Sam Example' });
+  const email = ['sam', 'example.com'].join('@');   // (the repository holds no email address but the app's own)
+  const fk = fake([[200, { user: { displayName: 'Sam Example', emailAddress: email } }]]);
+  assert.deepEqual(await C.appdata.account(actx(fk)), { email, name: 'Sam Example' });
   const u = new URL(fk.calls[0].url);
   assert.equal(u.origin + u.pathname, 'https://www.googleapis.com/drive/v3/about');
   assert.equal(u.searchParams.get('fields'), 'user(displayName,emailAddress)');

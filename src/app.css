@@ -2103,7 +2103,9 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
 
 /* ---------- right to left (Persian): arrows point the way you read, charts keep running left to right ---------- */
 [dir="rtl"] svg:has(> path:is([d="M9 6l6 6-6 6"], [d="M14.5 6l-6 6 6 6"], [d="M9.5 6l6 6-6 6"], [d="M15 5l-7 7 7 7"], [d="M9 5l7 7-7 7"])) { transform: scaleX(-1); }
-[dir="rtl"] .cf-svg { direction: ltr; }
+[dir="rtl"] .cf-svg, [dir="rtl"] .chart svg { direction: ltr; }   /* .chart: labels at the end of a line sat on the line */
+/* an amount you type reads left to right, so a minus stays in front of it (−2,800, not 2,800−); still on the right */
+[dir="rtl"] input[data-fmt="money"], [dir="rtl"] input[inputmode="decimal"] { direction: ltr; text-align: end; }
 [dir="rtl"] .price-arrow { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] .mc-group details summary .nm::before { margin: 0 2px 2px 9px; }
 
@@ -2180,7 +2182,8 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
 .ml-sum.sub { padding-block: 7px; padding-inline-start: 30px; border-top: 0; font-size: 13px; color: var(--ink-2); }
 .ml-sum.sub .a { font-weight: 550; }
 .mc-bal.sub { padding-inline-start: 14px; font-size: 12.5px; color: var(--ink-2); }
-.acct-list { display: flex; flex-wrap: wrap; gap: 2px 0; }
+/* inline, not flex: in a flex row the spaces around the dots between the accounts were lost (Joint −€2,800·Savings) */
+.acct-list { display: block; }
 .acct-item { white-space: nowrap; }
 /* ---------- month in review (review.js): the card on Overview and the window ---------- */
 .rv-card { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding-block: 16px; padding-inline: 18px 48px; border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, var(--accent-wash) 70%, var(--surface)), var(--surface) 70%); animation: view-in var(--t-slow) var(--ease); }
@@ -2206,6 +2209,9 @@ dialog.rv-dlg { width: min(760px, calc(100vw - 32px)); }
 .rv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rv-head .sub { margin-top: 2px; }
 .rv-nav { display: flex; gap: 6px; flex: none; }
+.rv-dlg .rv-tour { margin-inline-end: auto; }
+.bal-each { cursor: pointer; gap: 5px; }
+.bal-each input { margin: 0; width: 14px; height: 14px; accent-color: var(--accent); }
 .rv-nav .icon-btn:disabled { opacity: .35; cursor: default; }
 .rv-body { display: grid; gap: 18px; min-width: 0; }
 .rv-verdict { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: 14px; line-height: 1.45; }

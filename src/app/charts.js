@@ -1,16 +1,19 @@
-  import { $, $$, balanceAt, dLabel, daysIn, html, isoOf, mIdx, mLong, mShort, niceDomain, occurrences, raw, uname } from './core.js';
+  import { $, $$, balanceAt, balanceLines, dLabel, daysIn, hasEachAccount, html, isoOf, mIdx, mLong, mShort, niceDomain, occurrences, raw, uname } from './core.js';
   import { EV_TYPES, FLOW, SLOTS, chip, impBadge } from './info.js';
   import { compact, money, runningFor, signed, state } from './state.js';
   import { planName } from './storage.js';
   import { balanceOnIso, rangeText } from './agenda.js';
   import { selectMonth } from './actions.js';
+  import { prefs, savePrefs } from './prefs.js';
   /* ---------- chart helpers ---------- */
   function labelStep(pxPerMonth) {
     for (const s of [1, 2, 3, 6, 12]) if (s * pxPerMonth >= 50) return s;
     return 12;
   }
+  // a dashed line's key is dashed too
+  const keyBg = s => s.dash ? `repeating-linear-gradient(90deg, ${s.color} 0 4px, transparent 4px 6.5px)` : s.color;
   function legendHtml(items) {
-    return items.map(s => html`<span class="key"><i class="${s.line ? 'ln' : 'sw'}" style="background:${s.color}"></i>${s.label}</span>`);
+    return items.map(s => html`<span class="key"><i class="${s.line ? 'ln' : 'sw'}" style="background:${keyBg(s)}"></i>${s.own ? uname(s.label) : s.label}</span>`);
   }
   const tipEl = $('#tip');
   export function showTip(markup, x, y) {
@@ -33,19 +36,23 @@
     return `M${x},${yBase}V${yEnd - r}Q${x},${yEnd} ${x + r},${yEnd}H${x1 - r}Q${x1},${yEnd} ${x1},${yEnd - r}V${yBase}Z`;
   }
   function pointLabel(c, p) { return p === 0 ? `Start of ${mLong(c.S)}` : `End of ${mLong(c.S + p - 1)}`; }
+  // about how wide an axis label is at 11px (no layout needed): digits and Latin letters about 6px, a bit more for Persian
+  const axisLabelWidth = s => Array.from(String(s)).reduce((a, ch) => a + (/[\u0600-\u06ff]/.test(ch) ? 6.6 : ch === ' ' ? 3 : 6.2), 0);
   function xAxisPoints(c, xOf, pxPer, y) {
     const step = labelStep(pxPer);
     const out = []; let lastX = -1e9;
     const startX = xOf(0);
     out.push(html`<text x="${startX}" y="${y}" text-anchor="start">Start</text>`);
     lastX = startX + 26;
+    // a month's name can be long (Persian: ژانویه 2028): labels keep about their width apart (they ran together)
+    let lastW = 0;
     for (let p = 1; p <= c.H; p++) {
       const mi = c.S + p - 1;
       if ((mi % 12) % step !== 0) continue;
-      const x = xOf(p);
-      if (x - lastX < 34) continue;
-      out.push(html`<text x="${x}" y="${y}" text-anchor="middle">${mShort(mi)}</text>`);
-      lastX = x;
+      const x = xOf(p), label = mShort(mi), w = axisLabelWidth(label);
+      if (x - lastX < Math.max(34, (w + lastW) / 2 + 8)) continue;
+      out.push(html`<text x="${x}" y="${y}" text-anchor="middle">${label}</text>`);
+      lastX = x; lastW = w;
     }
     return out;
   }
@@ -57,15 +64,15 @@
     const m = { l: 58, r: 74, t: 16, b: 28 };
     const pw = W - m.l - m.r, ph = Hh - m.t - m.b;
     const pts = (open, arr) => [open].concat(arr);
-    const series = [
-      { key: 'total', label: 'Total', color: 'var(--s1)', vals: pts(c.openTotal, c.total), line: true },
-      { key: 'current', label: 'Current account', color: 'var(--s2)', vals: pts(c.openCur, c.current), line: true },
-      { key: 'savings', label: 'Savings', color: 'var(--s3)', vals: pts(c.openSav, c.savings), line: true },
-    ].concat(c.pots.length ? [{ key: 'pots', label: 'Budget pots', color: 'var(--s4)', vals: pts(c.openPots, c.potTotal), line: true }] : []);
+    // several accounts (0.34): "Each account" draws every account of a kind that has more than one as its own line
+    const canEach = hasEachAccount(c), each = canEach && !!prefs.balEach;
+    const series = [{ key: 'total', label: 'Total', color: 'var(--s1)', vals: pts(c.openTotal, c.total), line: true }]
+      .concat(balanceLines(c, each).map(l => Object.assign(l, { color: l.type === 'savings' ? 'var(--s3)' : 'var(--s2)', line: true })))
+      .concat(c.pots.length ? [{ key: 'pots', label: 'Budget pots', color: 'var(--s4)', vals: pts(c.openPots, c.potTotal), line: true }] : []);
     // another plan to compare with: its total, month by month, on the same axis
     const c2 = state.c2;
     const cmp = c2 ? series[0].vals.map((_, p) => { const mi2 = c.S + p - 1, j = mi2 - c2.S; if (p === 0) return c2.S === c.S ? c2.openTotal : null; return j >= 0 && j < c2.H ? c2.total[j] : null; }) : null;
-    $('#balLegend').innerHTML = html`${legendHtml(series)}${cmp ? legendHtml([{ label: 'Total in ' + planName(state.compareWith), color: 'var(--s5)', line: true }]) : ''}${c.buffer > 0 ? html`<span class="key"><i class="sw" style="background:var(--warn-wash);border:1px solid var(--warn)"></i>Below your ${money(c.buffer)} buffer</span>` : ''}`;
+    $('#balLegend').innerHTML = html`${legendHtml(series)}${canEach ? html`<label class="key bal-each" for="balEach"><input type="checkbox" id="balEach"${each ? raw(' checked') : ''}>Each account</label>` : ''}${cmp ? legendHtml([{ label: 'Total in ' + planName(state.compareWith), color: 'var(--s5)', line: true }]) : ''}${c.buffer > 0 ? html`<span class="key"><i class="sw" style="background:var(--warn-wash);border:1px solid var(--warn)"></i>Below your ${money(c.buffer)} buffer</span>` : ''}`;
     let lo = 0, hi = 0;
     series.forEach(s => s.vals.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
     if (cmp) cmp.forEach(v => { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
@@ -96,7 +103,7 @@
     for (let k = series.length - 1; k >= 0; k--) {
       const s = series[k];
       const p = s.vals.map((v, i) => [xOf(i), yOf(v)]);
-      g.push(html`<path d="${linePath(p)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+      g.push(html`<path d="${linePath(p)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.dash ? raw(` stroke-dasharray="${s.dash}"`) : ''}/>`);
     }
     if (cmp) {
       let seg = [];
@@ -113,7 +120,8 @@
       g.push(html`<text x="${lx}" y="${ly}" text-anchor="middle" class="lbl-strong">Low ${compact(tot.vals[lp])}</text>`);
     }
     const placed = [];
-    [0, 2, 1].forEach(k => {
+    // the total first, then savings before the current account (it is usually the higher line)
+    series.map((s, k) => k).filter(k => series[k].key !== 'pots').sort((a, b) => (a === 0 ? -1 : b === 0 ? 1 : (series[a].type === 'savings' ? 0 : 1) - (series[b].type === 'savings' ? 0 : 1) || a - b)).forEach(k => {
       const s = series[k], v = s.vals[n], y = yOf(v);
       if (placed.some(py => Math.abs(py - y) < 13)) return;
       placed.push(y);
@@ -137,7 +145,7 @@
       g.push(html`<path class="evm" data-k="${k}" d="M${x.toFixed(1)},${y - 7}L${(x + 7).toFixed(1)},${y}L${x.toFixed(1)},${y + 7}L${(x - 7).toFixed(1)},${y}Z" fill="${t.color}" ${o.item.tentative ? raw('fill-opacity="0.5" ') : ''}stroke="var(--surface)" stroke-width="1.5"/>`);
     });
     if (evOcc.length) $('#balLegend').insertAdjacentHTML('beforeend', raw('<span class="key"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0.5L11.5 6L6 11.5L0.5 6Z" fill="var(--ink-2)"/></svg>Agenda</span>'));
-    el.innerHTML = html`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Projected balance: total, current account and savings by month">${g}</svg>`;
+    el.innerHTML = html`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${each ? 'Projected balance: total and each account by month' : 'Projected balance: total, current account and savings by month'}">${g}</svg>`;
 
     const hit = $('#balHit', el), xh = $('#balXh', el), dots = $('#balDots', el);
     const svg = el.querySelector('svg');
@@ -154,7 +162,7 @@
       let note = '';
       if (tv < 0) note = chip('crit', 'Below zero');
       else if (c.buffer > 0 && tv < c.buffer) note = chip('warn', 'Below your safety buffer');
-      showTip(html`<h4>${pointLabel(c, p)}</h4>${series.map(s => tipRow(s.color, money(s.vals[p]), s.label))}${cmp && cmp[p] != null ? html`<div class="sep"></div>${tipRow('var(--s5)', money(cmp[p]), 'Total in ' + planName(state.compareWith))}<div class="tr"><i></i><b>${signed(tot.vals[p] - cmp[p])}</b><span>Difference</span></div>` : ''}${note ? html`<div class="note">${note}</div>` : ''}`, cx, cy);
+      showTip(html`<h4>${pointLabel(c, p)}</h4>${series.map(s => tipRow(keyBg(s), money(s.vals[p]), s.own ? uname(s.label) : s.label))}${cmp && cmp[p] != null ? html`<div class="sep"></div>${tipRow('var(--s5)', money(cmp[p]), 'Total in ' + planName(state.compareWith))}<div class="tr"><i></i><b>${signed(tot.vals[p] - cmp[p])}</b><span>Difference</span></div>` : ''}${note ? html`<div class="note">${note}</div>` : ''}`, cx, cy);
     };
     hit.addEventListener('pointermove', ev => show(at(ev), ev.clientX, ev.clientY));
     hit.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); dots.innerHTML = ''; hideTip(); });
@@ -168,6 +176,13 @@
       mk.addEventListener('click', () => { state.selDay = +o.start.slice(8); selectMonth(mIdx(o.start.slice(0, 7)) - c.S); });
     });
   }
+
+  document.addEventListener('change', ev => {
+    if (ev.target.id !== 'balEach') return;
+    prefs.balEach = ev.target.checked; savePrefs();
+    if (state.c) renderBalanceChart(state.c);
+    const box = $('#balEach'); if (box) box.focus();
+  });
 
   /* ---------- in/out chart ---------- */
   export function renderFlowChart(c) {

@@ -27,7 +27,9 @@
   const flipDigit = c => html`<i class="fd" data-d="${c}" data-p="${c}"><span>${c}</span></i>`;
   const flipUnit = ([u, v]) => html`<span class="cd-u" data-u="${u}" aria-hidden="true"><b>${flipDigit(v[0])}${flipDigit(v[1])}</b><small>${u}</small></span>`;
   // the time for screen readers: it changes once a minute
-  const cdSpoken = ms => { const [d, h, m] = clockUnits(ms).map(x => +x[1]); return [d + ' ' + (d === 1 ? 'day' : 'days'), h + ' ' + (h === 1 ? 'hour' : 'hours'), m + ' ' + (m === 1 ? 'minute' : 'minutes')].join(' '); };
+  // (in your language: the whole line didn't match the dictionary, so it stayed English, found 2026-12-17)
+  const cdUnit = (n, one, many) => n === 1 ? MTI18n.t(one) : MTI18n.t(many).replace('{}', n);
+  const cdSpoken = ms => { const [d, h, m] = clockUnits(ms).map(x => +x[1]); return [cdUnit(d, '1 day', '{} days'), cdUnit(h, '1 hour', '{} hours'), cdUnit(m, '1 minute', '{} minutes')].join(' '); };
   export function renderCountdown() {
     const card = $('#countdownCard');
     if (!card) return;
@@ -388,7 +390,7 @@
     return join([
       html`<label class="field wide" for="ck-date"><span>Your balances on the morning of</span>${pickBtnHtml('ck-date', 'ck-date', iso, 'date', {})}<small${iso < todayIso() ? raw(' class="warn-text"') : ''}>${iso < todayIso() ? 'This is before today, so your plan will start in the past and soon ask for a check-in again. Normally you check in with today’s date and the balances you see in your banking app today.' : 'Normally today: enter the balances you see in your banking app now.'}</small></label>`,
       // with your own accounts (0.33): one field per account
-      CFG.accounts ? CFG.accounts.map(a => fInputCk('ck-acct-' + a.id, a.name, p ? p.accts[a.id] : a.opening, hint(p && p.accts[a.id]), true, p ? p.accts[a.id] : null)) : [
+      CFG.accounts ? CFG.accounts.map(a => fInputCk('ck-acct-' + a.id, uname(a.name), p ? p.accts[a.id] : a.opening, hint(p && p.accts[a.id]), true, p ? p.accts[a.id] : null)) : [
         fInputCk('ck-cur', 'Current account', p ? p.cur : CFG.openingCurrent, hint(p && p.cur), true, p ? p.cur : null),
         fInputCk('ck-sav', 'Savings', p ? p.sav : CFG.openingSavings, hint(p && p.sav), true, p ? p.sav : null)],
       c.pots.map(pt => fInputCk('ck-pot-' + pt.id, pt.name + ' (budget pot)', p ? p.pots[pt.id] : num(CFG.pots[pt.id]), hint(p && p.pots[pt.id]), true, p ? p.pots[pt.id] : null)),

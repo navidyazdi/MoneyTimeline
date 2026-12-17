@@ -306,5 +306,23 @@
     if (a < 60) return { text: words(Math.round(a / 7), 'week', d > 0), dir };
     return { text: words(Math.round(a / 30.44), 'month', d > 0), dir };
   }
-  return { fromNow, howOften, splitAmounts, isAmountText, zoomWindow, panWindow, windowAround, niceDomain, flowLayout, sankeyLayout, fitText, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, rowHeat, filterSelectOptions, nextEnabledIndex, typeAheadIndex };
+
+  // The lines of the balance chart besides the total (several accounts, 0.34): the current account and savings totals,
+  // or with `each` every account of a kind that has more than one, as its own line. The first account of a kind keeps
+  // the solid line, the next ones get a dash, so two lines of the same color still tell apart (also without color).
+  // c: { accts: [{ id, name, type }], openAcct: { id: v }, acctBal: { id: [v…] }, openCur, current, openSav, savings }
+  const LINE_DASHES = ['', '6 4', '2 3', '9 3 2 3'];
+  function balanceLines(c, each) {
+    const accts = c.accts || [], of = t => accts.filter(a => a.type === t);
+    const many = t => of(t).length > 1 && c.acctBal && c.openAcct;
+    const out = [];
+    [['current', 'Current account', c.openCur, c.current], ['savings', 'Savings', c.openSav, c.savings]].forEach(([type, label, open, vals]) => {
+      if (!each || !many(type)) { out.push({ key: type, type, label, own: false, k: 0, dash: '', vals: [open].concat(vals || []) }); return; }
+      of(type).forEach((a, k) => out.push({ key: 'acct:' + a.id, type, label: a.name, own: true, k, dash: LINE_DASHES[k % LINE_DASHES.length], vals: [c.openAcct[a.id] || 0].concat(c.acctBal[a.id] || []) }));
+    });
+    return out;
+  }
+  // can the balance chart show each account on its own: more than one account of a kind
+  const hasEachAccount = c => ['current', 'savings'].some(t => (c.accts || []).filter(a => a.type === t).length > 1);
+  return { balanceLines, hasEachAccount, fromNow, howOften, splitAmounts, isAmountText, zoomWindow, panWindow, windowAround, niceDomain, flowLayout, sankeyLayout, fitText, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, rowHeat, filterSelectOptions, nextEnabledIndex, typeAheadIndex };
 });

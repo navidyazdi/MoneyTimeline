@@ -269,3 +269,32 @@ test('Cash flow chart layout: columns fill the height on one scale, nothing over
   assert.ok(L.links.every(l => /^M[\d.]+,[\d.]+C/.test(l.path)));
   assert.equal(U.sankeyLayout({ nodes: [], links: [] }, 900, 400), null);
 });
+
+// several accounts (0.34): the balance chart can show each account as its own line
+test('balance chart lines: the two totals, or each account of a kind that has more than one, dashed after the first', () => {
+  const c = {
+    accts: [{ id: 'a', name: 'Mine', type: 'current' }, { id: 'j', name: 'Joint', type: 'current' }, { id: 's', name: 'Savings', type: 'savings' }],
+    openAcct: { a: 100, j: 50, s: 1000 }, acctBal: { a: [110, 120], j: [40, 30], s: [1000, 1010] },
+    openCur: 150, current: [150, 150], openSav: 1000, savings: [1000, 1010],
+  };
+  assert.equal(U.hasEachAccount(c), true);
+  const two = U.balanceLines(c, false);
+  assert.deepEqual(two.map(l => [l.key, l.label, l.own, l.vals]), [['current', 'Current account', false, [150, 150, 150]], ['savings', 'Savings', false, [1000, 1000, 1010]]]);
+  const each = U.balanceLines(c, true);
+  // one savings account: its kind stays one line, with the words of the app (not a name you typed)
+  assert.deepEqual(each.map(l => [l.key, l.label, l.type, l.own, l.dash, l.vals]), [
+    ['acct:a', 'Mine', 'current', true, '', [100, 110, 120]],
+    ['acct:j', 'Joint', 'current', true, '6 4', [50, 40, 30]],
+    ['savings', 'Savings', 'savings', false, '', [1000, 1000, 1010]],
+  ]);
+  // the accounts add up to the total of their kind, month by month
+  [0, 1, 2].forEach(p => assert.equal(each[0].vals[p] + each[1].vals[p], two[0].vals[p]));
+  // a plan with one account of each kind (or none listed): nothing to split
+  const plain = { accts: [{ id: 'current', name: 'Current account', type: 'current' }, { id: 'savings', name: 'Savings', type: 'savings' }], openCur: 1, current: [2], openSav: 3, savings: [4] };
+  assert.equal(U.hasEachAccount(plain), false);
+  assert.equal(U.hasEachAccount({}), false);
+  assert.deepEqual(U.balanceLines(plain, true).map(l => l.key), ['current', 'savings']);
+  // a fifth account of a kind gets the dashes again from the start
+  const many = { accts: [0, 1, 2, 3, 4].map(k => ({ id: 'c' + k, name: 'C' + k, type: 'current' })), openAcct: {}, acctBal: {}, current: [], savings: [] };
+  assert.deepEqual(U.balanceLines(many, true).filter(l => l.type === 'current').map(l => l.dash), ['', '6 4', '2 3', '9 3 2 3', '']);
+});

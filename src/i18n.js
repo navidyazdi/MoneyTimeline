@@ -71,6 +71,8 @@
       if (p.frag && !s.includes(p.frag)) continue;
       const m = p.re.exec(s);
       if (!m) continue;
+      // a value never runs over a “ · ” between parts: “Plan expected €5 · Matches the plan” is two texts, not one
+      if (!p.key.includes(' · ') && m.slice(1).some(v => v && v.includes(' · '))) continue;
       return cap(s, fill(p.val, m.slice(1).map(v => { const t = v && /[A-Za-z]/.test(v) ? lookup(v.trim(), depth + 1) : null; return t == null ? v : v.replace(v.trim(), t); })));
     }
     return null;
@@ -125,8 +127,10 @@
     if (!v.includes('\u2066')) tr = isolate(tr);
     if (tr !== v) { n.__mtEn = v; n.__mtTr = tr; n.nodeValue = tr; }
   }
+  // a text box's own words (its placeholder, its label) are ours to translate, unlike what you type in it
+  const ownAttrs = el => el.tagName === 'TEXTAREA' && el.getAttribute('translate') !== 'no';
   function attrs(el) {
-    if (skipped(el)) return;
+    if (ownAttrs(el) ? skipped(el.parentElement) : skipped(el)) return;
     const store = el.__mtA || (el.__mtA = {});
     for (const a of ATTRS) {
       if (!el.hasAttribute(a)) continue;
@@ -142,7 +146,7 @@
     if (!node) return;
     if (node.nodeType === 3) { textNode(node); return; }
     if (node.nodeType !== 1 && node.nodeType !== 9 && node.nodeType !== 11) return;
-    if (node.nodeType === 1) { if (SKIP[node.tagName]) return; attrs(node); }
+    if (node.nodeType === 1) { if (SKIP[node.tagName]) { if (ownAttrs(node)) attrs(node); return; } attrs(node); }
     const doc = node.ownerDocument || node;
     const w = doc.createTreeWalker(node, 5 /* elements and text */);
     for (let n = w.nextNode(); n; n = w.nextNode()) {

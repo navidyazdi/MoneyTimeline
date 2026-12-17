@@ -30,6 +30,7 @@
     const rr = reviewRangeNow();
     const btn = $('#monthsReviewBtn');
     if (btn) { btn.hidden = !rr; if (rr) btn.dataset.m = String(rr.last); }
+    const tour = $('.tour-card .tour-rv'); if (tour) tour.hidden = !rr;   // About: the tour of the window, once there is a month
     const card = $('#reviewCard');
     if (!card) return;
     const mi = NOW_I - 1;
@@ -83,7 +84,7 @@
         </div>
       </div>
       <div class="rv-body" id="rvBody"></div>
-      <div class="dlg-actions"><button type="button" class="btn" data-action="review-close">Close</button></div>
+      <div class="dlg-actions"><button type="button" class="btn ghost rv-tour" data-action="tour" data-tour-id="review">Show me around</button><button type="button" class="btn" data-action="review-close">Close</button></div>
     </div>
   </dialog>`));
   const rvDlg = $('#reviewDlg');

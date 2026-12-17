@@ -32,7 +32,7 @@
   // scripts/html-check.mjs makes sure every piece of HTML in src/app is built this way.
   export const { html, raw, join, esc } = window.MTHtml;
   // the screen's logic that needs no browser (src/ui.js, unit-tested)
-  export const { niceDomain, flowLayout, sankeyLayout, fitText, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, filterSelectOptions, nextEnabledIndex, typeAheadIndex, zoomWindow, panWindow, windowAround, rowHeat, splitAmounts, isAmountText, howOften, fromNow } = window.MTUi;
+  export const { balanceLines, hasEachAccount, niceDomain, flowLayout, sankeyLayout, fitText, tourPlacement, tourScrollsToStart, possessive, activeSection, addMenuSplit, clockUnits, changedDigits, matchesSearch, filterSelectOptions, nextEnabledIndex, typeAheadIndex, zoomWindow, panWindow, windowAround, rowHeat, splitAmounts, isAmountText, howOften, fromNow } = window.MTUi;
   // a name you typed, as it is: the Dutch page doesn't translate it (found in a review, 2026-11-05: an item called
   // "Savings" showed as "Spaarrekening"); fb is the app's own word when there is no name
   export const uname = (s, fb) => s ? html`<span translate="no">${s}</span>` : html`${fb || ''}`;

@@ -1,6 +1,6 @@
 // 0.27.0 (asked 2026-11-29): a proper phone design for the Android app and the iPhone web app. One top bar with a
 // round menu button, a round Add button, Month by month as one month at a time (List, or the full Table),
-// Edit plan as rows you tap, and the phone app's storage that keeps the plan on the phone.
+// Income & costs as rows you tap, and the phone app's storage that keeps the plan on the phone.
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('./fixtures');
@@ -90,7 +90,7 @@ test('on a phone Month by month shows one month as a list; Table shows the full 
   expect(sw).toBeLessThanOrEqual(0);
 });
 
-test('on a phone Edit plan: the starting point folds into one line, items are rows you tap @phone', async ({ page, request }) => {
+test('on a phone Income & costs: the starting point folds into one line, items are rows you tap @phone', async ({ page, request }) => {
   await usePlan(page, request);
   await page.goto('/#plan');
   const fold = page.locator('#startFold');

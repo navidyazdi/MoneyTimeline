@@ -347,6 +347,8 @@
   onAction('scenario-rename-save', (btn) => { const s = state.scenarios.find(x => x.id === btn.dataset.id), f = $('#scName'); if (s && f && f.value.trim()) { s.name = f.value.trim().slice(0, 60); persistLocal(); } state.renaming = null; render(); });
   onAction('scenario-delete', (btn) => { const id = btn.dataset.id; arm(btn, 'Delete', () => { if (state.active === id) switchPlan('main'); updatePlan({ scenarios: state.scenarios.filter(s => s.id !== id) }); if (state.compareWith === id) state.compareWith = ''; render(); persistLocal(); }, { title: `Delete the scenario \u201c${planName(id)}\u201d?`, body: 'This will delete the scenario. Your main plan and other scenarios stay as they are, and you can undo it under Change history.' }); });
   onAction('csv-pick', () => { $('#csvFile').click(); });
+  // the welcome's second way to start: the Bank page, and the file picker straight away (same click, so the browser allows it)
+  onAction('start-bank', () => { setTab('actuals'); $('#csvFile').click(); });
   onAction('csv-cancel', () => { state.csv = null; renderCsvMap(); });
   onAction('csv-import', () => {
     if (state.csv) {
@@ -357,6 +359,9 @@
       if (add.length) state.actMonth = add.map(x => x.date.slice(0, 7)).sort().pop();
       render(); persistLocal();
       toast(`Imported ${add.length} transactions` + (fresh.length - add.length ? `, skipped ${fresh.length - add.length} already imported` : '') + '.');
+      // starting from a bank statement: the next step is right there
+      const box = $('#recurBox');
+      if (box && !box.hidden && box.querySelector('.start-guide')) requestAnimationFrame(() => box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     }
   });
   onAction('rule-add', () => {
@@ -434,7 +439,7 @@
     if (t.id === 'actMonth') { state.actMonth = t.value; renderActuals(state.c); }
     if (t.dataset && t.dataset.txn) {
       const x = state.txns.find(y => y.id === t.dataset.txn), cat = matchCategory(t.value);
-      if (x && cat === null) { toast(`“${t.value}” isn’t a category. Pick one from the list, or add it under Edit plan → Categories.`); t.value = x.cat || ''; }
+      if (x && cat === null) { toast(`“${t.value}” isn’t a category. Pick one from the list, or add it under Income & costs → Categories.`); t.value = x.cat || ''; }
       else if (x) { x.cat = cat; x.manual = !!cat; renderActuals(state.c); persistLocal(); }
     }
     // picking a bank by hand sets its columns (and adds the column names for banks whose files have none)

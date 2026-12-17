@@ -39,7 +39,7 @@
         savings: { type: 'money', hint: 'Savings at the end of the month' },
         pots: { type: 'money', hint: 'Budget pots at the end of the month' },
         debt: { type: 'money', hint: 'Debt still to pay at the end of the month' },
-        assets: { type: 'money', hint: 'What you own at the end of the month: your home, investments… (Edit plan, Assets)' },
+        assets: { type: 'money', hint: 'What you own at the end of the month: your home, investments… (Income & costs, Assets)' },
         allDebt: { type: 'money', hint: 'Everything you owe, also loans left out of debt totals (like a mortgage)' },
         netWorth: { type: 'money', hint: 'Net worth: your money plus assets, minus everything you owe' },
         moneyIn: { type: 'money', hint: 'Money in during the month' },

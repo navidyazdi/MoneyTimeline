@@ -111,7 +111,7 @@
       { tab: 'about', sel: '#aboutCard .help-search', title: 'Every explanation', text: 'Every “?” in the app in one place. Search for a word such as buffer or interest.' },
     ] },
     salary: { title: 'Add my salary', steps: [
-      { go: goKind('income'), sel: '#addBtn', title: 'Go to Income', text: 'Salary is income: it lives under Edit plan, Income. Click Add income (we’ll open it for you).' },
+      { go: goKind('income'), sel: '#addBtn', title: 'Go to Income', text: 'Salary is income: it lives under Income & costs, Income. Click Add income (we’ll open it for you).' },
       { go: () => openDialog('income'), sel: '#f-name', card: false, title: 'Name and amount', text: 'Give it a name like “Salary (net)” and the amount that lands in your account each month.' },
       { go: () => { if (!$('#dlg').open) openDialog('income'); }, sel: '#f-every', title: 'How often', text: 'Monthly for most salaries. A holiday allowance paid in May? Choose “In specific months”, or add it as a one-time item.' },
       { go: () => { if (!$('#dlg').open) openDialog('income'); }, sel: '#dlgSave', title: 'Save', text: 'Optionally add the day it arrives and a yearly raise, then Save. The overview updates right away.', done: closeDlgs },

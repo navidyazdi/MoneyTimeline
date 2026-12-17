@@ -11,7 +11,7 @@ const ITEMS = [
   { id: 'dog', kind: 'expense', name: 'Dog food', amount: 60, category: 'Pets' },
 ];
 
-test('category icons: shown in Edit plan, Month by month and Cash flow; change one, or have none', async ({ page, request }) => {
+test('category icons: shown in Income & costs, Month by month and Cash flow; change one, or have none', async ({ page, request }) => {
   await usePrefs(page);
   expect((await request.put('/api/plan', { data: payload({ startMonth: thisMonth(), startDay: 1, horizon: 12, openingCurrent: 2000 }, ITEMS) })).ok()).toBeTruthy();
   await page.goto('/#plan');

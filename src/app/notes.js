@@ -60,7 +60,7 @@
   document.addEventListener('keydown', ev => { if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === 'n' || ev.key === 'N' || ev.code === 'KeyN')) { ev.preventDefault(); openNotes(); } });
 
   /* ---------- banners: your own message at the top, on every page or only some ---------- */
-  const BANNER_PAGES = [['overview', 'Overview'], ['months', 'Month by month'], ['plan', 'Edit plan'], ['agenda', 'Agenda'], ['actuals', 'Bank'], ['people', 'People'], ['settings', 'Settings']];
+  const BANNER_PAGES = [['overview', 'Overview'], ['months', 'Month by month'], ['plan', 'Income & costs'], ['agenda', 'Agenda'], ['actuals', 'Bank'], ['people', 'People'], ['settings', 'Settings']];
   const TONE_WORDS = { info: 'Note', good: 'Good news', warn: 'Warning', crit: 'Important' };
   export function renderUserBanners() {
     const el = $('#userBanners'); if (!el) return;

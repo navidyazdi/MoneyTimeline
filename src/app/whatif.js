@@ -87,9 +87,12 @@
     if (!box) return;
     const all = state.items.concat(state.mainStash ? state.mainStash.items : []);
     const found = state.txns.length ? E.recurringPayments(state.txns, state.rules, all, state.recurIgnore) : [];
-    box.hidden = !found.length;
-    if (!found.length) return;
-    box.innerHTML = html`<div class="card-head"><div><h2>Regular payments in your bank</h2><p class="sub">These come back every month for about the same amount, and aren’t in your plan yet. Add them, so the plan knows about them.</p></div></div>
+    // a plan that is still empty (you started from a bank statement): say what the import can and can't do
+    const st = settings(), starting = !!state.txns.length && !state.items.some(i => !i.example) && !st.openingCurrent && !st.openingSavings;
+    const guide = starting ? html`<div class="start-guide" role="note"><b>Your plan is still empty.</b><ol><li>${found.length ? 'Add the regular payments below that you expect to keep paying or getting.' : 'No payments come back every month in this file yet: a statement of 3 months or more finds more.'}</li><li>Then fill in what a statement can’t show, in Income & costs: what you have today (Starting point), yearly bills, loans and the goals you save for.</li></ol><button type="button" class="btn small primary" data-action="tab" data-tab="plan">Go to Income & costs</button></div>` : '';
+    box.hidden = !found.length && !guide;
+    if (!found.length) { box.innerHTML = guide ? html`<div class="card-head"><div><h2>Start your plan</h2></div></div>${guide}` : ''; return; }
+    box.innerHTML = html`${guide}<div class="card-head"><div><h2>Regular payments in your bank</h2><p class="sub">These come back every month for about the same amount, and aren’t in your plan yet. Add them, so the plan knows about them.</p></div></div>
       <ul class="recur-list">${found.slice(0, 12).map(f => html`<li class="recur" data-key="${f.key}"><span class="recur-main"><b>${uname(f.name)}</b><small>${f.dir === 'in' ? MTI18n.t('Money in') : MTI18n.t('Money out')} · ${MTI18n.t('about the {}').replace('{}', ordinal(f.day))} · ${MTI18n.t('{} months in a row').replace('{}', f.months)}${f.category ? ' · ' + f.category : ''}</small></span><span class="recur-amt ${f.dir === 'in' ? 'pos' : ''}">${money(f.amount)}</span><span class="ag-actions"><button type="button" class="btn small" data-action="rec-add" data-key="${f.key}">Add to plan</button><button type="button" class="btn small ghost" data-action="rec-ignore" data-key="${f.key}">Not regular</button></span></li>`)}</ul>`;
   }
   const recurOf = b => {

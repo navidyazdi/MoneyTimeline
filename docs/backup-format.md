@@ -271,7 +271,7 @@ means added, a missing `a` removed. Paths:
 `kind` is `undo`, `redo` or `restore` for those steps; `label: true` when the text was set by the app.
 
 **The history holds copies of items.** Loading and clearing the demo used to leave a full copy of every demo item in
-the history, so it ended up in every backup. **Remove demo data** (Edit plan, Backup) and **Clear examples** take it
+the history, so it ended up in every backup. **Remove demo data** (Income & costs, Backup) and **Clear examples** take it
 out, and Restore from backup can leave it out.
 
 ## Checking a backup by hand

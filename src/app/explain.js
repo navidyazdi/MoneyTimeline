@@ -35,7 +35,7 @@
     });
     const lines = !x.lines.length ? raw('<tr><td colspan="3" class="muted">Nothing this month.</td></tr>') : byKind ? grouped() : x.lines.map(row);
     // money with no date at all: in no month, so listed apart and not added up
-    const undated = x.undated.length ? html`<tbody class="x-undated"><tr class="x-sec"><td colspan="3">No date: not counted in any month<small>Give these a date in Edit plan to count them in your plan.</small></td></tr>${x.undated.map(l => html`<tr>${label(l)}<td class="x-amt">${amt(l.amount)}</td><td class="x-run"></td></tr>`)}</tbody>` : '';
+    const undated = x.undated.length ? html`<tbody class="x-undated"><tr class="x-sec"><td colspan="3">No date: not counted in any month<small>Give these a date in Income & costs to count them in your plan.</small></td></tr>${x.undated.map(l => html`<tr>${label(l)}<td class="x-amt">${amt(l.amount)}</td><td class="x-run"></td></tr>`)}</tbody>` : '';
     // amounts shown apart and not added (the debt breakdown: loans left out of debt totals)
     const apart = x.apart ? html`<tbody class="x-undated"><tr class="x-sec"><td colspan="3">${x.apart.title}<small>${x.apart.note}</small></td></tr>${x.apart.rows.map(r => html`<tr><td>${r.label}${r.note ? html`<small>${r.note}</small>` : ''}</td><td class="x-amt">${money(r.amount)}</td><td></td></tr>`)}</tbody>` : '';
     const ok = x.shown == null || Math.abs(x.total.amount - x.shown) < 0.01;

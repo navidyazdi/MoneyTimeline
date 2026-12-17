@@ -137,11 +137,11 @@
   /* ---------- the dashboard: which widgets show, where, and which are folded (kept in this browser) ---------- */
   // wide widgets live in the full-width top row; the others in two columns, so tall ones don't leave gaps
   const WIDGETS = {
-    countdown: { title: 'Soon and to do', wide: true }, heatmap: { title: 'Calendar heatmap', wide: true }, month: { title: 'This month', wide: true }, plan: { title: 'Whole plan', wide: true }, compare: { title: 'Compare plans', wide: true }, whatif: { title: 'What if', wide: true }, balance: { title: 'Balance over time', wide: true },
+    countdown: { title: 'Soon and to do', wide: true }, heatmap: { title: 'Calendar heatmap', wide: true }, month: { title: 'This month', wide: true }, budgets: { title: 'Budgets', wide: true }, plan: { title: 'Whole plan', wide: true }, compare: { title: 'Compare plans', wide: true }, whatif: { title: 'What if', wide: true }, balance: { title: 'Balance over time', wide: true },
     flow: { title: 'Money in and out' }, coming: { title: 'Upcoming' }, monthcard: { title: 'Month details' }, payoff: { title: 'Loans and debts' }, agenda: { title: 'Agenda' },
     goals: { title: 'Goals and budget pots' }, history: { title: 'Check-ins' }, years: { title: 'Year by year' }, cats: { title: 'Where the money goes' }, debtchart: { title: 'Debt remaining' }, networth: { title: 'Net worth' },
   };
-  export const DASH_DEFAULT = { top: ['countdown', 'month', 'plan', 'compare', 'whatif', 'balance'], left: ['flow', 'coming', 'payoff', 'agenda'], right: ['monthcard', 'goals', 'history', 'years', 'cats', 'debtchart', 'networth'], bottom: ['heatmap'], hidden: [], collapsed: [] };
+  export const DASH_DEFAULT = { top: ['countdown', 'month', 'budgets', 'plan', 'compare', 'whatif', 'balance'], left: ['flow', 'coming', 'payoff', 'agenda'], right: ['monthcard', 'goals', 'history', 'years', 'cats', 'debtchart', 'networth'], bottom: ['heatmap'], hidden: [], collapsed: [] };
   // every widget exactly once, in a place that fits it
   export function dashLayout() {
     const d = prefs.dashboard && typeof prefs.dashboard === 'object' ? prefs.dashboard : {};

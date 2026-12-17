@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.38.0 (17 Dec 2026)
+
+Budgets are on your Overview now. For each category you see what you spent this month against your plan, as a bar with a line showing where you’d be by now, so you can slow down before you go over. Budget pots count what they saved up, months that ended show how they finished, and you can change a budget right there.
+
 ## 0.37.0 (17 Dec 2026)
 
 The Android app can now back up your plan to your own Google Drive, like WhatsApp does with chats. Sign in once under Settings, Google Drive backup, and it backs up daily, weekly or monthly when you open or leave the app, or only when you tap Back up now. Your receipts go along, each one sent once, and come back when you restore. On a new phone, choose Restore from Google Drive on the first screen. With a password set, the backup and the receipts are encrypted.

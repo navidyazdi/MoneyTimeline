@@ -1,4 +1,4 @@
-  import { $, DATE_LOCALE, DEFAULT_CATS, E, fmtDate, html, mIdx, mLong, raw } from './core.js';
+  import { $, DATE_LOCALE, DEFAULT_CATS, E, fmtDate, html, mIdx, mLong, onAction, raw } from './core.js';
   import { chip } from './info.js';
   import { catLabel, exact, money, settings, signed, state } from './state.js';
   import { accounts, acctName, acctOptions, acctValue, multiAccounts } from './accounts.js';
@@ -104,7 +104,10 @@
     const opts = categoryOptions();
     // newest first; the first 10 in full, a few more fading out, the rest behind "Show all"
     const TX_SHOW = 10, TX_FADE = 3;
-    const newest = txns.slice().sort((a, b) => b.date.localeCompare(a.date));
+    // only one category's transactions, when you came from a budget (budgets.js)
+    const onlyCat = state.actCat || '';
+    const listed = onlyCat ? txns.filter(t => E.txnSpend(t, state.rules).some(p => p.cat === onlyCat)) : txns;
+    const newest = listed.slice().sort((a, b) => b.date.localeCompare(a.date));
     const searching = !!searchText('bank-txns').trim();
     const shown = state.showAllTxns || searching ? newest : newest.slice(0, TX_SHOW + TX_FADE);
     const txnRows = shown.map(t => html`<tr class="tx-row" data-action="txn-edit" data-id="${t.id}" title="Click to edit"><td class="nowrap">${fmtDate(t.date)}</td><td>${txnLabel(t)}${txnDetails(t)}</td><td class="num">${txAmountHtml(t)}</td><td>${cbxTrigger('', t.cat || '', 'Choose a category', html` data-cbx="txn" data-id="${t.id}" aria-label="Category of ${t.name || t.desc}"`)}</td></tr>`);
@@ -134,7 +137,7 @@
           <div class="field" style="align-content:end"><span class="ag-actions"><button class="btn" data-action="rule-add">Add rule</button>${aiBtn('rules', 'Suggest rules with AI')}</span></div>
         </div>
       </details>
-      <div class="tx-head"><h3 class="ag-month">Transactions</h3>${searchBox('bank-txns', newest.length, 'Search this list…', '#actualsBody .tl-tx, #actualsBody tr.tx-row', true)}<div class="seg" role="radiogroup" aria-label="How to show transactions">${[['list', 'List'], ['timeline', 'Timeline']].map(([k, t]) => html`<label><input type="radio" name="txView" value="${k}"${(state.txView || 'timeline') === k ? ' checked' : ''}><span>${t}</span></label>`)}</div></div>
+      <div class="tx-head"><h3 class="ag-month">Transactions</h3>${onlyCat ? html`<span class="sort-chip bank-only"><button type="button" disabled>Only ${onlyCat}</button><button type="button" class="sc-x" data-action="bank-cat-clear" aria-label="Show all categories">×</button></span>` : ''}${searchBox('bank-txns', newest.length, 'Search this list…', '#actualsBody .tl-tx, #actualsBody tr.tx-row', true)}<div class="seg" role="radiogroup" aria-label="How to show transactions">${[['list', 'List'], ['timeline', 'Timeline']].map(([k, t]) => html`<label><input type="radio" name="txView" value="${k}"${(state.txView || 'timeline') === k ? ' checked' : ''}><span>${t}</span></label>`)}</div></div>
       ${(state.txView || 'timeline') === 'timeline' ? txTimeline(shown, state.showAllTxns || searching ? Infinity : TX_SHOW) : html`<div class="table-wrap tx-wrap${!state.showAllTxns && !searching && shown.length > TX_SHOW ? ' faded' : ''}"><table class="items"><thead><tr><th>Date</th><th>Merchant and description</th><th class="num">Amount</th><th>Category</th></tr></thead><tbody>${txnRows}</tbody></table></div>`}
       ${moreTx}
       <div style="margin-top:10px"><button class="btn small ghost" data-action="txns-clear">Remove all imported transactions</button></div>`;
@@ -142,4 +145,4 @@
     applyListSearch('bank-txns');
     applyListSearch('bank-rules');
   }
-
+  onAction('bank-cat-clear', () => { state.actCat = ''; renderActuals(state.c); });

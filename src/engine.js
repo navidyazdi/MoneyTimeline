@@ -2148,6 +2148,79 @@
     return first <= last ? { first, last } : null;
   }
 
+  /* ---------- budgets: what you spent per category during a month, against your plan (asked 2026-12-17) ---------- */
+  // What one bank transaction spent, per category: [{ cat, amount }], amount above zero is money out, below zero a
+  // refund. Money in (Income) and transfers between your own accounts are no spending. Budgets read transactions only
+  // through here, so a transaction split over several categories can give one part per category.
+  function txnSpend(t, rules) {
+    const k = t.cat || categorize(t, rules);
+    if (k === IGNORE_CAT || k === 'Income') return [];
+    return [{ cat: k || NO_CAT, amount: -num(t.amount) }];
+  }
+  // Budgets of month i of plan c. A category's budget is the monthly budget you set for it (Settings, Categories:
+  // o.budgets) or else what your plan has for it in that month: regular costs, budget pots and one-time spending (not
+  // loans and debts, which are bills). A budget pot keeps what isn't spent, so its balance at the start of the month
+  // (o.known false: unknown, a month before the plan) is there too. Spent: the bank's money out minus refunds in the
+  // month. Pace: where you should be by the bank's last day this month: the pot's balance from the 1st, money without a
+  // day spread over the month, money with a day from that day. o: { today (ISO), budgets, known }.
+  function budgetStatus(c, i, txns, rules, o) {
+    o = o || {};
+    const mi = c.S + i, ym = mKey(mi), dim = daysIn(mi), y = Math.floor(mi / 12), known = o.known !== false;
+    const budgets = o.budgets && typeof o.budgets === 'object' ? o.budgets : {};
+    const today = DATE_RE.test(o.today || '') ? o.today : '';
+    const when = !today || ym < today.slice(0, 7) ? 'past' : ym > today.slice(0, 7) ? 'future' : 'now';
+    const tDay = when === 'now' ? +today.slice(8, 10) : 0;
+    const all = (txns || []).filter(t => t && DATE_RE.test(t.date || '') && Number.isFinite(+t.amount));
+    const bankTo = all.reduce((a, t) => t.date > a ? t.date : a, '');
+    // how far the bank goes in this month (0: not at all): to its last transaction, and not past today
+    let asOf = bankTo >= isoOf(y, mi % 12, dim) ? dim : bankTo.slice(0, 7) === ym ? +bankTo.slice(8, 10) : 0;
+    if (when === 'now') asOf = Math.min(asOf, tDay);
+    if (when === 'future') asOf = 0;
+    const covered = asOf > 0, final = covered && when === 'past' && asOf === dim;
+    // the plan: every row's amount in the whole month (in a first month that starts mid-month too)
+    const at = r => i === 0 && r.full0 > (r.values[0] || 0) ? r.full0 : (r.values[i] || 0);
+    const cats = new Map();
+    const cat = name => { if (!cats.has(name)) cats.set(name, { name, planned: 0, carry: 0, items: [] }); return cats.get(name); };
+    c.rows.forEach(r => {
+      const it = r.item, pot = r.group === 'budget';
+      const ok = r.group === 'costs' || pot || (r.group === 'spend' && !String(r.acct || '').startsWith('pot:') && (!it.virtual || String(it.id).startsWith('evc-')));
+      if (!ok || i < 0 || i >= c.H) return;
+      const v = at(r);
+      const carry = pot && known ? (i === 0 ? num(c.openPotMap[it.id]) : (c.potBal[it.id] || [])[i - 1] || 0) : 0;
+      if (!(v > 0.004) && !(pot && Math.abs(carry) > 0.004)) return;
+      const k = cat(it.category || 'Other');
+      k.planned += v; k.carry += carry;
+      k.items.push({ id: it.src && it.virtual ? it.src : it.id, name: it.name || '', amount: cents(v), day: pot ? 0 : effDay(it, mi, c.late), pot, carry: cents(carry), once: r.group === 'spend' });
+    });
+    Object.keys(budgets).forEach(name => { if (num(budgets[name]) > 0) cat(name); });
+    // the bank: what went out per category in the month
+    const spent = new Map(), txOf = new Map();
+    if (covered) all.filter(t => t.date.slice(0, 7) === ym).forEach(t => txnSpend(t, rules).forEach(p => {
+      spent.set(p.cat, (spent.get(p.cat) || 0) + p.amount);
+      if (!txOf.has(p.cat)) txOf.set(p.cat, []);
+      txOf.get(p.cat).push({ id: t.id, date: t.date, name: t.name || t.desc || '', amount: cents(p.amount) });
+    }));
+    const txList = name => (txOf.get(name) || []).sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+    const rows = Array.from(cats.values()).map(k => {
+      const own = num(budgets[k.name]) > 0 ? cents(num(budgets[k.name])) : null;
+      const base = own != null ? own : k.planned, available = Math.max(0, base + k.carry), s = covered ? spent.get(k.name) || 0 : 0;
+      const byDay = d => k.carry + (own != null ? base * d / dim : k.items.reduce((a, x) => a + (x.pot || !x.day ? x.amount * d / dim : d >= x.day ? x.amount : 0), 0));
+      const expected = covered && !final ? Math.min(available, Math.max(0, byDay(asOf))) : null;
+      let pace;
+      if (!covered) pace = when === 'future' ? 'future' : 'nobank';
+      else if (s > available + 0.5) pace = 'over';
+      else if (final) pace = 'done';
+      else pace = s > expected + Math.max(10, available * 0.1) ? 'ahead' : 'ontrack';
+      return { name: k.name, source: own != null ? 'budget' : 'plan', budget: own, planned: cents(k.planned), carry: cents(k.carry), available: cents(available), spent: cents(s), left: cents(available - s),
+        share: available > 0 ? s / available : s > 0.5 ? Infinity : 0, expected: expected == null ? null : cents(expected), pace, items: k.items, txns: txList(k.name) };
+    }).sort((a, b) => b.available - a.available || a.name.localeCompare(b.name));
+    // spending in categories without a budget
+    const others = Array.from(spent.entries()).filter(([name, v]) => !cats.has(name) && Math.abs(v) >= 0.5).map(([name, v]) => ({ name, spent: cents(v), txns: txList(name) })).sort((a, b) => b.spent - a.spent);
+    const sum = f => cents(rows.reduce((a, r) => a + (f(r) || 0), 0));
+    return { mi, ym, when, dim, known, daysLeft: when === 'now' ? dim - tDay + 1 : when === 'future' ? dim : 0, hasBank: all.length > 0, bankTo, covered, final, asOf: covered ? isoOf(y, mi % 12, asOf) : '',
+      rows, others, total: { available: sum(r => r.available), spent: sum(r => r.spent), left: sum(r => r.left), over: rows.filter(r => r.pace === 'over').length } };
+  }
+
   /* ---------- new versions (GitHub releases) ---------- */
   // "0.16.1" or "v0.16.1" -> [0, 16, 1]; null when it isn't a version
   const versionParts = v => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? [+m[1], +m[2], +m[3]] : null; };
@@ -2281,7 +2354,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,

@@ -25,6 +25,7 @@
   import { updateBanners } from './updates.js';
   import { renderRecurring, renderWhatIf } from './whatif.js';
   import { renderBills } from './bills.js';
+  import { renderBudgets } from './budgets.js';
   import { applyDashboard, dashCollapse, prefs } from './prefs.js';
   import { lockConf } from './vault-ui.js';
   /* ---------- render ---------- */
@@ -62,6 +63,7 @@
       renderNetWorth(c);
       renderViewBar(c);
       renderSnapshot(c);
+      renderBudgets(c);
       renderKpis(st, c);
       renderCompare(c, state.c2);
       renderMonthCard(c);

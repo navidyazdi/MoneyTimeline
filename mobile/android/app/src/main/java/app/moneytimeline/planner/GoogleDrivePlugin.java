@@ -39,6 +39,8 @@ import java.util.List;
  *   clearToken({ token })                                          forget a token Drive refused, so the next is fresh
  *   signOut({ email, token })        -> { revoked }                removes the app's access to the account
  *   available()                      -> { playServices }
+ *   addListener('appState', fn)      fn({ active }) when the app comes to the front or goes to the background,
+ *                                    so the page can back up when you open or leave the app
  * Errors carry a code: NO_PLAY_SERVICES, NEEDS_SIGN_IN, CANCELED, OFFLINE, NOT_CONFIGURED, NO_ACCESS, FAILED.
  */
 @CapacitorPlugin(name = "GoogleDrive")
@@ -54,6 +56,22 @@ public class GoogleDrivePlugin extends Plugin {
     public void load() {
         // Google's own screens (choose an account, allow access) come back here
         consent = bridge.registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::onConsent);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        appState(true);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        appState(false);
+    }
+
+    private void appState(boolean active) {
+        JSObject state = new JSObject();
+        state.put("active", active);
+        notifyListeners("appState", state);
     }
 
     private AuthorizationClient client() {

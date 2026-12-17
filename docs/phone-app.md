@@ -5,8 +5,11 @@ Both are the same page as on a computer, with the phone design (everything under
 The adapter that does this is `src/hosts/phone-host.js`; `scripts/build.mjs` builds the phone version into `dist/pwa/`.
 
 Because the plan lives only on the phone, download a backup now and then (More, then Backup).
-If the app is removed, its plan goes with it. Android's cloud backup is switched off for the app, so the plan
-doesn't go to Google Drive either.
+If the app is removed, its plan goes with it. Android's own automatic backup is switched off for the app.
+
+In the Android app, **Google Drive backup** (Settings) keeps a copy in the user's own Google Drive, like WhatsApp's chat
+backup, and a new phone can restore it from the welcome screen. It needs a one-time setup in Google Cloud (an Android
+sign-in client for the app's package name and signing key): see **[Google Drive backup](google-drive-backup.md)**.
 
 ## Android: the APK
 
@@ -80,10 +83,12 @@ About in the app has the same points in short (the Privacy card) and the "not fi
 
 What the app does, for the Play Console's forms:
 - **Data safety:** no data collected, no data shared. The plan stays on the phone (Android's backup is off:
-  `allowBackup="false"`). Cloud backup, when someone turns it on, goes from the phone straight to their own account.
+  `allowBackup="false"`). Cloud backup and Google Drive backup, when someone turns them on, go from the phone straight
+  to their own account; the Google account's email is only shown in the app, on the phone.
 - **Nothing from other servers:** the font (Inter, `src/fonts/`) is built into the page, the demo plans are in
   `demos/library.json` next to it, and the phone app never checks GitHub for updates.
-- **Permissions:** only internet access, used only by cloud backup.
+- **Permissions:** only internet access, used only by cloud backup. Google sign-in (for Google Drive backup) goes
+  through Google Play services and asks only for the `drive.appdata` scope (the app's own hidden folder in Drive).
 - **Financial features declaration:** a personal budgeting tool; no loans, payments, trading or banking services.
 
 **If data is ever stored on our side** (syncing between devices through our own server): it must be optional and

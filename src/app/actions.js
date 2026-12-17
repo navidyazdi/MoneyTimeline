@@ -22,6 +22,7 @@
   import { DASH_DEFAULT, FEATURE_IDEAS, PREF_DEFAULTS, applyDashboard, applyPrefs, dashCancel, dashCollapse, dashLayout, dashMove, exportPrefs, openDashDialog, prefs, saveDash, savePrefs } from './prefs.js';
   import { aiAction, isLocked, lockAction, lockNow, openSealedFile, setLockMinutes } from './vault-ui.js';
   import { renderBackupCard } from './cloud-ui.js';
+  import { renderDriveCard } from './gdrive-ui.js';
   import { PAGE_TITLES } from './shell.js';
   /* ---------- actions ---------- */
   export function selectMonth(i, keepFocus) {
@@ -34,7 +35,7 @@
     applyTab();
     navRecord(t);
     if (t === 'overview' && state.c && !$('#overviewBody').hidden) renderCharts(state.c);
-    if (t === 'settings') renderBackupCard();
+    if (t === 'settings') { renderBackupCard(); renderDriveCard(); }
     if (t === 'dashboards') renderDashboards();
     if (t === 'flow') renderCashflow();
     if (t === 'about') requestAnimationFrame(clampChangelog);

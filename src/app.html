@@ -87,7 +87,7 @@
           <button class="btn" data-action="start-bank">Import a bank statement</button>
         </section>
       </div>
-      <div class="ag-actions start-more"><span class="muted">Or:</span><button class="btn ghost" data-action="demo-wizard">Show a demo plan</button><button class="btn ghost" data-action="import-json">Load a backup</button></div>
+      <div class="ag-actions start-more"><span class="muted">Or:</span><button class="btn" data-action="gd-restore" id="gdWelcomeBtn" hidden>Restore from Google Drive</button><button class="btn ghost" data-action="demo-wizard">Show a demo plan</button><button class="btn ghost" data-action="import-json">Load a backup</button></div>
     </div>
     <div class="view" id="overviewBody" hidden>
       <div class="verdict" id="verdict" role="status"></div>
@@ -387,6 +387,11 @@
     <article class="card" id="lockCard" data-search="lock lock after minutes inactivity password encrypt encryption recovery code security private">
       <div class="card-head"><div><h2>Password and encryption<button type="button" class="help" data-help="lock" aria-label="What does the password do?" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.15 6.25a1.9 1.9 0 1 1 2.65 1.75c-.5.22-.8.6-.8 1.1v.35" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.55" r=".85" fill="currentColor"/></svg></button></h2><p class="sub" id="lockSub"></p></div></div>
       <div class="prefs set-grid" id="lockForm"></div>
+    </article>
+
+    <article class="card" id="driveCard" hidden data-search="google drive backup back up restore sign in account phone android whatsapp automatic daily weekly monthly">
+      <div class="card-head"><div><h2>Google Drive backup</h2><p class="sub">A copy of your plan in your own Google Drive, to get it back on a new phone or after reinstalling the app.</p></div></div>
+      <div id="driveBody"></div>
     </article>
 
     <article class="card" id="backupCard" data-search="backup back up cloud sync synced google drive onedrive dropbox icloud webdav nextcloud owncloud nas sftp ftp ftps restore">
@@ -689,6 +694,7 @@
 <script src="app/prefs.js"></script>
 <script src="app/vault-ui.js"></script>
 <script src="app/cloud-ui.js"></script>
+<script src="app/gdrive-ui.js"></script>
 <script src="app/addmenu.js"></script>
 <script src="app/hide.js"></script>
 <script src="app/shell.js"></script>

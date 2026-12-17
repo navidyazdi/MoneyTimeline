@@ -11,6 +11,7 @@
   import { applyDashboard, applyLang, applyPrefs, checkNotifications } from './prefs.js';
   import { aiBtn, embeddedVault, lockConf, lockNow, recoveryUsed, renderLockForm, vaultGate } from './vault-ui.js';
   import { renderBackupCard } from './cloud-ui.js';
+  import { driveReady, renderDriveCard } from './gdrive-ui.js';
   /* ---------- boot ---------- */
   // the same page (file or address) gets the same id, every time it opens
   function pageFileId() {
@@ -56,6 +57,7 @@
     startRecording();   // changes are recorded from here on
     render();
     restoreHandle();
+    driveReady();   // the phone app's Google Drive backup: one now when it is due
   }
   export function boot() {
     applyLang();
@@ -70,6 +72,7 @@
     $('#addBtn').insertAdjacentHTML('beforebegin', aiBtn('optimize', 'Optimize my plan with AI'));
     $('#catPanel .ag-actions').insertAdjacentHTML('afterbegin', aiBtn('categories', 'Suggest categories with AI'));
     $('#viewBar .vb-quick').insertAdjacentHTML('beforeend', aiBtn('month', 'Ask AI about this month', true));
+    renderDriveCard();   // before the Settings index is made: the card is only there in the Android app
     applyPrefs();
     applyDashboard(true);   // put the widgets in place before the first drawing, so charts know their width
     if (lockConf() && !embeddedVault()) lockNow(); else document.documentElement.classList.remove('locked');

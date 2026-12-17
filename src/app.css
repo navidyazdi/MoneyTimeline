@@ -1084,6 +1084,16 @@ dd:has(.cl-more[hidden]) .cl-text { -webkit-mask-image: none; mask-image: none; 
 .bk-st.ok i { background: var(--good); }
 .bk-st.err { color: var(--crit-ink); }
 .bk-st.err i { background: var(--crit); }
+/* Google Drive backup (the Android app) */
+#driveBody { display: grid; gap: 14px; }
+#driveBody .ag-actions, #driveBody .bk-note, #driveBody .set-grid { margin: 0; }
+.gd-intro { display: flex; align-items: flex-start; gap: 12px; }
+.gd-intro p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.gd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; }
+.gd-facts div { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.gd-facts dt { font-size: 12px; color: var(--muted); }
+.gd-facts dd { margin: 2px 0 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.gd-status { margin: 0; }
 .bk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bk-empty { margin: 0 0 14px; }
 .bk-add-h { margin: 4px 0 8px; }

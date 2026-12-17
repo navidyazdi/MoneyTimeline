@@ -4,13 +4,14 @@
   import { whenText } from './editor.js';
   import { ask, restoreData, toast } from './actions.js';
   import { LOCK_ICON } from './vault-ui.js';
+  import { DRIVE } from './gdrive-ui.js';
   /* ---------- cloud backup: a copy after every change, a short while after your last one ---------- */
   // Where it runs depends on where the app runs:
   //   the page file:   in this browser: a synced folder (OneDrive, Google Drive, Dropbox, iCloud Drive), Dropbox, or WebDAV
   //   the Docker app:  on the server (server/sync.mjs): its backup folder, WebDAV, Dropbox, Google Drive, OneDrive, SFTP, FTP
   //   the online page: already stored online; download a backup for your own copy
   // What is sent is exactly what is saved: encrypted when your plan is.
-  const MC = window.MTCloud;
+  export const MC = window.MTCloud;
   const BK_KEY = 'money-timeline-backup';
   export const SERVER_SYNC = !!(HOST && typeof HOST.sync === 'function');
   const ONLINE = !!(HOST && !SERVER_SYNC);
@@ -79,7 +80,7 @@
     return p.put(cfg, name, text, ctx);
   }
   // exactly what is saved, encrypted when the plan is
-  async function backupText() {
+  export async function backupText() {
     const at = FS.savedAt || new Date().toISOString();
     return JSON.stringify(await sealed(Object.assign(planPayload(), { fileId: FS.fileId, savedAt: at, backedUpAt: new Date().toISOString() }), at));
   }
@@ -177,7 +178,8 @@
     if (!body) return;
     $('#backupNowBtn').hidden = ONLINE;
     if (ONLINE) {
-      info.textContent = `Your plan is saved in ${HOST.name}: ${HOST.about || 'online'}. Download a backup now and then to keep your own copy.`;
+      // the Android app: its own Google Drive backup is the card above this one
+      info.textContent = DRIVE ? 'Your plan is saved on this phone. Google Drive backup (above) keeps a copy in your Google Drive; you can also download a backup file and keep it wherever you like.' : `Your plan is saved in ${HOST.name}: ${HOST.about || 'online'}. Download a backup now and then to keep your own copy.`;
       body.innerHTML = '';
       return;
     }
@@ -290,14 +292,18 @@
     });
   }
   // which copy to restore: the latest, one of the last 7 days or one of the last 12 months
+  // a copy's name for people: the latest, a day's or a month's first copy
+  // (the day and month in the page's language: a whole sentence in English couldn't be translated around them)
+  export function copyLabel(c, now) {
+    const d = now || new Date();
+    const dayName = ago => new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'long' }).format(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ago));
+    const monthName = ago => new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric' }).format(new Date(d.getFullYear(), d.getMonth() - ago, 1));
+    return c.kind === 'latest' ? 'The latest copy' : c.kind === 'daily' ? (c.ago === 0 ? 'Today’s first copy' : c.ago === 1 ? 'Yesterday’s first copy' : 'The first copy of ' + dayName(c.ago)) : (c.ago === 0 ? 'This month’s first copy' : 'The first copy of ' + monthName(c.ago));
+  }
   async function pickCopy() {
     const list = MC ? MC.allCopies(new Date()) : [{ name: 'money-timeline-plan.json', kind: 'latest' }];
-    // the day and month in the page's language (a whole sentence in English couldn't be translated around them)
     const now = new Date();
-    const dayName = ago => new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'long' }).format(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago));
-    const monthName = ago => new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - ago, 1));
-    const label = c => c.kind === 'latest' ? 'The latest copy' : c.kind === 'daily' ? (c.ago === 0 ? 'Today’s first copy' : c.ago === 1 ? 'Yesterday’s first copy' : 'The first copy of ' + dayName(c.ago)) : (c.ago === 0 ? 'This month’s first copy' : 'The first copy of ' + monthName(c.ago));
-    const y = await ask({ title: 'Which copy?', body: html`<p class="sub">The latest copy is from the last backup. The day’s and the month’s copies are the first backup of that day or month, so they are from before any mistake made later that day.</p><label class="field" for="bkCopy"><span>Backup copy</span><select id="bkCopy">${list.map(c => html`<option value="${c.name}">${label(c)}</option>`)}</select></label>`, ok: 'Restore' });
+    const y = await ask({ title: 'Which copy?', body: html`<p class="sub">The latest copy is from the last backup. The day’s and the month’s copies are the first backup of that day or month, so they are from before any mistake made later that day.</p><label class="field" for="bkCopy"><span>Backup copy</span><select id="bkCopy">${list.map(c => html`<option value="${c.name}">${copyLabel(c, now)}</option>`)}</select></label>`, ok: 'Restore' });
     const el = document.getElementById('bkCopy');
     return y && el ? el.value : null;
   }

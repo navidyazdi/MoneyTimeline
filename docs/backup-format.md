@@ -226,14 +226,29 @@ counts loans and debts with `excludeDebt`.
 ### `actuals`
 
 **`txns`**, imported bank transactions:
-`{ id, date, amount, name, desc, account, type, cat, manual, origAmount, note, extra, acct }`.
+`{ id, date, amount, name, desc, account, type, cat, manual, origAmount, note, tags, splits, reviewed, extra, acct }`.
 `amount` is negative for money out. `account` is the other party's account number; `acct` (0.33) the id of your own
-account the file was imported for (missing: the main current account). `cat` is the category; `manual: true` when you chose it yourself instead of a
-rule. `origAmount` is the bank's amount when you changed it. `extra` holds the other columns of the bank's CSV.
+account the file was imported for, or that you picked in the transaction window (missing: the main current account).
+`cat` is the category; `manual: true` when you chose it yourself instead of a rule. `origAmount` is the bank's amount
+when you changed it. `extra` holds the other columns of the bank's CSV.
+
+Since 0.38, all optional (a transaction without them is exactly as before, and loads unchanged):
+
+| Field | Meaning |
+|---|---|
+| `note` | your own words about it, up to 300 characters |
+| `tags` | short labels such as `["vacation", "work expense"]`: lower case, at most 10, each up to 30 characters, no commas or `#` |
+| `splits` | parts of the amount in other categories: `[{ amount, cat, note? }]`. Each `amount` has the transaction's sign (negative for money out) and together they are at most the whole amount; what is left keeps `cat`. Every total per category (Bank, Month in review, dashboards) counts the parts; Bills matches the whole amount. |
+| `reviewed` | `false` while it waits in To review on the Bank page (every transaction imported since 0.38 starts so); `true` once you looked at it. Missing on transactions from before 0.38: they count as reviewed. |
+
+Checked on load by `normTxn()` in `src/engine.js`: an empty note, tag list or split list is left out, and only
+`true` or `false` is kept for `reviewed`.
 
 **`rules`**, which category a transaction gets:
-`{ word, field, cat, dir, min, max }`. `field` is where to look for `word` (`any`, `name`, `desc`, `account`,
-`type`), `dir` is `"in"` or `"out"`, `min` and `max` limit the amount.
+`{ word, field, cat, dir, min, max, tag }`. `field` is where to look for `word` (`any`, `name`, `desc`, `account`,
+`type`), `dir` is `"in"` or `"out"`, `min` and `max` limit the amount. `tag` (0.38, optional) is added to the
+transactions the rule matches when they are imported, and once to those already there when you add the rule; the
+first matching rule gives the category, but every matching rule adds its tag.
 
 **`ignore`** (0.18.0 and later, may be missing): the regular payments you marked as not regular on the Bank page, so
 they aren't suggested again. Each is a key like `"out:basic fit"`: the direction (`in` or `out`) and the payee's name

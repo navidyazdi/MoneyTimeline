@@ -1,15 +1,15 @@
-  import { $, $$, fmtDate, html, raw } from './core.js';
-  import { catLabel, exact, fmtInputNum, parseAmount, state } from './state.js';
+  import { $$, E, html, raw } from './core.js';
+  import { catLabel, exact, state } from './state.js';
   import { persistLocal } from './storage.js';
-  import { categoryOptions, renderActuals, txnDetails } from './bank.js';
-  import { toast } from './actions.js';
+  import { categoryOptions, renderActuals } from './bank.js';
+  import { reviewWithCategory, splitRest } from './txns.js';
   import { CHEVRON, prefs, savePrefs } from './prefs.js';
   /* ---------- a searchable list (combobox): search on top, recently used, all, "N results" and "No results" ---------- */
   // Used for categories. The trigger is a <button> whose value is the choice, so forms read it like an input.
   const CBX = { el: null, anchor: null, opts: null };
   // extra: more attributes, as safe markup (html`…`)
   export const cbxTrigger = (id, value, placeholder, extra) => html`<button type="button" class="cbx-trigger${value ? '' : ' empty'}" id="${id}" value="${value || ''}" data-action="cbx-open" data-ph="${placeholder || 'Choose'}" aria-haspopup="listbox" aria-expanded="false"${extra || ''}><span class="cbx-val">${value ? catLabel(value) : placeholder || 'Choose'}</span>${CHEVRON}</button>`;
-  function closeCombo(focusBack) {
+  export function closeCombo(focusBack) {
     if (!CBX.el) return;
     CBX.el.remove();
     if (CBX.anchor) { CBX.anchor.setAttribute('aria-expanded', 'false'); if (focusBack) CBX.anchor.focus(); }
@@ -67,41 +67,11 @@
   document.addEventListener('mousedown', ev => { if (CBX.el && !CBX.el.contains(ev.target) && ev.target !== CBX.anchor && !(CBX.anchor && CBX.anchor.contains(ev.target))) closeCombo(); }, true);
   window.addEventListener('resize', () => closeCombo());
   // categories you picked lately come first
-  function rememberCategory(v) { if (!v) return; prefs.recentCats = [v].concat((prefs.recentCats || []).filter(x => x !== v)).slice(0, 5); savePrefs(); }
+  export function rememberCategory(v) { if (!v) return; prefs.recentCats = [v].concat((prefs.recentCats || []).filter(x => x !== v)).slice(0, 5); savePrefs(); }
   export function setCbx(btn, v) { btn.value = v; btn.classList.toggle('empty', !v); btn.querySelector('.cbx-val').innerHTML = v ? catLabel(v) : html`${btn.dataset.ph || 'Choose'}`; }
 
-  /* ---------- a bank transaction: change its category and amount; the original amount stays visible ---------- */
+  /* ---------- a bank transaction's amount, with the bank's own when you changed it (the window is in txns.js) ---------- */
   export const txAmountHtml = t => html`<span class="${t.amount < 0 ? 'neg' : 'pos'}">${exact(t.amount)}</span>${t.origAmount != null && Math.abs(t.origAmount - t.amount) > 0.004 ? html` <small class="was">(was ${exact(t.origAmount)} originally)</small>` : ''}`;
-  let txEditing = null;
-  export function openTxn(id) {
-    const t = state.txns.find(x => x.id === id);
-    if (!t) return;
-    txEditing = id;
-    $('#txTitle').textContent = t.name || t.desc || 'Transaction';
-    $('#txInfo').innerHTML = html`<b>${fmtDate(t.date)}</b>${t.name && t.desc ? html` · ${t.desc}` : ''}${txnDetails(t)}`;
-    $('#txCatSlot').innerHTML = cbxTrigger('txCat', t.cat || '', 'Choose a category', raw(' data-cbx="txdlg"'));
-    $('#txAmt').value = fmtInputNum(t.amount, 2);
-    $('#txWas').textContent = t.origAmount != null && Math.abs(t.origAmount - t.amount) > 0.004 ? `Was ${exact(t.origAmount)} originally` : 'Change it if the bank amount isn’t what it really cost you, for example when a friend paid you back part of it.';
-    const d = $('#txDlg');
-    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
-  }
-  $('#txCancel').addEventListener('click', () => { closeCombo(); $('#txDlg').close(); });
-  $('#txForm').addEventListener('submit', ev => {
-    ev.preventDefault();
-    const t = state.txns.find(x => x.id === txEditing);
-    if (!t) return;
-    const amt = Math.round(parseAmount($('#txAmt').value) * 100) / 100;
-    if (!Number.isFinite(amt) || amt === 0) { toast('Enter an amount (use − for money out).'); return; }
-    // keep the bank's own amount the first time it changes; changing it back removes the note
-    if (Math.abs(amt - t.amount) > 0.004) { if (t.origAmount == null) t.origAmount = t.amount; t.amount = amt; }
-    if (t.origAmount != null && Math.abs(t.origAmount - t.amount) <= 0.004) delete t.origAmount;
-    const cat = $('#txCat').value;
-    if (cat !== (t.cat || '')) { t.cat = cat; t.manual = !!cat; rememberCategory(cat); }
-    closeCombo();
-    $('#txDlg').close();
-    renderActuals(state.c);
-    persistLocal();
-  });
   export function comboAction(btn) {
     if (CBX.anchor === btn) { closeCombo(); return; }
     const kind = btn.dataset.cbx;
@@ -111,7 +81,9 @@
       onPick: v => {
         setCbx(btn, v);
         rememberCategory(v);
-        if (kind === 'txn') { const t = state.txns.find(x => x.id === btn.dataset.id); if (t) { t.cat = v; t.manual = !!v; renderActuals(state.c); persistLocal(); } }
+        if (kind === 'txn') { const t = state.txns.find(x => x.id === btn.dataset.id); if (t) { t.cat = v; t.manual = !!v; if (v && E.needsReview(t)) t.reviewed = true; renderActuals(state.c); persistLocal(); } }
+        if (kind === 'review') reviewWithCategory(state.txns.find(x => x.id === btn.dataset.id), v);
+        if (kind === 'txdlg') splitRest();
       },
     });
   }

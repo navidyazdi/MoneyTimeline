@@ -30,6 +30,12 @@ test('Settings, Language: Persian turns the page right to left, months too, and 
   await page.locator('#tab-overview').click();
   const monthName = new Intl.DateTimeFormat('fa-IR-u-ca-gregory', { month: 'long' }).format(new Date());
   await expect(page.locator('#monthCard')).toContainText(monthName);
+  // a select's arrow sits on the left, where its text ends (it covered the text in windows; found 2026-12-17)
+  await page.locator('#settingsBtn').click();
+  const pos = await page.locator('#set-lang').evaluate(el => getComputedStyle(el).backgroundPosition);
+  expect(pos).not.toContain('right');
+  expect(pos.startsWith('10px') || pos.startsWith('left')).toBeTruthy();
+  await page.locator('#tab-overview').click();
   // the side bar moved to the right
   const side = await page.locator('.side').boundingBox(), main = await page.locator('#main').boundingBox();
   expect(side.x).toBeGreaterThan(main.x);

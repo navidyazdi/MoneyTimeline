@@ -7,6 +7,7 @@
   import { MAIN_COLORS, accent, applyPlanColor, renderScenarios, setAccent } from './editor.js';
   import { flash } from './search.js';
   import { pageTourOf } from './page-tours.js';
+  import { toReview } from './txns.js';
   import { readHash, setTab } from './actions.js';
   import { prefs } from './prefs.js';
   import { hasLock } from './vault-ui.js';
@@ -55,7 +56,7 @@
     const go = (tab, label, hint) => menuItem('tab', label, hint, 'var(--accent)', MI_ICON.go, { tab });
     const phone = matchMedia('(max-width: 720px)').matches, st = statusInfo();
     const top = phone ? html`${menuItem('status-settings', st.title, st.short === 'Saved' ? 'Backups and where your plan is kept' : st.text, st.st === 'err' ? 'var(--crit)' : st.st === 'ok' ? 'var(--good)' : 'var(--warn)', MI_ICON.save)}${menuItem('notes-open', 'Quick notes', 'Write something down, add it later', 'var(--accent)', MI_ICON.go)}${menuItem('hide-amounts', document.documentElement.classList.contains('hide-amounts') ? 'Show amounts' : 'Hide amounts', 'For when someone looks along', 'var(--accent)', MI_ICON.go)}${menuItem('export-csv', 'Download as spreadsheet', 'Month by month as .csv', 'var(--accent)', MI_ICON.go)}<div class="menu-sec">Pages</div>` : '';
-    openMenu(anchor, html`${pageTourOf(state.tab) ? menuItem('page-tour', 'Show me around', 'A short tour of this page', 'var(--accent)', MI_ICON.tour) : ''}${top}${go('flow', 'Cash flow', 'Where the money goes')}${go('bills', 'Bills', 'What you pay this month, and subscriptions')}${go('dashboards', 'Dashboards', 'Your own charts')}${go('actuals', 'Bank', 'Your transactions and rules')}${prefs.featPeople ? go('people', 'People', 'Money between you and others') : ''}${go('settings', 'Settings', 'Password, backups, colors')}${menuItem('about', 'About', 'Version, help and the tour', 'var(--accent)', MI_ICON.go)}${menuItem('theme-open', 'Light or dark', 'And the color of your plan', 'var(--accent)', MI_ICON.go)}${hasLock() ? menuItem('lock-now', 'Lock now', 'Hide the app until you type your password', 'var(--accent)', MI_ICON.go) : ''}`, 'More');
+    openMenu(anchor, html`${pageTourOf(state.tab) ? menuItem('page-tour', 'Show me around', 'A short tour of this page', 'var(--accent)', MI_ICON.tour) : ''}${top}${go('flow', 'Cash flow', 'Where the money goes')}${go('bills', 'Bills', 'What you pay this month, and subscriptions')}${go('dashboards', 'Dashboards', 'Your own charts')}${go('actuals', 'Bank', toReview().length ? `${toReview().length} to review` : 'Your transactions and rules')}${prefs.featPeople ? go('people', 'People', 'Money between you and others') : ''}${go('settings', 'Settings', 'Password, backups, colors')}${menuItem('about', 'About', 'Version, help and the tour', 'var(--accent)', MI_ICON.go)}${menuItem('theme-open', 'Light or dark', 'And the color of your plan', 'var(--accent)', MI_ICON.go)}${hasLock() ? menuItem('lock-now', 'Lock now', 'Hide the app until you type your password', 'var(--accent)', MI_ICON.go) : ''}`, 'More');
   }
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-action]');

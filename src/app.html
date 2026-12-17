@@ -624,6 +624,10 @@
     <div class="fields">
       <label class="field" for="txCat"><span>Category</span><span id="txCatSlot"></span></label>
       <label class="field" for="txAmt"><span>Amount</span><input type="text" id="txAmt" inputmode="decimal" data-fmt="money" data-dec="2" data-neg="1" autocomplete="off"><small id="txWas"></small></label>
+      <label class="field" for="txAcct" id="txAcctField" hidden><span>Your account</span><select id="txAcct" translate="no"></select></label>
+      <div class="field wide"><label for="txTagIn">Tags</label><div class="tg-box" id="txTagBox"></div><div class="tg-sugg" id="txTagSugg"></div></div>
+      <label class="field wide" for="txNote"><span>Note</span><textarea id="txNote" rows="2" maxlength="300" placeholder="Anything you want to remember about it"></textarea></label>
+      <div class="field wide tx-split" id="txSplit"></div>
     </div>
     <div class="dlg-actions"><button type="button" class="btn ghost" id="txCancel">Cancel</button><button type="submit" class="btn primary">Save</button></div>
   </form>
@@ -717,6 +721,7 @@
 <script src="app/daychart.js"></script>
 <script src="app/review.js"></script>
 <script src="app/bank.js"></script>
+<script src="app/txns.js"></script>
 <script src="app/about.js"></script>
 <script src="app/picker.js"></script>
 <script src="app/agenda.js"></script>

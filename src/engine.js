@@ -1273,6 +1273,161 @@
     return parts.join(', ') + ` → ${r.cat}`;
   }
 
+  /* ---------- bank transactions: notes, tags, splits and the To review list (0.38) ---------- */
+  // On a transaction, all optional: note (your own words), tags (short labels such as "vacation"), splits (parts of the
+  // amount in other categories: [{ amount, cat, note }], same sign as the transaction; the rest keeps the transaction's
+  // own category) and reviewed (false: waiting in To review; missing or true: looked at, as every transaction from
+  // before 0.38 is).
+  const MAX_TAGS = 10, TAG_LEN = 30, TXN_NOTE_LEN = 300, MAX_SPLITS = 20;
+  const normTag = s => String(s == null ? '' : s).replace(/[#,]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, TAG_LEN).trim();
+  // one list of tags: no doubles, at most MAX_TAGS; a text is split at commas
+  function normTags(v) {
+    const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+    const out = [];
+    list.forEach(x => { const t = normTag(x); if (t && !out.includes(t) && out.length < MAX_TAGS) out.push(t); });
+    return out;
+  }
+  // the parts of a split, checked: an amount and a category each, with the transaction's sign
+  function normSplits(v, amount) {
+    if (!Array.isArray(v)) return [];
+    const sign = num(amount) < 0 ? -1 : 1;
+    return v.filter(s => s && typeof s === 'object' && Math.abs(num(s.amount)) >= 0.005 && String(s.cat || '').trim()).slice(0, MAX_SPLITS).map(s => {
+      const p = { amount: sign * Math.round(Math.abs(num(s.amount)) * 100) / 100, cat: String(s.cat).trim().slice(0, 60) };
+      const note = String(s.note || '').trim().slice(0, 120);
+      if (note) p.note = note;
+      return p;
+    });
+  }
+  // A transaction as loaded: the fields above checked. One without any of them comes back as it is (the same object).
+  function normTxn(t) {
+    if (!t || typeof t !== 'object' || !['note', 'tags', 'splits', 'reviewed'].some(k => k in t)) return t;
+    const x = Object.assign({}, t);
+    const note = typeof t.note === 'string' ? t.note.trim().slice(0, TXN_NOTE_LEN) : '';
+    if (note) x.note = note; else delete x.note;
+    const tags = normTags(t.tags);
+    if (tags.length) x.tags = tags; else delete x.tags;
+    const splits = normSplits(t.splits, t.amount);
+    if (splits.length) x.splits = splits; else delete x.splits;
+    if (typeof t.reviewed !== 'boolean') delete x.reviewed;
+    return x;
+  }
+  const needsReview = t => !!t && t.reviewed === false;
+  // What a transaction counts as per category: the rest of the amount in its own category (cat: the category to use for
+  // it, default t.cat) and each split part in its own. The parts always add up to the amount.
+  function txnParts(t, cat) {
+    const a = num(t.amount), main = cat === undefined ? (t.cat || '') : (cat || '');
+    const sp = normSplits(t.splits, a);
+    if (!sp.length) return [{ amount: a, cat: main, main: true }];
+    const rest = Math.round((a - sp.reduce((x, p) => x + p.amount, 0)) * 100) / 100;
+    return (Math.abs(rest) >= 0.005 ? [{ amount: rest, cat: main, main: true }] : []).concat(sp);
+  }
+  // Why the parts you typed can't be saved, or '' when they can: every part needs an amount above zero and a category,
+  // and together they can't be more than the transaction. parts: [{ amount (positive), cat }].
+  function splitProblem(amount, parts) {
+    const a = Math.abs(num(amount));
+    for (const p of parts || []) {
+      if (!(num(p.amount) > 0)) return 'amount';
+      if (!String(p.cat || '').trim()) return 'category';
+    }
+    const sum = (parts || []).reduce((x, p) => x + Math.abs(num(p.amount)), 0);
+    return sum > a + 0.005 ? 'too-much' : '';
+  }
+  // the tags of your transactions, most used first (to suggest them again)
+  function tagsUsed(txns) {
+    const n = new Map();
+    (txns || []).forEach(t => (Array.isArray(t && t.tags) ? t.tags : []).forEach(g => n.set(g, (n.get(g) || 0) + 1)));
+    return Array.from(n.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+  }
+  // Per tag, counted the way the Bank page counts: spent (money out minus refunds, transfers left out) and income.
+  // [{ tag, count, spent, inn, first, last }], the most spent first.
+  function tagTotals(txns, rules) {
+    const by = new Map();
+    (txns || []).forEach(t => {
+      const tags = Array.isArray(t && t.tags) ? t.tags : [];
+      if (!tags.length || !DATE_RE.test(t.date || '')) return;
+      const k = t.cat || categorize(t, rules);
+      let spent = 0, inn = 0;
+      txnParts(t, k).forEach(p => { if (p.cat === IGNORE_CAT) return; if (p.cat === 'Income') inn += p.amount; else spent -= p.amount; });
+      tags.forEach(g => {
+        const x = by.get(g) || { tag: g, count: 0, spent: 0, inn: 0, first: t.date, last: t.date };
+        x.count++; x.spent += spent; x.inn += inn;
+        if (t.date < x.first) x.first = t.date;
+        if (t.date > x.last) x.last = t.date;
+        by.set(g, x);
+      });
+    });
+    const r2 = v => Math.round(v * 100) / 100;
+    return Array.from(by.values()).map(x => Object.assign(x, { spent: r2(x.spent), inn: r2(x.inn) })).sort((a, b) => b.spent - a.spent || b.count - a.count || a.tag.localeCompare(b.tag));
+  }
+  // Tags that rules add: every matching rule with a tag (a rule's category still goes by the first that matches).
+  function ruleTags(t, rules) {
+    return normTags((rules || []).filter(r => r && r.tag && ruleMatches(r, t)).map(r => r.tag));
+  }
+  // Everyone you paid or who paid you, by name (payeeKey): how often, the total (money in +, out −), the average, the
+  // last date, the category most of them have and the ids. [{ key, name, count, total, avg, last, cat, ids }], the most
+  // often first.
+  function merchants(txns, rules) {
+    const by = new Map();
+    (txns || []).filter(t => t && DATE_RE.test(t.date || '') && Number.isFinite(+t.amount)).forEach(t => {
+      const key = payeeKey(t.name || t.desc);
+      if (!key) return;
+      const x = by.get(key) || { key, name: '', count: 0, total: 0, last: '', cats: new Map(), ids: [], names: [] };
+      x.count++; x.total += num(t.amount); x.ids.push(t.id); x.names.push(String(t.name || t.desc || key));
+      if (t.date >= x.last) { x.last = t.date; x.name = String(t.name || t.desc || key).slice(0, 80); }
+      const c = t.cat || categorize(t, rules) || '';
+      x.cats.set(c, (x.cats.get(c) || 0) + 1);
+      by.set(key, x);
+    });
+    return Array.from(by.values()).map(x => {
+      const cat = Array.from(x.cats.entries()).sort((a, b) => b[1] - a[1] || (a[0] ? 0 : 1) - (b[0] ? 0 : 1))[0][0];
+      const total = Math.round(x.total * 100) / 100;
+      // the name they all share (Albert Heijn 1234 and Albert Heijn 5678: Albert Heijn), as the bank wrote it
+      // (written in capitals by one bank and not by another: the one that isn't)
+      const shared = commonStart(x.names), cut = x.names.map(s => s.trim().replace(/\s+/g, ' ').slice(0, shared.length));
+      const name = shared.length >= 3 ? cut.find(s => s !== s.toUpperCase()) || cut[cut.length - 1] : x.name;
+      return { key: x.key, name, count: x.count, total, avg: Math.round(total / x.count * 100) / 100, last: x.last, cat, ids: x.ids };
+    }).sort((a, b) => b.count - a.count || Math.abs(b.total) - Math.abs(a.total) || a.key.localeCompare(b.key));
+  }
+  // The start (whole words, in lower case) a list of names shares, without a number at its end (a branch or card number)
+  function commonStart(names) {
+    const texts = (names || []).map(s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (!texts.length) return '';
+    let pre = texts.reduce((a, s) => { let k = 0; while (k < a.length && k < s.length && a[k] === s[k]) k++; return a.slice(0, k); });
+    if (!texts.every(s => s.length === pre.length || /[\s\-*.,:#/]/.test(s[pre.length] || ' '))) pre = pre.replace(/\S*$/, '');
+    return pre.replace(/[\s\d\-*.,:#/]+$/, '').trim();
+  }
+  // A rule that catches every transaction of one payee: the start their names share, looked for in the name (or
+  // anywhere, when some have no name). { word, field }
+  function ruleForPayee(list) {
+    const ts = (list || []).filter(Boolean);
+    const named = ts.length > 0 && ts.every(t => String(t.name || '').trim());
+    const texts = ts.map(t => String((named ? t.name : t.name || t.desc) || '')).filter(s => s.trim());
+    if (!texts.length) return { word: '', field: 'any' };
+    let pre = commonStart(texts);
+    if (pre.length < 3) pre = payeeKey(texts[0]).split(' ').slice(0, 2).join(' ');
+    return { word: pre.slice(0, 60), field: named ? 'name' : 'any' };
+  }
+  // A few categories to pick from for a transaction in To review: the one it has (a rule's guess), Income for money in,
+  // the one this payee had most often before, the ones you picked lately (recent), then the ones your transactions in
+  // the same direction have most. At most n.
+  function reviewChoices(t, txns, recent, n) {
+    const out = [], inn = num(t.amount) > 0;
+    const add = c => { if (c && !out.includes(c) && (c !== IGNORE_CAT || t.cat === IGNORE_CAT) && (c !== 'Income' || inn || t.cat === 'Income')) out.push(c); };
+    add(t.cat);
+    if (inn) add('Income');
+    const key = payeeKey(t.name || t.desc), seen = new Map(), most = new Map();
+    (txns || []).forEach(x => {
+      if (!x || x === t || x.id === t.id || !x.cat || needsReview(x)) return;
+      if (key && payeeKey(x.name || x.desc) === key) seen.set(x.cat, (seen.get(x.cat) || 0) + 1);
+      if ((num(x.amount) > 0) === inn) most.set(x.cat, (most.get(x.cat) || 0) + 1);
+    });
+    const byCount = m => Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+    byCount(seen).forEach(add);
+    (recent || []).forEach(add);
+    byCount(most).forEach(add);
+    return out.slice(0, n || 3);
+  }
+
   /* ---------- people: money between you and others (optional feature) ---------- */
   // { contacts: [{ id, name, note }], entries: [{ id, contact, date, amount (> 0), dir: 'gave' | 'got', note }] }
   // "gave": you paid or lent them money; "got": they paid or lent you money (or paid you back).
@@ -2027,17 +2182,22 @@
   /* ---------- month in review: how a month that ended went ---------- */
   const NO_CAT = 'Not categorized', IGNORE_CAT = 'Ignore (transfer)';
   // Bank transactions of one month, the way the Bank page counts them: Income is money in, transfers are left out, the
-  // rest is spending per category (a refund lowers its category). byCat: Map name -> spent.
+  // rest is spending per category (a refund lowers its category). A split transaction counts in each of its parts'
+  // categories (txnParts). byCat: Map name -> spent; uncategorized: transactions with a part without a category.
   function bankTotals(list, rules) {
     const byCat = new Map();
     let inn = 0, unc = 0;
     list.forEach(t => {
-      const a = num(t.amount), k = t.cat || categorize(t, rules);
-      if (k === IGNORE_CAT) return;
-      if (k === 'Income') { inn += a; return; }
-      if (!k) unc++;
-      const key = k || NO_CAT;
-      byCat.set(key, (byCat.get(key) || 0) - a);
+      let open = false;
+      txnParts(t, t.cat || categorize(t, rules)).forEach(p => {
+        const a = p.amount, k = p.cat;
+        if (k === IGNORE_CAT) return;
+        if (k === 'Income') { inn += a; return; }
+        if (!k) open = true;
+        const key = k || NO_CAT;
+        byCat.set(key, (byCat.get(key) || 0) - a);
+      });
+      if (open) unc++;
     });
     let out = 0;
     byCat.forEach(v => { out += v; });
@@ -2153,9 +2313,9 @@
   // refund. Money in (Income) and transfers between your own accounts are no spending. Budgets read transactions only
   // through here, so a transaction split over several categories can give one part per category.
   function txnSpend(t, rules) {
-    const k = t.cat || categorize(t, rules);
-    if (k === IGNORE_CAT || k === 'Income') return [];
-    return [{ cat: k || NO_CAT, amount: -num(t.amount) }];
+    // a split transaction counts each part in its own category (txnParts)
+    const k = t.cat || categorize(t, rules) || '';
+    return txnParts(t, k).filter(p => p.cat !== IGNORE_CAT && p.cat !== 'Income').map(p => ({ cat: p.cat || NO_CAT, amount: -num(p.amount) }));
   }
   // Budgets of month i of plan c. A category's budget is the monthly budget you set for it (Settings, Categories:
   // o.budgets) or else what your plan has for it in that month: regular costs, budget pots and one-time spending (not
@@ -2356,7 +2516,7 @@
   return {
     isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
-    RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
+    RULE_FIELDS, txnText, ruleMatches, categorize, describeRule, MAX_TAGS, normTag, normTags, normSplits, normTxn, needsReview, txnParts, splitProblem, tagsUsed, tagTotals, ruleTags, merchants, ruleForPayee, reviewChoices,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,
     normPeople, peopleBalances,
     MONTH_RE, DATE_RE, num, okMonth, mIdx, mKey, idxOr, daysIn, dayOf, pad2, isoOf, isLeap, utcDays, addDays,

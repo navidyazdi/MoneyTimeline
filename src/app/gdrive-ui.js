@@ -48,7 +48,7 @@
     if (code === 'NEEDS_SIGN_IN' || code === 'signin') return 'Money Timeline no longer has access to your Google Drive. Sign in again.';
     if (code === 'NO_ACCESS') return 'Google Drive access wasn’t allowed. Sign in again and tick the box for Google Drive.';
     if (code === 'CANCELED') return 'Sign-in was cancelled.';
-    if (code === 'NOT_CONFIGURED') return 'Google doesn’t recognise this copy of the app, so it can’t sign in. Install the app from its release page.';
+    if (code === 'NOT_CONFIGURED') return 'Google doesn’t recognise this copy of the app, so it can’t sign in. Use Download a backup for now.';
     return (e && e.message) || 'Something went wrong.';
   }
   const gdPlanCount = () => { const pl = planPayload(); return pl.items.length + pl.actuals.txns.length + pl.scenarios.length; };

@@ -277,3 +277,103 @@ test('copies: the day’s and month’s copy only the first time that day and mo
   assert.equal(C.planCount('{"encrypted":true,"vault":{}}'), null, 'encrypted: can’t tell');
   assert.equal(C.planCount('not json'), null);
 });
+
+/* ---------- Google Drive's app folder (the Android app's backup) ---------- */
+// the phone hands out the tokens: ctx.token(fresh); no client ID, secret or refresh token in the page
+const actx = (fk, tokens) => { const asked = []; let n = 0; return { fetch: fk.f, asked, token: async fresh => { asked.push(!!fresh); return (tokens || ['AT', 'AT2'])[fresh ? ++n : n]; } }; };
+test('appdata: list asks the hidden app folder and remembers each copy’s id', async () => {
+  const fk = fake([[200, { files: [{ id: 'L', name: 'money-timeline-plan.json', size: '1234', modifiedTime: '2026-12-17T10:00:00.000Z' }, { id: 'D', name: 'money-timeline-daily-thursday.json', size: '1200', modifiedTime: '2026-12-17T08:00:00.000Z' }] }]]);
+  const cfg = {}, ctx = actx(fk);
+  const files = await C.appdata.list(cfg, ctx);
+  const u = new URL(fk.calls[0].url);
+  assert.equal(u.origin + u.pathname, 'https://www.googleapis.com/drive/v3/files');
+  assert.equal(u.searchParams.get('spaces'), 'appDataFolder');
+  assert.equal(u.searchParams.get('q'), 'trashed = false');
+  assert.match(u.searchParams.get('fields'), /files\(id,name,size,modifiedTime\)/);
+  assert.equal(fk.calls[0].headers.Authorization, 'Bearer AT');
+  assert.deepEqual(files.map(f => [f.name, f.size]), [['money-timeline-plan.json', 1234], ['money-timeline-daily-thursday.json', 1200]]);
+  assert.deepEqual(cfg.ids, { 'money-timeline-plan.json': 'L', 'money-timeline-daily-thursday.json': 'D' });
+  assert.equal(C.appdata.scope, 'https://www.googleapis.com/auth/drive.appdata');
+});
+test('appdata: a new copy is one multipart upload into appDataFolder; a known one is updated in place', async () => {
+  const fk = fake([[200, { id: 'NEW' }], [200, { id: 'NEW' }]]);
+  const cfg = { ids: {} }, ctx = actx(fk);
+  const r = await C.appdata.put(cfg, 'money-timeline-plan.json', '{"p":"é"}', ctx);
+  const up = fk.calls[0];
+  assert.equal(up.method, 'POST');
+  assert.equal(up.url, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id');
+  const boundary = up.headers['Content-Type'].match(/^multipart\/related; boundary=(.+)$/)[1];
+  const parts = up.body.split('--' + boundary);
+  assert.deepEqual(JSON.parse(parts[1].split('\r\n\r\n')[1]), { name: 'money-timeline-plan.json', parents: ['appDataFolder'], mimeType: 'application/json' });
+  assert.equal(parts[2].split('\r\n\r\n')[1], '{"p":"é"}\r\n');
+  assert.deepEqual(r, { id: 'NEW', size: 10 }, 'the size in bytes (é is two)');
+  assert.equal(cfg.ids['money-timeline-plan.json'], 'NEW');
+  await C.appdata.put(cfg, 'money-timeline-plan.json', '{"p":2}', ctx);
+  assert.equal(fk.calls[1].method, 'PATCH');
+  assert.equal(fk.calls[1].url, 'https://www.googleapis.com/upload/drive/v3/files/NEW?uploadType=media&fields=id');
+  assert.equal(fk.calls[1].body, '{"p":2}');
+});
+test('appdata: a copy deleted in the meantime is made again', async () => {
+  const fk = fake([[404, { error: { code: 404, message: 'File not found: OLD.' } }], [200, { id: 'NEW' }]]);
+  const cfg = { ids: { 'a.json': 'OLD' } };
+  await C.appdata.put(cfg, 'a.json', '{}', actx(fk));
+  assert.equal(fk.calls[1].method, 'POST');
+  assert.equal(cfg.ids['a.json'], 'NEW');
+});
+test('appdata: get downloads with alt=media, looks the id up when it doesn’t know it, and is null when there is no copy', async () => {
+  const fk = fake([[200, { files: [{ id: 'L', name: 'money-timeline-plan.json' }] }], [200, '{"items":[]}']]);
+  const cfg = {};
+  assert.equal(await C.appdata.get(cfg, 'money-timeline-plan.json', actx(fk)), '{"items":[]}');
+  assert.equal(fk.calls[1].url, 'https://www.googleapis.com/drive/v3/files/L?alt=media');
+  assert.equal(await C.appdata.get({}, 'money-timeline-daily-monday.json', actx(fake([[200, { files: [] }]]))), null);
+  // an id that went stale: looked up once more
+  const st = fake([[404, ''], [200, { files: [{ id: 'L2', name: 'a.json' }] }], [200, 'x']]);
+  assert.equal(await C.appdata.get({ ids: { 'a.json': 'L' } }, 'a.json', actx(st)), 'x');
+});
+test('appdata: a refused token is replaced once by a fresh one from the phone; then “sign in again”', async () => {
+  const fk = fake([[401, { error: { code: 401, message: 'Invalid Credentials' } }], [200, { files: [] }]]);
+  const ctx = actx(fk);
+  await C.appdata.list({}, ctx);
+  assert.deepEqual(ctx.asked, [false, true]);
+  assert.equal(fk.calls[1].headers.Authorization, 'Bearer AT2');
+  const twice = fake([[401, ''], [401, '']]);
+  await assert.rejects(C.appdata.list({}, actx(twice)), e => e.code === 'signin' && /Sign in again/.test(e.message));
+  // access removed in the Google account: insufficient permissions
+  await assert.rejects(C.appdata.list({}, actx(fake([[403, { error: { code: 403, message: 'Request had insufficient authentication scopes.' } }]]))), e => e.code === 'signin' && /no longer has access/.test(e.message));
+  // the Drive API isn't turned on in the Cloud project
+  await assert.rejects(C.appdata.list({}, actx(fake([[403, { error: { code: 403, message: 'Google Drive API has not been used in project 123 before or it is disabled.' } }]]))), e => e.code === 'setup');
+  // full Drive: the usual message
+  await assert.rejects(C.appdata.put({}, 'a.json', '{}', actx(fake([[403, { error: { message: 'The user\'s Drive storage quota has been exceeded.', errors: [{ reason: 'storageQuotaExceeded' }] } }]]))), /Google Drive storage is full/);
+  // no internet
+  await assert.rejects(C.appdata.list({}, actx(fake(['offline']))), e => e.code === 'offline' && /online/.test(e.message));
+  // no token: the phone's error comes through as it is
+  await assert.rejects(C.appdata.list({}, { fetch: fake([]).f, token: async () => { throw Object.assign(new Error('No Play services'), { code: 'NO_PLAY_SERVICES' }); } }), e => e.code === 'NO_PLAY_SERVICES');
+  await assert.rejects(C.appdata.list({}, { fetch: fake([]).f }), e => e.code === 'signin');
+});
+test('appdata: account shows the email of the signed-in Google account', async () => {
+  const fk = fake([[200, { user: { displayName: 'Sam Example', emailAddress: 'sam@example.com' } }]]);
+  assert.deepEqual(await C.appdata.account(actx(fk)), { email: 'sam@example.com', name: 'Sam Example' });
+  const u = new URL(fk.calls[0].url);
+  assert.equal(u.origin + u.pathname, 'https://www.googleapis.com/drive/v3/about');
+  assert.equal(u.searchParams.get('fields'), 'user(displayName,emailAddress)');
+  const before = Object.assign({}, C.endpoints.appdata);
+  C.setBase('appdata', 'http://127.0.0.1:9/');
+  assert.equal(C.endpoints.appdata.upload, 'http://127.0.0.1:9/upload/drive/v3/files');
+  Object.assign(C.endpoints.appdata, before);
+});
+test('backupDue: daily once a day, weekly after 7 days, monthly once a month, never when only by hand', () => {
+  const at = (y, m, d, h) => new Date(y, m, d, h || 12).toISOString();
+  const now = new Date(2026, 11, 17, 9, 0);
+  for (const f of ['daily', 'weekly', 'monthly']) assert.equal(C.backupDue(f, '', now), true, f + ': no backup yet');
+  assert.equal(C.backupDue('daily', at(2026, 11, 17, 1), now), false, 'already today');
+  assert.equal(C.backupDue('daily', at(2026, 11, 16, 23), now), true, 'yesterday evening');
+  assert.equal(C.backupDue('weekly', at(2026, 11, 11), now), false, '6 days ago');
+  assert.equal(C.backupDue('weekly', at(2026, 11, 10, 23), now), true, '7 days ago');
+  assert.equal(C.backupDue('monthly', at(2026, 11, 1, 0), now), false, 'this month');
+  assert.equal(C.backupDue('monthly', at(2026, 10, 30, 23), now), true, 'last month');
+  assert.equal(C.backupDue('off', '', now), false, 'only when you tap');
+  assert.equal(C.backupDue('sometimes', '', now), false, 'an unknown setting backs up nothing by itself');
+  assert.equal(C.backupDue('daily', at(2026, 11, 20), now), false, 'a clock that went back');
+  assert.equal(C.backupDue('daily', 'garbage', now), true);
+  assert.deepEqual(C.FREQS, ['daily', 'weekly', 'monthly', 'off']);
+});

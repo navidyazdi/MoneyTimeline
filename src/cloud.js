@@ -1,5 +1,6 @@
 /*
- * Money Timeline - cloud backup providers: personal cloud (WebDAV), Dropbox, Google Drive and OneDrive.
+ * Money Timeline - cloud backup providers: personal cloud (WebDAV), Dropbox, Google Drive and OneDrive, and the
+ * phone app's own backup to Google Drive's hidden app folder (appdata, signed in by the phone).
  * Plain HTTP calls through an injected fetch (ctx.fetch), so the same code runs in the page and on the server.
  * The app inlines this file at build time; the server and the tests load it directly in Node.
  *   provider.put(cfg, name, text, ctx)  provider.get(cfg, name, ctx) -> text | null  provider.test(cfg, ctx)
@@ -63,6 +64,12 @@
       token: 'https://oauth2.googleapis.com/token',
       files: 'https://www.googleapis.com/drive/v3/files',
       upload: 'https://www.googleapis.com/upload/drive/v3/files',
+    },
+    // the phone app's backup: Drive's hidden app folder, signed in with the phone's Google account (no client ID here)
+    appdata: {
+      files: 'https://www.googleapis.com/drive/v3/files',
+      upload: 'https://www.googleapis.com/upload/drive/v3/files',
+      about: 'https://www.googleapis.com/drive/v3/about',
     },
     onedrive: {
       auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -362,5 +369,103 @@
     },
   };
 
-  return { names, copiesToWrite, allCopies, isCopyName, planCount, pkce, oauth, endpoints, setBase, providers: { webdav, dropbox, gdrive, onedrive } };
+  /* ---------- Google Drive's app folder (the Android app's backup, like WhatsApp's) ---------- */
+  // A hidden folder in the user's Drive that only this app can see (scope drive.appdata). The phone signs in with
+  // Google and hands out short-lived access tokens: ctx.token(fresh) -> token; fresh = the last one was refused.
+  // cfg.ids remembers the id of every copy (name -> id), so an upload doesn't have to look it up first.
+  const APP_FOLDER = 'appDataFolder';
+  const authErr = (msg, code) => Object.assign(new Error(msg), { code });
+  async function aCall(ctx, url, opts) {
+    if (!ctx || typeof ctx.token !== 'function') throw authErr('Sign in with Google first.', 'signin');
+    const send = async fresh => {
+      const t = await ctx.token(fresh);
+      try { return await call(ctx, 'Google Drive', url, Object.assign({}, opts, { headers: Object.assign({}, opts.headers, { Authorization: 'Bearer ' + t }) })); }
+      catch (e) { throw authErr('Couldn’t reach Google Drive. Check that you are online.', 'offline'); }
+    };
+    let res = await send(false);
+    // the token ran out or was withdrawn: ask the phone for a new one, once
+    if (res.status === 401) res = await send(true);
+    return res;
+  }
+  function aFail(res, what) {
+    const low = (detail(res) + ' ' + res.text).toLowerCase();
+    if (res.status === 401) return authErr('Google Drive didn’t accept the sign-in. Sign in again.', 'signin');
+    if (res.status === 403 && /insufficient|scope|permission/.test(low) && !/quota|storage/.test(low)) return authErr('Money Timeline no longer has access to your Google Drive. Sign in again.', 'signin');
+    if (res.status === 403 && /accessnotconfigured|has not been used|is disabled/.test(low)) return authErr('The Google Drive API isn’t turned on for this app yet (Google Cloud console).', 'setup');
+    return fail('Google Drive', res, what);
+  }
+  const sizeOf = text => utf8(String(text)).length;
+  // every copy in the app folder, newest first: [{ id, name, size, modifiedTime }]
+  async function aList(cfg, ctx) {
+    const res = await aCall(ctx, endpoints.appdata.files + query({ spaces: APP_FOLDER, q: 'trashed = false', fields: 'files(id,name,size,modifiedTime)', orderBy: 'modifiedTime desc', pageSize: '100' }), { method: 'GET', headers: {} });
+    if (!res.ok) throw aFail(res, 'looking at your backups');
+    const files = ((res.json && res.json.files) || []).filter(f => f && f.id && typeof f.name === 'string').map(f => ({ id: f.id, name: f.name, size: +f.size || 0, modifiedTime: f.modifiedTime || '' }));
+    if (cfg) { cfg.ids = {}; files.slice().reverse().forEach(f => { cfg.ids[f.name] = f.id; }); }
+    return files;
+  }
+  async function aId(cfg, ctx, name) {
+    if (cfg.ids && cfg.ids[name]) return cfg.ids[name];
+    await aList(cfg, ctx);
+    return cfg.ids[name] || null;
+  }
+  const appdata = {
+    label: LABELS.gdrive,
+    scope: 'https://www.googleapis.com/auth/drive.appdata',
+    list: aList,
+    // saves one copy: in place when it is there, a new file in the app folder when not; returns { id, size }
+    async put(cfg, name, text, ctx) {
+      cfg.ids = cfg.ids || {};
+      let id = cfg.ids[name] || null, res = null;
+      if (id) {
+        res = await aCall(ctx, endpoints.appdata.upload + '/' + encodeURIComponent(id) + '?uploadType=media&fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text });
+        if (res.status === 404) { delete cfg.ids[name]; id = null; }   // deleted in the meantime: make it again
+      }
+      if (!id) {
+        const boundary = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+        const body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name, parents: [APP_FOLDER], mimeType: 'application/json' }) + '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + text + '\r\n--' + boundary + '--';
+        res = await aCall(ctx, endpoints.appdata.upload + '?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body });
+      }
+      if (!res.ok) throw aFail(res, 'saving');
+      if (res.json && res.json.id) cfg.ids[name] = res.json.id;
+      return { id: cfg.ids[name] || id, size: sizeOf(text) };
+    },
+    // the text of one copy, or null when there is none
+    async get(cfg, name, ctx) {
+      cfg.ids = cfg.ids || {};
+      let id = await aId(cfg, ctx, name);
+      if (!id) return null;
+      let res = await aCall(ctx, endpoints.appdata.files + '/' + encodeURIComponent(id) + '?alt=media', { method: 'GET', headers: {} });
+      if (res.status === 404) {   // an old id: look once more
+        delete cfg.ids[name];
+        id = await aId(cfg, ctx, name);
+        if (!id) return null;
+        res = await aCall(ctx, endpoints.appdata.files + '/' + encodeURIComponent(id) + '?alt=media', { method: 'GET', headers: {} });
+        if (res.status === 404) return null;
+      }
+      if (!res.ok) throw aFail(res, 'reading');
+      return res.text;
+    },
+    // the signed-in account, to show it: { email, name }
+    async account(ctx) {
+      const res = await aCall(ctx, endpoints.appdata.about + '?fields=' + encodeURIComponent('user(displayName,emailAddress)'), { method: 'GET', headers: {} });
+      if (!res.ok) throw aFail(res, 'checking the account');
+      const u = (res.json && res.json.user) || {};
+      return { email: String(u.emailAddress || ''), name: String(u.displayName || '') };
+    },
+  };
+  // Automatic backups (the phone app): is one due? freq: daily (not yet today), weekly (7 days on), monthly (not yet
+  // this month), off (only when you tap). lastAt: the last backup (ISO); no backup yet: always due.
+  const FREQS = ['daily', 'weekly', 'monthly', 'off'];
+  function backupDue(freq, lastAt, now) {
+    if (freq === 'off' || !FREQS.includes(freq)) return false;
+    const n = now instanceof Date && !isNaN(now) ? now : new Date(), t = lastAt ? new Date(toMs(lastAt)) : null;
+    if (!t || isNaN(t) || !toMs(lastAt)) return true;
+    if (t > n) return false;   // a clock that went back: wait for it
+    if (freq === 'daily') return dayKey(t) !== dayKey(n);
+    if (freq === 'monthly') return dayKey(t).slice(0, 7) !== dayKey(n).slice(0, 7);
+    const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+    return days >= 7;
+  }
+
+  return { names, copiesToWrite, allCopies, isCopyName, planCount, pkce, oauth, endpoints, setBase, providers: { webdav, dropbox, gdrive, onedrive }, appdata, backupDue, FREQS };
 });

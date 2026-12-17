@@ -16,6 +16,7 @@
     { key: 'loans', label: 'Loans & debts', groups: ['loans', 'debts'] },
     { key: 'spend', label: 'One-time spending', groups: ['spend'] },
     { key: 'saved', label: 'Set aside (savings, goals, budget pots)', groups: ['saved', 'budget'] },
+    { key: 'move', label: 'Between your accounts', groups: ['move'] },
   ];
   export function ledgerRows(c, g) {
     const rows = c.rows.filter(r => g.groups.includes(r.group) && r.values.some(v => v));
@@ -53,8 +54,12 @@
     const st = (cls, label, vals, fmt, flag, what) => html`<tr class="sum ${cls}"><th scope="row" class="sticky">${label}</th>${vals.map((v, i) => html`<td class="${(flag ? flag(v, i) : '') + yr(i) + (i === sel ? ' sel' : '')}"${what ? raw(xa({ what, i })) : ''}><span class="amt">${fmt(v)}</span></td>`)}</tr>`;
     const balFlag = v => v < 0 ? 'c-crit' : (c.buffer > 0 && v < c.buffer ? 'c-warn' : '');
     body.push(st('first', 'Left over', c.leftover, v => html`<span class="${v < -0.5 ? 'neg' : ''}">${splain(v)}</span>`, null, 'left'));
+    // with several accounts, each one under its total (0.33); a current account below zero is marked on its own
+    const subs = type => (c.accts || []).filter(a => a.type === type).length > 1 ? c.accts.filter(a => a.type === type).map(a => html`<tr class="sum acct-sub"><th scope="row" class="sticky">${uname(a.name)}</th>${c.acctBal[a.id].map((v, i) => html`<td class="${(type === 'current' && v < -0.5 ? 'c-warn' : '') + yr(i) + (i === sel ? ' sel' : '')}"${raw(xa({ what: 'acct', id: a.id, i }))}><span class="amt">${plain(v)}</span></td>`)}</tr>`) : [];
     body.push(st('', 'Current account', c.current, plain, v => v < 0 ? 'c-warn' : '', 'cur'));
+    body.push(...subs('current'));
     body.push(st('', 'Savings', c.savings, plain, null, 'sav'));
+    body.push(...subs('savings'));
     if (c.pots.length) body.push(st('', 'Budget pots', c.potTotal, plain, v => v < -0.5 ? 'c-warn' : '', 'pots'));
     body.push(st('big', 'Total balance', c.total, plain, balFlag, 'total'));
     if (c.debtLines.length) body.push(st('', 'Debt remaining', c.debt, plain));
@@ -101,11 +106,13 @@
     }
     const sum = (label, v, cls, what) => html`<div class="ml-sum${cls ? ' ' + cls : ''}"><span>${label}</span><span class="a"${what ? raw(xa({ what, i })) : ''}>${plain(v)}</span></div>`;
     const left = c.leftover[i];
+    // each account under its total when there is more than one of the kind (0.33)
+    const subSums = type => { const of = (c.accts || []).filter(a => a.type === type); return of.length > 1 ? of.map(a => { const v = c.acctBal[a.id][i]; return html`<div class="ml-sum sub${type === 'current' && v < -0.5 ? ' warn' : ''}"><span>${uname(a.name)}</span><span class="a"${raw(xa({ what: 'acct', id: a.id, i }))}>${plain(v)}</span></div>`; }) : ''; };
     box.innerHTML = html`<div class="ml-strip" role="group" aria-label="Months">${strip}</div>
       <div class="ml-body">
         <div class="ml-tiles"><div class="ml-tile${flag(c.total[i])}"><span>Total balance</span><b${raw(xa({ what: 'total', i }))}>${plain(c.total[i])}</b></div><div class="ml-tile${left < -0.5 ? ' warn' : ''}"><span>Left over</span><b class="${left < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'left', i }))}>${splain(left)}</b></div></div>
         ${groups.length ? html`<div class="ml-groups">${groups}</div>` : raw('<p class="muted">Nothing in this month yet. Add items in Income & costs.</p>')}
-        <div class="ml-accts"><div class="ml-ah">At the end of ${mLong(c.months[i])}</div>${sum('Current account', c.current[i], c.current[i] < 0 ? 'warn' : '', 'cur')}${sum('Savings', c.savings[i], '', 'sav')}${c.pots.length ? sum('Budget pots', c.potTotal[i], '', 'pots') : ''}${sum('Total balance', c.total[i], 'big', 'total')}${c.debtLines.length ? sum('Debt remaining', c.debt[i], 'quiet') : ''}</div>
+        <div class="ml-accts"><div class="ml-ah">At the end of ${mLong(c.months[i])}</div>${sum('Current account', c.current[i], c.current[i] < 0 ? 'warn' : '', 'cur')}${subSums('current')}${sum('Savings', c.savings[i], '', 'sav')}${subSums('savings')}${c.pots.length ? sum('Budget pots', c.potTotal[i], '', 'pots') : ''}${sum('Total balance', c.total[i], 'big', 'total')}${c.debtLines.length ? sum('Debt remaining', c.debt[i], 'quiet') : ''}</div>
         <p class="ml-hint">Tap an item to change it · tap a number twice to see where it comes from · swipe for the next month</p>
       </div>`;
     const s = box.querySelector('.ml-strip'), on = box.querySelector('.ml-mo.on');

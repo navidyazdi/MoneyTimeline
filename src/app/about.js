@@ -24,6 +24,10 @@
     }
     add('Each month, the new total equals the old total plus money in minus money out', e1 < 0.01, `largest gap ${exact(e1)}`);
     add('Current account, savings and budget pots add up to the total', e2 < 0.01, `largest gap ${exact(e2)}`);
+    // 0.33: each account on its own adds up to the current account and savings
+    let e6 = 0;
+    for (let i = 0; i < c.H; i++) ['current', 'savings'].forEach(t => { const sum = (c.accts || []).filter(a => a.type === t).reduce((x, a) => x + c.acctBal[a.id][i], 0); e6 = Math.max(e6, Math.abs(sum - (t === 'current' ? c.current[i] : c.savings[i]))); });
+    add('Your accounts add up to the current account and savings', e6 < 0.01, `largest gap ${exact(e6)}`);
     add('The day-by-day balance ends exactly on the month-end balance', e3 < 0.01, `largest gap ${exact(e3)}`);
     add('Item rows add up to the monthly totals', e4 < 0.01, `largest gap ${exact(e4)}`);
     let e5 = 0;

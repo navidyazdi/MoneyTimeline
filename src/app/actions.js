@@ -6,6 +6,7 @@
   import { hideTip, renderFlowChart } from './charts.js';
   import { LEDGER_GROUPS, ledgerRows, renderLedger } from './months.js';
   import { catNameOk, readSettingsNow, readSettingsSoon, renameCategoryEverywhere, renderCategories, renderChanges, renderEditor, renderScenarios, scenarioColorTip, setCategories, setShowPast, whenText } from './editor.js';
+  import { acctValue, multiAccounts } from './accounts.js';
   import { openEdit } from './focus.js';
   import { comboAction, openTxn, setCbx } from './combobox.js';
   import { closeSearch, flash } from './search.js';
@@ -19,6 +20,7 @@
   import { NOTE, openNotes, renderNoteCount, renderUserBanners, saveBanners } from './notes.js';
   import { renderDashboards } from './dashboards.js';
   import { renderCashflow } from './cashflow.js';
+  import { renderBills } from './bills.js';
   import { DASH_DEFAULT, FEATURE_IDEAS, PREF_DEFAULTS, applyDashboard, applyPrefs, dashCancel, dashCollapse, dashLayout, dashMove, exportPrefs, openDashDialog, prefs, saveDash, savePrefs } from './prefs.js';
   import { aiAction, isLocked, lockAction, lockNow, openSealedFile, setLockMinutes } from './vault-ui.js';
   import { renderBackupCard } from './cloud-ui.js';
@@ -38,18 +40,19 @@
     if (t === 'settings') { renderBackupCard(); renderDriveCard(); }
     if (t === 'dashboards') renderDashboards();
     if (t === 'flow') renderCashflow();
+    if (t === 'bills') renderBills();
     if (t === 'about') requestAnimationFrame(clampChangelog);
     hideTip();
   }
   export function applyTab() {
-    ['overview', 'months', 'flow', 'dashboards', 'plan', 'agenda', 'actuals', 'people', 'settings', 'about'].forEach(t => {
+    ['overview', 'months', 'flow', 'bills', 'dashboards', 'plan', 'agenda', 'actuals', 'people', 'settings', 'about'].forEach(t => {
       $('#view-' + t).hidden = t !== state.tab;
       const tb = $('#tab-' + t); if (tb) tb.setAttribute('aria-selected', String(t === state.tab));
     });
     // Settings and About sit at the bottom of the sidebar; on a phone Bank, People and those live under More
     $('#settingsBtn').setAttribute('aria-current', String(state.tab === 'settings'));
     $('#aboutBtn').setAttribute('aria-current', String(state.tab === 'about'));
-    $('#tabMore').classList.toggle('on', ['flow', 'dashboards', 'actuals', 'people', 'settings', 'about'].includes(state.tab));
+    $('#tabMore').classList.toggle('on', ['flow', 'bills', 'dashboards', 'actuals', 'people', 'settings', 'about'].includes(state.tab));
     $('#pageTitle').textContent = PAGE_TITLES[state.tab] || 'Overview';
     $('#banners').classList.toggle('on-ov', state.tab === 'overview');   // the welcome shows on Overview only
     document.title = (state.tab === 'overview' ? '' : MTI18n.t(PAGE_TITLES[state.tab] || '') + ' · ') + 'Money Timeline';
@@ -87,7 +90,7 @@
   });
   export function readHash() {
     const h = (location.hash || '').replace('#', '');
-    if (['overview', 'months', 'flow', 'dashboards', 'plan', 'agenda', 'actuals', 'people', 'settings', 'about'].includes(h)) state.tab = h;
+    if (['overview', 'months', 'flow', 'bills', 'dashboards', 'plan', 'agenda', 'actuals', 'people', 'settings', 'about'].includes(h)) state.tab = h;
   }
   let toastTimer = null;
   // the message shows first and its text a moment later, so screen readers announce it; a longer one stays longer
@@ -354,6 +357,8 @@
   onAction('csv-import', () => {
     if (state.csv) {
       const fresh = csvRowsToTxns(state.csv.rows, state.csv.map), have = new Set(state.txns.map(x => x.id));
+      // the account the file comes from, when you have several (0.33)
+      if (multiAccounts()) { const mine = state.csv.mine || acctValue('', 'current'); fresh.forEach(t => { t.acct = mine; }); }
       const add = fresh.filter(x => !have.has(x.id));
       add.forEach(applyRules);
       updatePlan({ txns: state.txns.concat(add) }); state.csv = null;

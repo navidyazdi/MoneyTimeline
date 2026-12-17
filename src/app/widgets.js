@@ -386,8 +386,10 @@
     const hint = v => p ? `Plan expected ${money(v)}` : 'Outside the current plan';
     return join([
       html`<label class="field wide" for="ck-date"><span>Your balances on the morning of</span>${pickBtnHtml('ck-date', 'ck-date', iso, 'date', {})}<small${iso < todayIso() ? raw(' class="warn-text"') : ''}>${iso < todayIso() ? 'This is before today, so your plan will start in the past and soon ask for a check-in again. Normally you check in with today’s date and the balances you see in your banking app today.' : 'Normally today: enter the balances you see in your banking app now.'}</small></label>`,
-      fInputCk('ck-cur', 'Current account', p ? p.cur : CFG.openingCurrent, hint(p && p.cur), true, p ? p.cur : null),
-      fInputCk('ck-sav', 'Savings', p ? p.sav : CFG.openingSavings, hint(p && p.sav), true, p ? p.sav : null),
+      // with your own accounts (0.33): one field per account
+      CFG.accounts ? CFG.accounts.map(a => fInputCk('ck-acct-' + a.id, a.name, p ? p.accts[a.id] : a.opening, hint(p && p.accts[a.id]), true, p ? p.accts[a.id] : null)) : [
+        fInputCk('ck-cur', 'Current account', p ? p.cur : CFG.openingCurrent, hint(p && p.cur), true, p ? p.cur : null),
+        fInputCk('ck-sav', 'Savings', p ? p.sav : CFG.openingSavings, hint(p && p.sav), true, p ? p.sav : null)],
       c.pots.map(pt => fInputCk('ck-pot-' + pt.id, pt.name + ' (budget pot)', p ? p.pots[pt.id] : num(CFG.pots[pt.id]), hint(p && p.pots[pt.id]), true, p ? p.pots[pt.id] : null)),
       html`<div class="field wide ck-total" id="ckTotal" role="status" aria-live="polite" hidden></div>`,
       ckLoans().length ? html`<div class="field wide"><span>Loans still owed</span><small>Check these against your lender’s app; they’re filled in from the plan.</small></div>` : '',
@@ -412,7 +414,8 @@
     const c = state.c, st = settings();
     const iso = $('#ck-date').value;
     if (!DATE_RE.test(iso)) { const e = $('#ckError'); e.textContent = 'Pick the date of your balances.'; e.hidden = false; return; }
-    const actual = { cur: pa($('#ck-cur').value), sav: pa($('#ck-sav').value), pots: {}, loans: {} };
+    const actual = st.accounts ? { accts: {}, pots: {}, loans: {} } : { cur: pa($('#ck-cur').value), sav: pa($('#ck-sav').value), pots: {}, loans: {} };
+    (st.accounts || []).forEach(a => { const el = $('#ck-acct-' + CSS.escape(String(a.id))); actual.accts[a.id] = el ? pa(el.value) : a.opening; });
     c.pots.forEach(pt => { const el = $('#ck-pot-' + CSS.escape(String(pt.id))); actual.pots[pt.id] = el ? pa(el.value) : 0; });
     ckLoans().forEach(it => { const el = $('#ck-loan-' + CSS.escape(String(it.id))); if (el) actual.loans[it.id] = pa(el.value); });
     // move the plan to the new start: bake in yearly increases, update loan balances and goal progress (see engine.js)

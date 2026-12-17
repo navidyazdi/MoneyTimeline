@@ -39,7 +39,7 @@
     d = d || {};
     const today = now || new Date();
     const start = okMonth(d.startMonth) ? d.startMonth : mKey(today.getFullYear() * 12 + today.getMonth());
-    return {
+    const out = {
       currency: /^[A-Z]{3}$/.test(d.currency) ? d.currency : 'EUR',
       locale: LOCALES.includes(d.locale) ? d.locale : 'en-US',
       startMonth: start,
@@ -56,6 +56,61 @@
       categories: normCategories(d.categories),
       example: !!d.example,
     };
+    // several accounts (0.33): only in a plan that has them. The balances of the accounts win; openingCurrent and
+    // openingSavings stay their sums, so an older version reading this plan still gets the right totals.
+    const accounts = normAccounts(d.accounts, out);
+    if (accounts) {
+      out.accounts = accounts;
+      const sum = t => Math.round(accounts.filter(a => a.type === t).reduce((x, a) => x + a.opening, 0) * 100) / 100;
+      out.openingCurrent = sum('current');
+      out.openingSavings = sum('savings');
+    }
+    return out;
+  }
+
+  /* ---------- your accounts (0.33) ---------- */
+  // settings.accounts: [{ id, name, type: 'current' | 'savings', opening }], in your order. The first of each type is
+  // the main one: items without an account use it, and so do the words 'current' and 'savings' that items had before.
+  // Without it a plan has one current account and one savings account (openingCurrent, openingSavings).
+  const ACCT_TYPES = ['current', 'savings'];
+  const acctId = s => String(s == null ? '' : s).trim().slice(0, 40);
+  function normAccounts(list, st) {
+    if (!Array.isArray(list)) return null;
+    const out = [], seen = new Set();
+    list.forEach(a => {
+      if (!a || typeof a !== 'object') return;
+      const id = acctId(a.id);
+      // 'current' and 'savings' mean "the main one", and 'pot:…' is a budget pot: never an account's own id
+      if (!id || seen.has(id) || ACCT_TYPES.includes(id) || id.startsWith('pot:')) return;
+      const type = a.type === 'savings' ? 'savings' : 'current';
+      const name = String(a.name == null ? '' : a.name).trim().slice(0, 60) || (type === 'savings' ? 'Savings' : 'Current account');
+      seen.add(id);
+      out.push({ id, name, type, opening: num(a.opening) });
+    });
+    if (!out.length) return null;
+    // there is always a current account and a savings account
+    const fresh = base => { let k = 1; while (seen.has(base + k)) k++; seen.add(base + k); return base + k; };
+    if (!out.some(a => a.type === 'current')) out.unshift({ id: fresh('acc'), name: 'Current account', type: 'current', opening: num(st && st.openingCurrent) });
+    if (!out.some(a => a.type === 'savings')) out.push({ id: fresh('acc'), name: 'Savings', type: 'savings', opening: num(st && st.openingSavings) });
+    return out;
+  }
+  // The accounts of a plan, each with `main` for the first of its type. A plan without settings.accounts has two,
+  // with the ids 'current' and 'savings'.
+  function accountsOf(st) {
+    st = st || {};
+    const list = Array.isArray(st.accounts) && st.accounts.length ? st.accounts
+      : [{ id: 'current', name: 'Current account', type: 'current', opening: num(st.openingCurrent) }, { id: 'savings', name: 'Savings', type: 'savings', opening: num(st.openingSavings) }];
+    const firsts = {};
+    return list.map(a => { const main = !firsts[a.type]; firsts[a.type] = true; return Object.assign({}, a, { main }); });
+  }
+  // The account an item's account field points at: its id, or the main one of `type` for anything else (nothing,
+  // 'current', 'savings', an account that was removed). `type` limits it to one type; null takes either.
+  function resolveAccount(accts, a, type) {
+    const hit = a ? accts.find(x => x.id === a) : null;
+    if (hit && (!type || hit.type === type)) return hit.id;
+    const t = type || (a === 'savings' ? 'savings' : 'current');
+    const m = accts.find(x => x.type === t);
+    return m ? m.id : accts[0].id;
   }
 
   /* ---------- spending categories ---------- */
@@ -453,7 +508,12 @@
     // budget pots: regular costs marked as pots keep what isn't spent
     const pots = rawItems.filter(it => it.kind === 'expense' && it.pot && it.active !== false);
     const potIds = new Set(pots.map(it => it.id));
-    const acctOf = a => { a = a || 'current'; if (a.startsWith('pot:')) return potIds.has(a.slice(4)) ? a : 'current'; return a === 'savings' ? 'savings' : 'current'; };
+    // your accounts (0.33): which one each row takes money from (from) or puts it in (to)
+    const accts = accountsOf(st), acctType = {};
+    accts.forEach(a => { acctType[a.id] = a.type; });
+    const res = (a, type) => resolveAccount(accts, a, type);
+    // the kind of account a one-time item or agenda cost uses: 'current', 'savings' or a budget pot
+    const acctOf = a => { a = a || 'current'; if (a.startsWith('pot:')) return potIds.has(a.slice(4)) ? a : 'current'; if (acctType[a]) return acctType[a]; return a === 'savings' ? 'savings' : 'current'; };
     // When the plan starts mid-month, only what is still to come in that month counts: dated items on or after the
     // start day, and the remaining share of items without a day (they are spread evenly over the month, day by day).
     const restShare = (dim0 - sd + 1) / dim0;
@@ -480,7 +540,7 @@
     rawItems.forEach(it => {
       const r = it.kind === 'loan' && it.received;
       if (!r || !okMonth(r.month) || !(num(r.amount) > 0)) return;
-      items.push({ id: 'loanin-' + it.id, kind: 'once', dir: 'in', name: (it.name || 'Loan') + ' (loan paid out)', amount: num(r.amount), month: r.month, day: dayOf(r), account: 'current', important: !!it.important, active: it.active !== false, loanIn: true, src: it.id });
+      items.push({ id: 'loanin-' + it.id, kind: 'once', dir: 'in', name: (it.name || 'Loan') + ' (loan paid out)', amount: num(r.amount), month: r.month, day: dayOf(r), account: it.account || 'current', important: !!it.important, active: it.active !== false, loanIn: true, src: it.id });
     });
 
     for (const it of items) {
@@ -490,12 +550,24 @@
         const r = recurAmounts(it, S, H);
         info[it.id] = { s: r.s, e: r.e, perMonth: r.perMonthAt(Math.max(S, r.s)), perMonthAt: r.perMonthAt, months: r.months };
         if (!on) continue;
-        const key = it.kind === 'income' ? 'income' : it.kind === 'saving' ? 'saved' : it.pot ? 'budget' : 'costs';
+        let key = it.kind === 'income' ? 'income' : it.kind === 'saving' ? 'saved' : it.pot ? 'budget' : 'costs';
+        // a transfer goes from an account (the main current account) to an account (the main savings account). From a
+        // current account to a savings account it is set aside, as always; anything else only moves money between
+        // your accounts ('move'): it is no money in, out or set aside.
+        const row = { item: it, group: key, values: r.vals, acct: key === 'budget' ? 'pot:' + it.id : 'current' };
+        if (it.kind === 'saving') {
+          row.from = res(it.account, null); row.to = res(it.toAccount || 'savings', null);
+          const tf = acctType[row.from], tt = acctType[row.to];
+          if (!(tf === 'current' && tt === 'savings')) {
+            key = row.group = 'move';
+            row.fx = row.from === row.to ? { cur: 0, sav: 0 } : { cur: (tt === 'current') - (tf === 'current'), sav: (tt === 'savings') - (tf === 'savings') };
+          }
+        }
         // full0: the whole amount of the first month, before only the part still to come is counted
-        const full0 = r.vals[0];
+        row.full0 = r.vals[0];
         r.vals[0] *= firstShare(it, key, S);
-        r.vals.forEach((v, i) => { T[key][i] += v; if (key === 'costs' || key === 'budget') addCat(it.category || 'Other', i, v); });
-        rows.push({ item: it, group: key, values: r.vals, full0, acct: key === 'budget' ? 'pot:' + it.id : 'current' });
+        if (key !== 'move') r.vals.forEach((v, i) => { T[key][i] += v; if (key === 'costs' || key === 'budget') addCat(it.category || 'Other', i, v); });
+        rows.push(row);
         const day = dayOf(it);
         if (r.s > S && r.s < S + H) events.push({ mi: r.s, day, type: 'start', item: it, amount: amountAt(it, r.s, S) });
         if (r.e !== Infinity && r.e >= S && r.e < S + H - 1) events.push({ mi: r.e, day, type: 'end', item: it, amount: r.perMonthAt(r.e) });
@@ -580,23 +652,46 @@
         if (it.spend && g.n && g.dl < S + H) {
           const vals = z(), i = g.dl - S, v = g.achieved;
           vals[i] = v; T.spend[i] += v; addCat(it.category || 'Savings goals', i, v);
-          rows.push({ item: Object.assign({}, it, { kind: 'once', dir: 'out', account: 'savings', virtual: true, src: it.id }), group: 'spend', values: vals, acct: 'savings' });
+          rows.push({ item: Object.assign({}, it, { kind: 'once', dir: 'out', account: it.toAccount || 'savings', virtual: true, src: it.id }), group: 'spend', values: vals, acct: 'savings' });
           events.push({ mi: g.dl, day: 0, type: 'out', item: Object.assign({}, it, { account: 'savings', category: it.category || 'Savings goal' }), amount: v });
         }
       }
     }
 
+    // which of your accounts each row takes money from and puts it in (a budget pot is none of them)
+    const sidesOf = (group, acct, it) => {
+      if (group === 'budget') return { from: res(it.account, 'current') };
+      if (acct.startsWith('pot:')) return {};
+      if (group === 'income') return { to: res(it.account, 'current') };
+      if (group === 'extra') return { to: res(it.account, acct) };
+      if (group === 'spend') return { from: res(it.account, acct) };
+      if (group === 'saved') return { from: res(it.account, 'current'), to: res(it.toAccount, 'savings') };   // a goal
+      return { from: res(it.account, 'current') };
+    };
+    rows.concat(undated).forEach(r => { if (!('from' in r) && !('to' in r)) Object.assign(r, sidesOf(r.group, r.acct || 'current', r.item)); });
     // money moving between your current account, savings and budget pots
-    const curD = z(), savD = z(), potD = {};
+    const curD = z(), savD = z(), potD = {}, acctD = {};
     pots.forEach(p => { potD[p.id] = z(); });
+    accts.forEach(a => { acctD[a.id] = z(); });
     rows.forEach(r => {
-      const fx = effectOf(r.group, r.acct);
+      const fx = rowFx(r);
+      const from = r.from !== r.to ? acctD[r.from] : null, to = r.from !== r.to ? acctD[r.to] : null;
       r.values.forEach((v, i) => {
         if (!v) return;
         curD[i] += fx.cur * v; savD[i] += fx.sav * v;
         if (fx.pot && potD[fx.pot]) potD[fx.pot][i] += fx.potSign * v;
+        if (from) from[i] -= v;
+        if (to) to[i] += v;
       });
     });
+    // each account on its own; they add up to the current account and savings totals
+    const acctBal = {}, openAcct = {};
+    accts.forEach(a => {
+      openAcct[a.id] = num(a.opening);
+      let b = openAcct[a.id];
+      acctBal[a.id] = acctD[a.id].map(d => (b += d));
+    });
+    const curAccts = accts.filter(a => a.type === 'current');
     const current = z(), savings = z(), potTotal = z(), total = z(), totalIn = z(), totalOut = z(), leftover = z(), debt = z(), setAside = z();
     const potBal = {};
     pots.forEach(p => { potBal[p.id] = z(); });
@@ -641,9 +736,11 @@
     const firstCurNeg = current.findIndex(v => v < 0);
     if (firstNeg >= 0) events.push({ mi: S + firstNeg, day: 0, type: 'neg', amount: total[firstNeg] });
     if (firstBelow >= 0 && firstBelow !== firstNeg) events.push({ mi: S + firstBelow, day: 0, type: 'below', amount: total[firstBelow] });
-    if (firstCurNeg >= 0 && firstCurNeg !== firstNeg) events.push({ mi: S + firstCurNeg, day: 0, type: 'curneg', amount: current[firstCurNeg] });
+    // with several current accounts, each one warns on its own, also when the others make up for it
+    if (curAccts.length > 1) curAccts.forEach(a => { const k = acctBal[a.id].findIndex(v => v < -0.5); if (k >= 0) events.push({ mi: S + k, day: 0, type: 'acctneg', acct: { id: a.id, name: a.name }, amount: acctBal[a.id][k] }); });
+    else if (firstCurNeg >= 0 && firstCurNeg !== firstNeg) events.push({ mi: S + firstCurNeg, day: 0, type: 'curneg', amount: current[firstCurNeg] });
     pots.forEach(p => { const k = potBal[p.id].findIndex(v => v < -0.5); if (k >= 0) events.push({ mi: S + k, day: 0, type: 'potneg', item: p, amount: potBal[p.id][k] }); });
-    const order = { neg: 0, below: 1, curneg: 2, potneg: 3, in: 4, out: 5, repay: 6, 'repay-start': 7, payoff: 8, goal: 9, start: 10, end: 11 };
+    const order = { neg: 0, below: 1, curneg: 2, acctneg: 2, potneg: 3, in: 4, out: 5, repay: 6, 'repay-start': 7, payoff: 8, goal: 9, start: 10, end: 11 };
     events.sort((a, b) => a.mi - b.mi || (a.day || 0) - (b.day || 0) || order[a.type] - order[b.type]);   // bug found: by type before day put 18 Dec above 3 Dec
 
     const years = [];
@@ -654,10 +751,11 @@
       Y.months++; Y.lastMi = S + i; Y.inn += totalIn[i]; Y.out += totalOut[i]; Y.saved += setAside[i]; Y.left += leftover[i]; Y.end = total[i]; Y.debt = debt[i];
     }
 
-    return { S, H, sd, late, months, T, rows, undated, debtLines, events, info, cats, catsByMonth, catSpan, current, savings, potTotal, potBal, pots, goals, total, totalIn, totalOut, setAside, leftover, debt, openTotal, openCur: st.openingCurrent, openSav: st.openingSavings, openPots, openPotMap: Object.assign({}, st.pots || {}), debtNow, interestToGo, debtFree, debtOpen, debtExcluded, assets, debtAll, netWorth, hasAssets: assetItems.length > 0, excludedLines: debtExcluded.map((it, k) => ({ item: it, bal: excludedBal[k] })), lo, buffer: buf, belowCount, years };
+    return { S, H, sd, late, months, T, rows, undated, debtLines, events, info, cats, catsByMonth, catSpan, current, savings, potTotal, potBal, pots, goals, total, totalIn, totalOut, setAside, leftover, debt, openTotal, openCur: st.openingCurrent, openSav: st.openingSavings, openPots, openPotMap: Object.assign({}, st.pots || {}), debtNow, interestToGo, debtFree, debtOpen, debtExcluded, assets, debtAll, netWorth, hasAssets: assetItems.length > 0, excludedLines: debtExcluded.map((it, k) => ({ item: it, bal: excludedBal[k] })), lo, buffer: buf, belowCount, years, accts, acctBal, openAcct, multiAcct: accts.length > 2 };
   }
 
-  // How a row moves money: { cur, sav, pot (id), potSign }
+  // How a row moves money: { cur, sav, pot (id), potSign }. A transfer between your accounts brings its own.
+  const rowFx = r => r.fx || effectOf(r.group, r.acct);
   function effectOf(group, acct) {
     const a = acct || 'current';
     const pot = a.startsWith('pot:') ? a.slice(4) : null;
@@ -679,14 +777,17 @@
     const startCur = i === 0 ? c.openCur : c.current[i - 1];
     const startSav = i === 0 ? c.openSav : c.savings[i - 1];
     const startPot = i === 0 ? c.openPots : c.potTotal[i - 1];
+    // each account on its own (0.33)
+    const accts = c.accts || [], startAcct = {}, undAcct = {};
+    accts.forEach(a => { startAcct[a.id] = i === 0 ? c.openAcct[a.id] : c.acctBal[a.id][i - 1]; undAcct[a.id] = 0; });
     const evs = [];
     for (const r of c.rows) {
       const v = r.values[i];
       if (!(v > 0)) continue;
-      const fx = effectOf(r.group, r.acct);
+      const fx = rowFx(r);
       const d = effDay(r.item, mi, c.late), nodate = !!d && !dayOfRow(r, mi);   // nodate: no day set, counted on the 1st or the last day
       // full: the whole amount for the month; amt: what counts (in a mid-month first month only the part still to come)
-      evs.push({ name: r.item.name, group: r.group, acct: r.acct, item: r.item, amt: v, full: i === 0 && r.full0 > v ? r.full0 : v, cur: fx.cur * v, sav: fx.sav * v, pot: fx.pot ? fx.potSign * v : 0, day: d ? Math.min(d, dim) : 0, nodate });
+      evs.push({ name: r.item.name, group: r.group, acct: r.acct, item: r.item, amt: v, full: i === 0 && r.full0 > v ? r.full0 : v, cur: fx.cur * v, sav: fx.sav * v, pot: fx.pot ? fx.potSign * v : 0, from: r.from, to: r.to, day: d ? Math.min(d, dim) : 0, nodate });
     }
     evs.sort((a, b) => a.day - b.day || b.amt - a.amt);
     const dated = evs.filter(e => e.day > 0), und = evs.filter(e => !e.day);
@@ -694,15 +795,25 @@
     const frac = d => Math.max(0, Math.min(1, (d - d0) / (dim - d0)));
     let cur = startCur, sav = startSav, pot = startPot;
     for (const e of dated) { cur += e.cur; sav += e.sav; pot += e.pot; e.curAfter = cur + undCur * frac(e.day); e.savAfter = sav + undSav * frac(e.day); }
-    return { startCur, startSav, startPot, dim, d0, frac, rows: evs, dated, und, undCur, undSav, undPot };
+    und.forEach(e => { if (e.from === e.to) return; if (e.from in undAcct) undAcct[e.from] -= e.amt; if (e.to in undAcct) undAcct[e.to] += e.amt; });
+    return { startCur, startSav, startPot, dim, d0, frac, rows: evs, dated, und, undCur, undSav, undPot, startAcct, undAcct };
   }
+  // what a row of runningFor does to one account
+  const acctEffect = (e, id) => e.from === e.to ? 0 : (e.to === id ? e.amt : 0) - (e.from === id ? e.amt : 0);
   const portion = (e, d, run) => e.day ? (e.day <= d ? 1 : 0) : run.frac(d);
   // balance at the end of day `day`
   function balanceAt(run, day) {
     const f = run.frac(day);
     let cur = run.startCur + run.undCur * f, sav = run.startSav + run.undSav * f, pot = run.startPot + run.undPot * f;
     for (const e of run.dated) { if (e.day <= day) { cur += e.cur; sav += e.sav; pot += e.pot; } }
-    return { cur, sav, pot, total: cur + sav + pot };
+    // each account on its own
+    const accts = {};
+    Object.keys(run.startAcct || {}).forEach(id => {
+      let v = run.startAcct[id] + run.undAcct[id] * f;
+      for (const e of run.dated) if (e.day <= day) v += acctEffect(e, id);
+      accts[id] = v;
+    });
+    return { cur, sav, pot, total: cur + sav + pot, accts };
   }
 
   /* ---------- cash flow: where the money goes between two dates ---------- */
@@ -733,9 +844,10 @@
     for (const r of byKey.values()) {
       if (!(r.amount > 0.004)) continue;
       out.rows.push(r);
-      const dir = r.group === 'income' || r.group === 'extra' ? 'in' : r.group === 'saved' || r.group === 'budget' ? 'aside' : 'out';
+      // a transfer between your own accounts (0.33) is no money in, out or set aside
+      const dir = r.group === 'income' || r.group === 'extra' ? 'in' : r.group === 'saved' || r.group === 'budget' ? 'aside' : r.group === 'move' ? 'move' : 'out';
       r.dir = dir;
-      if (dir === 'in') out.inn += r.amount; else if (dir === 'out') out.out += r.amount; else out.aside += r.amount;
+      if (dir === 'in') out.inn += r.amount; else if (dir === 'out') out.out += r.amount; else if (dir === 'aside') out.aside += r.amount;
       out.dCur += r.cur; out.dSav += r.sav; out.dPot += r.pot;
     }
     out.rows.sort((x, y) => y.amount - x.amount);
@@ -828,12 +940,12 @@
       let v = i === 0 ? num((c.openPotMap || {})[pt.id]) : c.potBal[pt.id][i - 1];
       c.rows.forEach(r => {
         if (r.acct !== 'pot:' + pt.id || !r.values[i]) return;
-        const fx = effectOf(r.group, r.acct), dd = effDay(r.item, mi, c.late);
+        const fx = rowFx(r), dd = effDay(r.item, mi, c.late);
         v += fx.potSign * r.values[i] * (dd ? (dd <= d - 1 ? 1 : 0) : run.frac(d - 1));
       });
       pots[pt.id] = v;
     });
-    return { cur: b.cur, sav: b.sav, pot: b.pot, total: b.total, pots };
+    return { cur: b.cur, sav: b.sav, pot: b.pot, total: b.total, pots, accts: b.accts };
   }
   // What a loan still owes on the morning of a date, according to the plan
   function loanBalanceAt(c, it, iso) {
@@ -857,11 +969,19 @@
     return !(laterIso && laterIso >= today);
   }
   const checkinLoans = items => items.filter(it => it.kind === 'loan' && it.active !== false && it.mode !== 'until');
-  // Start the plan again from real balances on a date. `actual` = { cur, sav, pots: {id: amount}, loans: {id: balance} }.
+  // Start the plan again from real balances on a date. `actual` = { cur, sav, pots: {id: amount}, loans: {id: balance} },
+  // and with several accounts `accts: {id: amount}` (cur and sav are then their sums).
   // Yearly increases are baked into the amounts, loan balances and goal progress move to the new start.
   function applyCheckin(st, items, c, iso, actual, nowIso) {
     const newMi = mIdx(iso.slice(0, 7)), newDay = +iso.slice(8, 10);
     const p = projectedAt(c, iso);
+    let accounts = null;
+    if (Array.isArray(st.accounts) && st.accounts.length && actual.accts) {
+      const pa = (p && p.accts) || {};
+      accounts = st.accounts.map(a => Object.assign({}, a, { opening: Math.round(num(actual.accts[a.id] != null ? actual.accts[a.id] : pa[a.id] != null ? pa[a.id] : a.opening) * 100) / 100 }));
+      const sum = t => Math.round(accounts.filter(a => a.type === t).reduce((x, a) => x + a.opening, 0) * 100) / 100;
+      actual = Object.assign({}, actual, { cur: sum('current'), sav: sum('savings') });
+    }
     const pots = Object.assign({}, actual.pots || {});
     const actPots = Object.values(pots).reduce((a, v) => a + num(v), 0);
     const entry = { date: iso, at: nowIso || new Date().toISOString(), planned: !!p, plannedCur: p ? p.cur : 0, plannedSav: p ? p.sav : 0, plannedPots: p ? p.pot : 0, plannedTotal: p ? p.total : 0, actualCur: num(actual.cur), actualSav: num(actual.sav), actualPots: actPots, actualTotal: num(actual.cur) + num(actual.sav) + actPots };
@@ -880,6 +1000,7 @@
       return x;
     });
     const newSettings = Object.assign({}, st, { startMonth: mKey(newMi), startDay: newDay, openingCurrent: num(actual.cur), openingSavings: num(actual.sav), pots, history: (st.history || []).filter(h => h.date !== iso).concat([entry]), example: false });   // checking in again for the same date replaces the earlier one
+    if (accounts) newSettings.accounts = accounts;
     return { settings: newSettings, items: newItems, entry };
   }
 
@@ -1217,8 +1338,8 @@
     return canUndoAlone(log, k) ? applyChanges(flatNow, log[k].ch, 'before') : null;
   }
   const KIND_WORDS = { income: 'income', expense: 'regular cost', loan: 'loan', debt: 'debt', once: 'one-time item', saving: 'savings transfer', goal: 'savings goal', event: 'event' };
-  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done' };
-  const SETTING_WORDS = { openingCurrent: 'current account', openingSavings: 'savings', buffer: 'safety buffer', startMonth: 'start date', startDay: 'start date', horizon: 'months to show', currency: 'currency', locale: 'number format', pots: 'budget pots', categories: 'categories' };
+  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', toAccount: 'account it goes to', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done' };
+  const SETTING_WORDS = { openingCurrent: 'current account', openingSavings: 'savings', buffer: 'safety buffer', startMonth: 'start date', startDay: 'start date', horizon: 'months to show', currency: 'currency', locale: 'number format', pots: 'budget pots', categories: 'categories', accounts: 'accounts' };
   const fmtNum = v => typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null || v === '' ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v);
   const nameOf = (ch, key) => { const v = ch.a || ch.b || {}; return v[key] || ''; };
   // One line in plain words for a group of changes (the app adds the time and the buttons)
@@ -1368,7 +1489,7 @@
   //   start plus the lines is the total; `after` is the balance (or running total) after each line, in that order
   //   shown     the number on screen it should match; x a spec to explain a line
   //   undated   money in or out with no date at all: it counts in no month, so it is listed apart and not added
-  const GROUP_WORDS = { income: 'income', extra: 'one-time income', costs: 'regular cost', budget: 'into a budget pot', loans: 'loan payment', debts: 'debt payment', spend: 'one-time spending', saved: 'set aside' };
+  const GROUP_WORDS = { income: 'income', extra: 'one-time income', costs: 'regular cost', budget: 'into a budget pot', loans: 'loan payment', debts: 'debt payment', spend: 'one-time spending', saved: 'set aside', move: 'between your accounts' };
   // the name of each breakdown: [at the end of the month, on a chosen day]
   const BREAKDOWN_NAMES = {
     total: ['End-of-month total balance breakdown', 'Day-end total balance breakdown'],
@@ -1376,10 +1497,11 @@
     sav: ['End-of-month savings breakdown', 'Day-end savings breakdown'],
     pots: ['End-of-month budget pots breakdown', 'Day-end budget pots breakdown'],
     pot: ['End-of-month budget pot breakdown', 'Day-end budget pot breakdown'],
+    acct: ['End-of-month account breakdown', 'Day-end account breakdown'],
     in: ['Money in breakdown'], out: ['Money out breakdown'], aside: ['Set aside breakdown'], groups: ['Group total breakdown'],
     net: ['In minus out breakdown'], left: ['Left over breakdown'], item: ['Item amount breakdown'], debt: ['Debt remaining breakdown'],
   };
-  const BALANCE_KINDS = ['total', 'cur', 'sav', 'pots', 'pot'];
+  const BALANCE_KINDS = ['total', 'cur', 'sav', 'pots', 'pot', 'acct'];
   function explain(c, spec) {
     const out = explainSteps(c, spec);
     if (!out) return null;
@@ -1397,7 +1519,7 @@
     const sign = u => u.group === 'extra' ? 1 : -1;
     const pick = {
       total: u => sign(u), cur: u => u.acct === 'current' ? sign(u) : 0, left: u => u.acct === 'current' ? sign(u) : 0,
-      sav: u => u.acct === 'savings' ? sign(u) : 0, pots: u => u.acct.startsWith('pot:') ? sign(u) : 0, pot: u => u.acct === 'pot:' + spec.id ? sign(u) : 0,
+      sav: u => u.acct === 'savings' ? sign(u) : 0, acct: u => u.to === spec.id ? 1 : u.from === spec.id ? -1 : 0, pots: u => u.acct.startsWith('pot:') ? sign(u) : 0, pot: u => u.acct === 'pot:' + spec.id ? sign(u) : 0,
       in: u => u.group === 'extra' ? 1 : 0, out: u => u.group !== 'extra' ? 1 : 0, net: u => sign(u),
     }[spec.what];
     if (!pick) return [];
@@ -1425,7 +1547,7 @@
       // in the order they happen: by day, then what is spread over the month (or has no day) at the end
       run.rows.filter(e => e.day).concat(run.rows.filter(e => !e.day)).forEach(e => {
         if (filter && !filter(e)) return;
-        const eff = e[key], part = share(e);
+        const eff = typeof key === 'function' ? key(e) : e[key], part = share(e);
         if (!eff || !part) return;
         const amount = eff * part;
         sum += amount;
@@ -1439,6 +1561,14 @@
       case 'cur': balance('cur', run.startCur, at ? at.cur : c.current[i], 'Current account'); break;
       case 'sav': balance('sav', run.startSav, at ? at.sav : c.savings[i], 'Savings'); break;
       case 'pots': balance('pot', run.startPot, at ? at.pot : c.potTotal[i], 'Budget pots'); break;
+      case 'acct': {
+        // one of your accounts (0.33)
+        const a = (c.accts || []).find(x => x.id === spec.id);
+        if (!a) return null;
+        out.subject = a.name;
+        balance(e => acctEffect(e, a.id), run.startAcct[a.id], at ? at.accts[a.id] : c.acctBal[a.id][i], a.name);
+        break;
+      }
       case 'pot': {
         const pt = c.pots.find(p => p.id === spec.id);
         if (!pt) return null;
@@ -1606,6 +1736,126 @@
       out.push({ id: it.id, name: it.name, dir: dir > 0 ? 'in' : 'out', from, to, date: pays[0].date, m, months: months.size });
     });
     return out.sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
+  }
+
+  /* ---------- bills and subscriptions: what is due in a month, and what the bank already paid ---------- */
+  // A bill is a regular cost (not a budget pot, and not everyday spending spread over the month like groceries,
+  // unless it is a subscription), a loan payment or a debt payment. Regular income is listed apart, the same way.
+  const SUBS_CAT = 'Subscriptions';
+  function billKind(r) {
+    if (r.group === 'loans') return 'loan';
+    if (r.group === 'debts') return 'debt';
+    if (r.group === 'income') return 'income';
+    if (r.group === 'costs' && (!spreads(r.item) || r.item.category === SUBS_CAT)) return 'cost';
+    return '';
+  }
+  const cents = v => Math.round(v * 100) / 100;
+  // The bills of month i of the plan (c from compute), with txns your bank transactions. o: { today: 'YYYY-MM-DD',
+  // soon: days that count as "due soon" (7) }.
+  // Each bill: { id, item, name, kind ('cost', 'loan', 'debt' or 'income'), day (0: no day set), date, amount (the
+  // whole amount of that month), category, sub (a subscription: category Subscriptions), every (1, 2, 3, 6, 12),
+  // times (paid in that many set months a year, 0: by every), status, inDays (days from today to the date), txn }.
+  // Paid: a bank payment in the same month with the same name (payeeKey, as in priceChanges), the same direction and
+  // about the same amount (20% or 1 either way); each payment pays one bill. A bill whose date passed is overdue only
+  // when your bank transactions reach that date, otherwise nobody knows yet ('past').
+  // status: 'paid' | 'overdue' | 'soon' (within o.soon days, today included) | 'later' | 'past' | 'noday' (no day set).
+  // Totals of the bills (income not counted): total, paid, left, overdue (how many), count, paidCount; year: the
+  // next 12 months from this one (as far as the plan goes) { total, months }, months: [{ mi, total }] for each of them.
+  // subs: each subscription { id, item, name, monthly, yearly (paid over those 12 months), every, times } and their
+  // subsMonthly and subsYear; later: the payments of costs that don't come every month, in those 12 months, by month.
+  function billsFor(c, txns, i, o) {
+    o = o || {};
+    const today = DATE_RE.test(o.today || '') ? o.today : '', soon = o.soon == null ? 7 : num(o.soon);
+    const out = { mi: c.S + i, bills: [], income: [], total: 0, paid: 0, left: 0, overdue: 0, count: 0, paidCount: 0, year: { total: 0, months: 0 }, months: [], subs: [], subsMonthly: 0, subsYear: 0, later: [], bankTo: '' };
+    if (!(i >= 0 && i < c.H)) return out;
+    const mi = c.S + i, ym = mKey(mi), dim = daysIn(mi), y = Math.floor(mi / 12);
+    const tx = (txns || []).filter(t => t && DATE_RE.test(t.date || '') && Math.abs(+t.amount) > 0);
+    out.bankTo = tx.reduce((a, t) => t.date > a ? t.date : a, '');
+    const inMonth = tx.filter(t => t.date.slice(0, 7) === ym).map(t => ({ t, key: payeeKey(t.name || t.desc) })).filter(x => x.key);
+    // the whole amount of a month: in a first month that starts mid-month, also what was paid before the start day
+    const at = (r, k) => k === 0 && r.full0 > (r.values[0] || 0) ? r.full0 : (r.values[k] || 0);
+    const oftenOf = (r, kind) => kind === 'cost' || kind === 'income' ? { every: EVERY[r.item.every] ? +r.item.every : 1, times: payMonthsOf(r.item).length } : { every: kind === 'loan' ? 1 : 0, times: 0 };
+    const last = Math.min(c.H - 1, i + 11);
+    c.rows.forEach(r => {
+      const kind = billKind(r);
+      if (!kind) return;
+      const it = r.item, often = oftenOf(r, kind);
+      const category = kind === 'cost' ? (it.category || 'Other') : kind === 'income' ? 'Income' : 'Loans & debts';
+      const base = { id: it.src && it.virtual ? it.src : it.id, item: it, name: it.name || '', kind, category, sub: kind === 'cost' && it.category === SUBS_CAT, every: often.every, times: often.times };
+      const amount = at(r, i);
+      if (amount > 0.004) {
+        const day = Math.min(dayOfRow(r, mi), dim);
+        (kind === 'income' ? out.income : out.bills).push(Object.assign({}, base, { day, date: day ? isoOf(y, mi % 12, day) : '', amount: cents(amount) }));
+      }
+      if (kind === 'income') return;
+      // the next 12 months: subscriptions, and what doesn't come every month
+      let yearly = 0, firstK = -1;
+      for (let k = i; k <= last; k++) {
+        const v = at(r, k);
+        if (!(v > 0.004)) continue;
+        yearly += v;
+        if (firstK < 0) firstK = k;
+        if (kind === 'cost' && (often.every > 1 || often.times)) {
+          const m = c.S + k, d = Math.min(dayOfRow(r, m), daysIn(m));
+          out.later.push(Object.assign({}, base, { mi: m, day: d, date: d ? isoOf(Math.floor(m / 12), m % 12, d) : '', amount: cents(v) }));
+        }
+      }
+      if (base.sub && yearly > 0.004) {
+        const inf = c.info[it.id], m = c.S + firstK;
+        const monthly = inf && inf.perMonthAt ? inf.perMonthAt(Math.max(mi, m)) || inf.perMonthAt(m) : yearly / 12;
+        out.subs.push(Object.assign({}, base, { monthly: cents(monthly), yearly: cents(yearly) }));
+      }
+    });
+    const order = (a, b) => (a.day || 99) - (b.day || 99) || b.amount - a.amount || a.name.localeCompare(b.name);
+    out.bills.sort(order); out.income.sort(order);
+    // paid: the closest bank payment by amount, then by day
+    const used = new Set();
+    const match = (b, sign) => {
+      const nm = payeeKey(b.name);
+      if (nm.length < 3) return null;
+      let best = null, bestScore = Infinity;
+      inMonth.forEach((x, k) => {
+        if (used.has(k) || Math.sign(+x.t.amount) !== sign) return;
+        if (!(x.key.includes(nm) || (x.key.length >= 3 && nm.includes(x.key)))) return;
+        const a = Math.abs(+x.t.amount), diff = Math.abs(a - b.amount);
+        if (diff > Math.max(1, b.amount * 0.2)) return;
+        const score = diff * 100 + Math.abs(+x.t.date.slice(8, 10) - (b.day || 15));
+        if (score < bestScore) { bestScore = score; best = k; }
+      });
+      if (best == null) return null;
+      used.add(best);
+      const t = inMonth[best].t;
+      return { date: t.date, amount: cents(Math.abs(+t.amount)), name: t.name || t.desc || '' };
+    };
+    const lastIso = isoOf(y, mi % 12, dim);
+    const statusOf = b => {
+      if (b.txn) return 'paid';
+      const when = b.date || lastIso;
+      if (today && when < today) return out.bankTo >= when ? 'overdue' : 'past';
+      if (!b.date) return 'noday';
+      return today && b.inDays <= soon ? 'soon' : 'later';
+    };
+    [[out.bills, -1], [out.income, 1]].forEach(([list, sign]) => list.forEach(b => {
+      b.txn = match(b, sign);
+      b.inDays = today && b.date ? utcDays(b.date) - utcDays(today) : null;
+      b.status = statusOf(b);
+    }));
+    out.bills.forEach(b => {
+      out.total += b.amount; out.count++;
+      if (b.status === 'paid') { out.paid += b.amount; out.paidCount++; }
+      if (b.status === 'overdue') out.overdue++;
+    });
+    out.total = cents(out.total); out.paid = cents(out.paid); out.left = cents(out.total - out.paid);
+    for (let k = i; k <= last; k++) {
+      const t = c.rows.reduce((a, r) => { const kind = billKind(r); return kind && kind !== 'income' ? a + at(r, k) : a; }, 0);
+      out.months.push({ mi: c.S + k, total: cents(t) });
+    }
+    out.year = { total: cents(out.months.reduce((a, m) => a + m.total, 0)), months: out.months.length };
+    out.subs.sort((a, b) => b.yearly - a.yearly || a.name.localeCompare(b.name));
+    out.subsMonthly = cents(out.subs.reduce((a, s) => a + s.monthly, 0));
+    out.subsYear = cents(out.subs.reduce((a, s) => a + s.yearly, 0));
+    out.later.sort((a, b) => a.mi - b.mi || (a.day || 99) - (b.day || 99) || b.amount - a.amount);
+    return out;
   }
 
   /* ---------- money rhythm: the days of the month most money comes in and goes out ---------- */
@@ -1856,7 +2106,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,
@@ -1864,7 +2114,7 @@
     MONTH_RE, DATE_RE, num, okMonth, mIdx, mKey, idxOr, daysIn, dayOf, pad2, isoOf, isLeap, utcDays, addDays,
     FIN_KINDS, ALL_KINDS, assetValue, EVERY, LOAN_MODES, LOCALES, HORIZONS, EV_LABELS,
     DEFAULT_CATS, SYSTEM_CATS, CAT_ICONS, catIconFor, normCategories, categoriesOf, renameCategory, renameInCategories,
-    normSettings, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
+    normSettings, accountsOf, resolveAccount, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt,
     loanSchedule, loanRestAt, debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, compute, effectOf, runningFor, portion, balanceAt,
     projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress, planSpan, flowBetween, flowCategory, flowTree,
   };

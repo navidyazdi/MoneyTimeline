@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.36.0 (17 Dec 2026)
+
+Keep track of what you buy. Add a purchase with the store, a note, the receipt (a photo or PDF) and how long the warranty lasts, and find it under Income & costs, Purchases. Money Timeline reminds you before the warranty or the return window ends. Receipts stay on your device (and on your own server with the Docker app), are encrypted with your password, and go along in downloaded backups.
+
 ## 0.35.0 (17 Dec 2026)
 
 When a month ends, Overview shows “November in review”: how much came in, went out and what you kept, against your plan and the month before. Open it for your biggest categories, where you spent more or less than planned, prices that changed, and what’s coming next month. It uses your bank transactions when you have them and tells you when it’s your plan only. Look back at earlier months from Month by month, a month’s header or search.

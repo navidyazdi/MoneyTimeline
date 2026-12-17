@@ -3235,4 +3235,6 @@
   "Your note on it": "یادداشت شما روی آن",
   // Month by month (found while building the above: “At the end of november” came out half English)
   "At the end of {}": "در پایان {}",
+  // Month by month, an empty month
+  "Nothing in this month yet. Add items in Income & costs.": "هنوز چیزی در این ماه نیست. موارد را در «درآمد و هزینه‌ها» اضافه کنید.",
 });

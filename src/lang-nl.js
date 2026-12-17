@@ -3238,4 +3238,6 @@
   "Your note on it": "Je notitie erbij",
   // Month by month (found while building the above: “At the end of november” came out half English)
   "At the end of {}": "Aan het eind van {}",
+  // Month by month, an empty month
+  "Nothing in this month yet. Add items in Income & costs.": "Nog niets in deze maand. Voeg posten toe in Inkomsten en kosten.",
 });

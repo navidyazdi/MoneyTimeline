@@ -8,11 +8,12 @@
   import { catNameOk, readSettingsNow, readSettingsSoon, renameCategoryEverywhere, renderCategories, renderChanges, renderEditor, renderScenarios, scenarioColorTip, setCategories, setShowPast, whenText } from './editor.js';
   import { acctValue, multiAccounts } from './accounts.js';
   import { openEdit } from './focus.js';
-  import { comboAction, openTxn, setCbx } from './combobox.js';
+  import { comboAction, setCbx } from './combobox.js';
   import { closeSearch, flash } from './search.js';
   import { FS_TIP_KEY, fullscreenTip, goFullscreen, startTour } from './tour.js';
   import { catDetail, openCheckin, peopleAction, renderHeatmap, renderPeople, slideIn } from './widgets.js';
   import { allCategories, applyRules, csvRowsToTxns, guessMapping, matchCategory, parseCsv, renderActuals, renderCsvMap } from './bank.js';
+  import { applyRuleTags, openTxn } from './txns.js';
   import { clampChangelog, renderAbout, selfCheck } from './about.js';
   import { renderAgendaCard } from './agenda.js';
   import { NL_TEMPLATES, closeDialog, dlg, editing, openCopy, openDialog, readForm, updateWhen } from './dialog.js';
@@ -362,7 +363,8 @@
       // the account the file comes from, when you have several (0.33)
       if (multiAccounts()) { const mine = state.csv.mine || acctValue('', 'current'); fresh.forEach(t => { t.acct = mine; }); }
       const add = fresh.filter(x => !have.has(x.id));
-      add.forEach(applyRules);
+      // new ones wait in To review (0.38); a rule can add a tag too
+      add.forEach(t => { applyRules(t); applyRuleTags(t); t.reviewed = false; });
       updatePlan({ txns: state.txns.concat(add) }); state.csv = null;
       if (add.length) state.actMonth = add.map(x => x.date.slice(0, 7)).sort().pop();
       render(); persistLocal();
@@ -384,9 +386,12 @@
     if (dir) r.dir = dir;
     if (min !== undefined) r.min = min;
     if (max !== undefined) r.max = max;
+    const tag = E.normTag($('#ruleTag').value);
+    if (tag) r.tag = tag;
     updatePlan({ rules: state.rules.concat([r]) }); state.txns.forEach(applyRules);
+    if (tag) state.txns.forEach(t => applyRuleTags(t, [r]));   // the tag goes on what the rule matches now
     // the form starts empty again (a redraw keeps what is typed in it)
-    ['#ruleWord', '#ruleMin', '#ruleMax'].forEach(s => { $(s).value = ''; }); $('#ruleDir').value = ''; $('#ruleField').value = 'any'; setCbx($('#ruleCat'), '');
+    ['#ruleWord', '#ruleMin', '#ruleMax', '#ruleTag'].forEach(s => { $(s).value = ''; }); $('#ruleDir').value = ''; $('#ruleField').value = 'any'; setCbx($('#ruleCat'), '');
     render(); persistLocal();
     toast(`Rule added: ${E.describeRule(r)}`);
   });
@@ -435,6 +440,8 @@
     if (t.id && t.id.startsWith('s-')) readSettingsNow();
     if (t.name === 'onceView') { state.onceView = t.value; renderEditor(state.c); }
     if (t.name === 'txView') { state.txView = t.value; renderActuals(state.c); }
+    if (t.name === 'txPane') { state.txPane = t.value; renderActuals(state.c); }
+    if (t.id === 'txTag') { state.txTag = t.value; renderActuals(state.c); }
     if (t.name === 'mcView') { state.mcView = t.value; renderMonthCard(state.c); slideIn($('#monthCard .mc-days') || $('#monthCard .mc-lists'), t.value === 'day' ? 1 : -1); }
     if (t.name === 'heatMode') { state.heatMode = t.value; state.heatDay = ''; renderHeatmap(state.c); }
     if (t.id === 'oncePast') { setShowPast(t.checked); renderEditor(state.c); }

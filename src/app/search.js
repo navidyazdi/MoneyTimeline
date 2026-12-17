@@ -4,12 +4,12 @@
   import { exact, fmtInputNum, money, state } from './state.js';
   import { whenText } from './editor.js';
   import { clearEditPills } from './focus.js';
-  import { openTxn } from './combobox.js';
   import { TOURS, TOUR_GUIDES, startTour } from './tour.js';
   import { PAGE_TOUR_LIST } from './page-tours.js';
   import { catDetail } from './widgets.js';
   import { openReview, reviewRangeNow } from './review.js';
   import { allCategories } from './bank.js';
+  import { openTxn } from './txns.js';
   import { openDialog } from './dialog.js';
   import { setTab } from './actions.js';
   import { newPurchase } from './purchases.js';
@@ -82,8 +82,9 @@
       add('Your plan', it.name || k.title, k.title.charAt(0).toUpperCase() + k.title.slice(1) + (amt ? ' · ' + money(amt) : '') + (when ? ' · ' + (DATE_RE.test(when) ? fmtDate(when) : okMonth(when) ? mMid(mIdx(when)) : '') : ''),
         () => openDialog(it.kind, it), [it.category, it.note, it.type, amt, fmtInputNum(amt, 2)].concat(E.isPurchase(it) ? ['purchase', it.purchase.store, it.purchase.notes] : []).join(' '));
     });
-    state.txns.forEach(t => add('Bank transactions', t.name || t.desc || 'Transaction', fmtDate(t.date) + ' · ' + exact(t.amount) + (t.cat ? ' · ' + t.cat : ''),
-      () => { setTab('actuals'); openTxn(t.id); }, [t.desc, t.cat, t.type, t.account, t.amount, fmtInputNum(Math.abs(t.amount), 2)].join(' ')));
+    // your note and tags are found too (0.38)
+    state.txns.forEach(t => add('Bank transactions', t.name || t.desc || 'Transaction', fmtDate(t.date) + ' · ' + exact(t.amount) + (t.cat ? ' · ' + t.cat : '') + (t.note ? ' · ' + t.note : ''),
+      () => { setTab('actuals'); openTxn(t.id); }, [t.desc, t.cat, t.type, t.account, t.amount, fmtInputNum(Math.abs(t.amount), 2), t.note || '', (t.tags || []).join(' '), (t.splits || []).map(p => p.cat + ' ' + (p.note || '')).join(' ')].join(' ')));
     if (prefs.featPeople) (state.people.contacts || []).forEach(c => add('People', c.name, c.note || 'Person', () => setTab('people'), (state.people.entries || []).filter(e => e.contact === c.id).map(e => e.note + ' ' + e.amount).join(' ')));
     allCategories().forEach(c => add('Categories', c, 'Where the money goes', () => catDetail(c)));
     state.notes.forEach(n => add('Quick notes', n.text.split('\n')[0].slice(0, 80), n.at ? whenText(n.at) : 'Note', () => openNotes(), n.text));

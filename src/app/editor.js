@@ -432,7 +432,8 @@
     const cs = settings().categories, hidden = new Set(cs.hidden), added = new Set(cs.added);
     const used = E.categoriesOf(state.items);
     const txCount = new Map();
-    state.txns.forEach(t => { if (t.cat) txCount.set(t.cat, (txCount.get(t.cat) || 0) + 1); });
+    // a split transaction counts for each category it is in (0.38)
+    state.txns.forEach(t => { new Set([t.cat].concat((t.splits || []).map(p => p.cat))).forEach(k => { if (k) txCount.set(k, (txCount.get(k) || 0) + 1); }); });
     const planned = k => (c.cats.get(k) || 0) / Math.max(1, c.catSpan);
     const names = Array.from(new Set(allCategories().concat(cs.hidden))).sort((a, b) => planned(b) - planned(a) || a.localeCompare(b));
     const row = k => {
@@ -494,7 +495,7 @@
     updatePlan({ settingsDoc: fix(settings()) });
     if (state.mainStash) updatePlan({ mainStash: { settings: fix(state.mainStash.settings), items: E.renameCategory(state.mainStash.items, from, to) } });
     updatePlan({ scenarios: state.scenarios.map(s => s.id === state.active ? s : Object.assign({}, s, { settings: fix(s.settings), items: E.renameCategory(s.items, from, to) })) });
-    state.txns.forEach(t => { if (t.cat === from) t.cat = to; });
+    state.txns.forEach(t => { if (t.cat === from) t.cat = to; (t.splits || []).forEach(p => { if (p.cat === from) p.cat = to; }); });
     state.rules.forEach(r => { if (r.cat === from) r.cat = to; });
     state.catRenaming = null;
     render();

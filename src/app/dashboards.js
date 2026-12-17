@@ -50,7 +50,7 @@
     const pid = d && d.plan && ids.includes(d.plan) ? d.plan : state.active;
     return {
       c: calc(pid), nowMi: NOW_I, name: planName(pid),
-      bank: state.txns.map(t => ({ date: t.date, amount: t.amount, category: E.categorize(t, state.rules) || 'Uncategorized', name: t.name || '', description: t.desc || '' })),
+      bank: state.txns.map(t => ({ date: t.date, amount: t.amount, category: E.categorize(t, state.rules) || 'Uncategorized', name: t.name || '', description: t.desc || '', tags: t.tags || [], note: t.note || '', splits: t.splits || [] })),
       plan: name => { const id = ids.find(x => planName(x).toLowerCase() === String(name).trim().toLowerCase()); const c = id && calc(id); return c && id !== pid ? { name: planName(id), c } : null; },
     };
   }

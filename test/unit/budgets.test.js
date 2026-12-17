@@ -121,3 +121,11 @@ test('budgetStatus in a first month that starts mid-month: the whole month count
   const r = E.budgetStatus(c, 0, DEC_TX, RULES, { today: '2026-12-17' });
   assert.deepStrictEqual([row(r, 'Groceries').planned, row(r, 'Housing').planned, row(r, 'Groceries').spent], [400, 1200, 230]);
 });
+
+test('budgets count each part of a split transaction in its own category (0.39: splits met budgets)', () => {
+  const parts = E.txnSpend({ date: '2026-12-03', name: 'Supermarket', amount: -75, cat: 'Groceries', splits: [{ amount: 15, cat: 'Furniture & home' }] }, []);
+  assert.deepEqual(parts.map(p => [p.cat, p.amount]), [['Groceries', 60], ['Furniture & home', 15]]);
+  // a part in Ignore (transfer) isn't spending; the rest still is
+  const t2 = E.txnSpend({ date: '2026-12-03', name: 'Card', amount: -100, cat: 'Going out', splits: [{ amount: 40, cat: 'Ignore (transfer)' }] }, []);
+  assert.deepEqual(t2.map(p => [p.cat, p.amount]), [['Going out', 60]]);
+});

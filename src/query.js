@@ -57,6 +57,8 @@
         category: { type: 'text', hint: 'The category (from your rules, or picked by hand)' },
         name: { type: 'text', hint: 'Who paid or was paid' },
         description: { type: 'text', hint: 'The description' },
+        tags: { type: 'text', hint: 'Its tags, as one text: vacation, work expense' },
+        note: { type: 'text', hint: 'Your note on it' },
         date: { type: 'text', hint: 'The day, as YYYY-MM-DD' },
       },
     },
@@ -319,10 +321,23 @@
     for (let i = 0; i < c.H; i++) out.push({ month: c.S + i, total: c.total[i], current: c.current[i], savings: c.savings[i], pots: c.potTotal[i], debt: c.debt[i], assets: c.assets ? c.assets[i] : 0, allDebt: c.debtAll ? c.debtAll[i] : c.debt[i], netWorth: c.netWorth ? c.netWorth[i] : c.total[i] - c.debt[i], moneyIn: c.totalIn[i], moneyOut: c.totalOut[i], setAside: c.setAside[i], leftOver: c.leftover[i] });
     return out;
   }
-  // bank: [{ date, amount, category, name, description }] (the app works out each category from your rules)
+  // bank: [{ date, amount, category, name, description, tags, note, splits }] (the app works out each category from your
+  // rules). A split transaction (splits: [{ amount, cat }], with the transaction's sign) is one row per part: the rest
+  // of the amount in its own category, each part in the part's category, so spending per category counts them.
+  function bankParts(t) {
+    const a = +t.amount, sp = (Array.isArray(t.splits) ? t.splits : []).filter(s => s && Math.abs(+s.amount) >= 0.005 && s.cat);
+    if (!sp.length) return [{ amount: a, category: t.category }];
+    const parts = sp.map(s => ({ amount: (a < 0 ? -1 : 1) * Math.abs(+s.amount), category: String(s.cat) }));
+    const rest = Math.round((a - parts.reduce((x, p) => x + p.amount, 0)) * 100) / 100;
+    return (Math.abs(rest) >= 0.005 ? [{ amount: rest, category: t.category }] : []).concat(parts);
+  }
   function bankRows(bank) {
-    return (bank || []).filter(t => t && /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') && Number.isFinite(+t.amount))
-      .map(t => ({ month: +t.date.slice(0, 4) * 12 + (+t.date.slice(5, 7) - 1), date: t.date, amount: +t.amount, spent: Math.max(0, -t.amount), received: Math.max(0, +t.amount), category: t.category || 'Uncategorized', name: t.name || '', description: t.description || '' }));
+    const out = [];
+    (bank || []).filter(t => t && /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') && Number.isFinite(+t.amount)).forEach(t => {
+      const base = { month: +t.date.slice(0, 4) * 12 + (+t.date.slice(5, 7) - 1), date: t.date, name: t.name || '', description: t.description || '', tags: Array.isArray(t.tags) ? t.tags.join(', ') : '', note: t.note || '' };
+      bankParts(t).forEach(p => out.push(Object.assign({ amount: p.amount, spent: Math.max(0, -p.amount), received: Math.max(0, p.amount), category: p.category || 'Uncategorized' }, base)));
+    });
+    return out;
   }
   function valueOf(row, field) {
     if (field === 'year') return Math.floor(row.month / 12);

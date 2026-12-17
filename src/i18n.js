@@ -77,7 +77,8 @@
   }
 
   // remember text without a translation, unless it has no words (amounts, dates, codes)
-  const note = s => { if (s.length < 400 && !(cur && cur.vals.has(s)) && /[A-Za-z]{2,}/.test(s.replace(/\b(jan|feb|mrt|apr|mei|jun|jul|aug|sep|okt|nov|dec)\b/g, ''))) missing.set(s, (missing.get(s) || 0) + 1); return s; };
+  // (Dutch month names, short and long, are what the date format gives: not English left over)
+  const note = s => { if (s.length < 400 && !(cur && cur.vals.has(s)) && /[A-Za-z]{2,}/.test(s.replace(/\b(jan|feb|mrt|apr|mei|jun|jul|aug|sep|okt|nov|dec|januari|februari|maart|april|juni|juli|augustus|september|oktober|november|december)\b/g, ''))) missing.set(s, (missing.get(s) || 0) + 1); return s; };
 
   // translate a text, keeping the spaces around it; unknown text comes back unchanged
   function t(s) {

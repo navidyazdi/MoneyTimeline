@@ -18,6 +18,7 @@
   };
   const cleanItems = arr => Array.isArray(arr) ? arr.filter(x => x && typeof x === 'object' && KINDS[x.kind] && x.id).map(x => cleanPurchase(safeId(x.id) === x.id ? x : Object.assign({}, x, { id: safeId(x.id) }))) : [];
   const clone = o => JSON.parse(JSON.stringify(o));
+  const normRule = r => { if (!('tag' in r)) return r; const y = Object.assign({}, r), g = E.normTag(r.tag); if (g) y.tag = g; else delete y.tag; return y; };
   // Everything that is saved: the main plan, the scenarios and imported bank transactions
   // Every change to the plan's data (what is saved) goes through here: one place that changes it, so you can see who
   // changes what (scripts/modules.mjs refuses state.items = …, state.txns.push(…) and the like in other parts).
@@ -48,10 +49,12 @@
     state.active = 'main'; state.mainStash = null;
     if (state.compareWith && state.compareWith !== 'main' && !state.scenarios.some(s => s.id === state.compareWith)) state.compareWith = '';
     const a = d.actuals && typeof d.actuals === 'object' ? d.actuals : {};
-    state.txns = Array.isArray(a.txns) ? a.txns.filter(x => x && DATE_RE.test(x.date || '') && Number.isFinite(+x.amount)) : [];
+    // notes, tags, splits and To review (0.38) checked; a transaction without them stays exactly as it was
+    state.txns = Array.isArray(a.txns) ? a.txns.filter(x => x && DATE_RE.test(x.date || '') && Number.isFinite(+x.amount)).map(E.normTxn) : [];
     state.recurIgnore = Array.isArray(a.ignore) ? a.ignore.filter(x => typeof x === 'string').slice(0, 500) : [];   // regular payments you waved away
     // a rule needs a category and at least one condition: a word, money in or out, or an amount
-    state.rules = Array.isArray(a.rules) ? a.rules.filter(r => r && r.cat && (String(r.word || '').trim() || r.dir || (r.min !== undefined && r.min !== '') || (r.max !== undefined && r.max !== ''))) : [];
+    // (0.38: a rule can add a tag too)
+    state.rules = Array.isArray(a.rules) ? a.rules.filter(r => r && r.cat && (String(r.word || '').trim() || r.dir || (r.min !== undefined && r.min !== '') || (r.max !== undefined && r.max !== ''))).map(normRule) : [];
   }
   export function planOf(id) {
     if (id === state.active) return { settings: state.settingsDoc, items: state.items };

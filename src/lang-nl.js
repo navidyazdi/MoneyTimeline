@@ -3221,7 +3221,6 @@
   "Type a word to look for.": "Typ een woord om naar te zoeken.",
   "No tags yet. Open a transaction and add a tag, such as “vacation” or “work expense”, to see what each one cost here.": "Nog geen tags. Open een transactie en voeg een tag toe, zoals „vakantie” of „werkkosten”, om hier te zien wat elke tag kostte.",
   "Tag": "Tag",
-  "Spent": "Uitgegeven",
   "Show these transactions": "Deze transacties tonen",
   "Spent is money out minus refunds; transfers between your accounts don’t count.": "Uitgegeven is geld uit min terugbetalingen; overboekingen tussen je eigen rekeningen tellen niet mee.",
   "Tags": "Tags",

@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.38.0',
+    version: '0.39.0',
     released: '2026-12-17',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.39.0', '2026-12-17', 'Bank keeps up with you now: new transactions wait in a To review list, so you can check the category with one tap or mark them all as reviewed. Add a note or tags like “vacation” to any transaction, split a supermarket receipt over groceries and household (budgets count each part), and move a transaction to another of your accounts. The new Merchants and Tags views show who you pay most and what each tag cost, and you can make a rule straight from a merchant.'],
     ['0.38.0', '2026-12-17', 'Budgets are on your Overview now. For each category you see what you spent this month against your plan, as a bar with a line showing where you’d be by now, so you can slow down before you go over. Budget pots count what they saved up, months that ended show how they finished, and you can change a budget right there.'],
     ['0.37.0', '2026-12-17', 'The Android app can now back up your plan to your own Google Drive, like WhatsApp does with chats. Sign in once under Settings, Google Drive backup, and it backs up daily, weekly or monthly when you open or leave the app, or only when you tap Back up now. Your receipts go along, each one sent once, and come back when you restore. On a new phone, choose Restore from Google Drive on the first screen. With a password set, the backup and the receipts are encrypted.'],
     ['0.36.0', '2026-12-17', 'Keep track of what you buy. Add a purchase with the store, a note, the receipt (a photo or PDF) and how long the warranty lasts, and find it under Income & costs, Purchases. Money Timeline reminds you before the warranty or the return window ends. Receipts stay on your device (and on your own server with the Docker app), are encrypted with your password, and go along in downloaded backups.'],
     ['0.35.0', '2026-12-17', 'When a month ends, Overview shows “November in review”: how much came in, went out and what you kept, against your plan and the month before. Open it for your biggest categories, where you spent more or less than planned, prices that changed, and what’s coming next month. It uses your bank transactions when you have them and tells you when it’s your plan only. Look back at earlier months from Month by month, a month’s header or search.'],
-    ['0.34.0', '2026-12-17', 'You can now have more than one account: a joint account next to your own, or a second savings account. Add them under Starting point and pick the account when you add an item. Month by month and the Overview show each balance on its own, and you get a warning when one account runs below zero even if your total is fine. Bank imports and check-ins work per account too.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

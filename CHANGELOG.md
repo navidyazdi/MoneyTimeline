@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.39.0 (17 Dec 2026)
+
+Bank keeps up with you now: new transactions wait in a To review list, so you can check the category with one tap or mark them all as reviewed. Add a note or tags like “vacation” to any transaction, split a supermarket receipt over groceries and household (budgets count each part), and move a transaction to another of your accounts. The new Merchants and Tags views show who you pay most and what each tag cost, and you can make a rule straight from a merchant.
+
 ## 0.38.0 (17 Dec 2026)
 
 Budgets are on your Overview now. For each category you see what you spent this month against your plan, as a bar with a line showing where you’d be by now, so you can slow down before you go over. Budget pots count what they saved up, months that ended show how they finished, and you can change a budget right there.

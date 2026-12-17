@@ -3218,7 +3218,6 @@
   "Type a word to look for.": "کلمه‌ای برای جستجو بنویسید.",
   "No tags yet. Open a transaction and add a tag, such as “vacation” or “work expense”, to see what each one cost here.": "هنوز برچسبی نیست. یک تراکنش را باز کنید و برچسبی مثل «سفر» یا «هزینهٔ کاری» اضافه کنید تا اینجا ببینید هر کدام چقدر خرج داشت.",
   "Tag": "برچسب",
-  "Spent": "خرج‌شده",
   "Show these transactions": "نمایش این تراکنش‌ها",
   "Spent is money out minus refunds; transfers between your accounts don’t count.": "خرج‌شده یعنی پول خارج‌شده منهای بازپرداخت‌ها؛ انتقال بین حساب‌های خودتان حساب نمی‌شود.",
   "Tags": "برچسب‌ها",

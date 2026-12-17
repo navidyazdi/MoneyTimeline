@@ -10,15 +10,17 @@
   import { THEMES, renderAppearance, setTheme, theme } from './shell.js';
   /* ---------- settings kept in this browser ---------- */
   const PREFS_KEY = 'money-timeline-prefs';
-  export const PREF_DEFAULTS = { dashboard: null, addMenu: null, recentCats: [], userName: '', language: /^nl\b/i.test((typeof navigator !== 'undefined' && navigator.language) || '') ? 'nl' : 'en', weekStart: '1', dateFormat: 'dmy', notifyImportant: false, featPeople: false, checkinReminder: true, showRecent: true, scenarioTip: true, aiEnabled: false, mcpUrl: '', aiModel: '', lockMinutes: 0, tourOffered: false, dateInputMouse: 'both', dateInputTouch: 'picker' };
+  export const PREF_DEFAULTS = { dashboard: null, addMenu: null, recentCats: [], userName: '', language: (l => /^nl\b/i.test(l) ? 'nl' : /^fa\b/i.test(l) ? 'fa' : 'en')((typeof navigator !== 'undefined' && navigator.language) || ''), weekStart: '1', dateFormat: 'dmy', notifyImportant: false, featPeople: false, checkinReminder: true, showRecent: true, scenarioTip: true, aiEnabled: false, mcpUrl: '', aiModel: '', lockMinutes: 0, tourOffered: false, dateInputMouse: 'both', dateInputTouch: 'picker' };
   export const prefs = Object.assign({}, PREF_DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) { return {}; } })());
   export function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* storage unavailable */ } }
   // the language of the page (Settings, You). Dutch goes over the English text as the page draws: src/i18n.js
   export function applyLang() {
     const l = MTI18n.has(prefs.language) ? prefs.language : 'en';
     if (l === MTI18n.lang && document.documentElement.lang === l) return;
-    setDateLocale(l === 'nl' ? 'nl-NL' : 'en-US');
+    // Persian: Persian month names of the Gregorian calendar (the plan's months), with the digits the amounts use
+    setDateLocale(l === 'nl' ? 'nl-NL' : l === 'fa' ? 'fa-IR-u-ca-gregory-nu-latn' : 'en-US');
     document.documentElement.lang = l;
+    document.documentElement.dir = l === 'fa' ? 'rtl' : 'ltr';
     MTI18n.use(l, document.body);
     if (state.mode !== 'loading') applyTab();   // the window title
   }

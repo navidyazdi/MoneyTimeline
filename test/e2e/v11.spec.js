@@ -234,7 +234,9 @@ test('totals sit next to their numbers', async ({ page, request }) => {
   await usePlan(page, request, ST(), ITEMS);
   await page.locator('#tab-plan').click();
   const lbl = page.locator('.items tfoot td.lbl').first();
-  expect(await lbl.evaluate(e => getComputedStyle(e).textAlign)).toBe('right');
+  // 'end': the right in English and Dutch, the left in Persian (0.31)
+  expect(await lbl.evaluate(e => getComputedStyle(e).textAlign)).toBe('end');
+  expect(await lbl.evaluate(e => getComputedStyle(e).direction)).toBe('ltr');
 });
 
 test('the "?" explanation stays open when the page scrolls a little', async ({ page, request }) => {

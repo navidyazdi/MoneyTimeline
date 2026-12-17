@@ -43,6 +43,17 @@ test('lang-nl: every translation keeps the values of its English text', () => {
   assert.ok(Object.keys(nl).length > 1900);
 });
 
+test('lang-fa: Persian has every Dutch text, keeps the values of each, and none is left empty', () => {
+  const fa = require('../../src/lang-fa.js');
+  assert.deepEqual(Object.keys(nl).filter(k => !(k in fa)), [], 'every text with Dutch has Persian too');
+  const nums = s => (s.match(/\{\d\}/g) || []).sort().join();
+  const bad = Object.entries(fa).filter(([k, v]) => !v || holes(k) !== holes(v) || (nums(k) && nums(k) !== nums(v)));
+  assert.deepEqual(bad, []);
+  I.add('fa', fa); I.use('fa');
+  assert.equal(I.t('Cash flow'), 'جریان نقدی');
+  I.use('en');
+});
+
 test('demo library: every question, answer and item has a Dutch translation', () => {
   const lib = JSON.parse(fs.readFileSync(path.join(__dirname, '../../demos/library.json'), 'utf8'));
   const tr = (lib.translations || {}).nl || {};

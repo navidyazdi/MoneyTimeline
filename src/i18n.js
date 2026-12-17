@@ -53,8 +53,9 @@
     let i = 0;
     return val.replace(/\{(\d?)\}/g, (m, d) => { const v = d ? vals[+d - 1] : vals[i++]; return v == null ? '' : v; });
   };
-  // English ordinals left in a text: the 24th -> de 24e
-  const ordinals = s => s.replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, '$1e');
+  // English ordinals left in a text: the 24th -> de 24e, or 24ام in Persian
+  const ORD = { fa: '$1\u0627\u0645' };
+  const ordinals = s => s.replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, ORD[lang] || '$1e');
 
   // a sentence that started with a capital keeps it when a value moves to the front: “Edit income” -> “Inkomsten bewerken”
   const cap = (en, s) => (/^[A-Z]/.test(en) && /^[a-z]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -108,12 +109,19 @@
     return false;
   };
 
+  // In a right-to-left language an amount must keep reading left to right inside the sentence: −€55, not €55−.
+  // Each amount (with its sign) and each signed number goes between Unicode isolates (LRI … PDI).
+  const RTL = { fa: 1 };
+  const AMOUNT = /(?<![\w.,\u2066])(?:[\u2212+-]\s?(?:[€$£¥₹]\s?)?\d[\d.,\u00a0\u202f']*(?:mln|mld|[KkMB])?(?:\s?[€$£¥₹]|%)?|[€$£¥₹]\s?[\u2212-]?\d[\d.,\u00a0\u202f']*(?:mln|mld|[KkMB])?|\d[\d.,\u00a0\u202f']*\s?[€$£¥₹])/g;
+  const isolate = s => RTL[lang] && /\d/.test(s) ? s.replace(AMOUNT, m => '\u2066' + m + '\u2069') : s;
   function textNode(n) {
     const v = n.nodeValue;
     if (lang === 'en') { if (n.__mtTr != null && v === n.__mtTr) n.nodeValue = n.__mtEn; return; }
     if (n.__mtTr != null && v === n.__mtTr) return;            // already ours
-    if (!/[A-Za-z]/.test(v) || skipped(n.parentElement)) return;
-    const tr = t(v);
+    const p = n.parentElement;
+    if (!p || SKIP[p.tagName]) return;
+    let tr = /[A-Za-z]/.test(v) && !skipped(p) ? t(v) : v;
+    if (!v.includes('\u2066')) tr = isolate(tr);
     if (tr !== v) { n.__mtEn = v; n.__mtTr = tr; n.nodeValue = tr; }
   }
   function attrs(el) {
@@ -168,7 +176,7 @@
   }
 
   return {
-    add, use, t, apply,
+    add, use, t, apply, isolate,
     get lang() { return lang; },
     has: code => code === 'en' || !!LANGS[code],
     missing: () => Array.from(missing.keys()),

@@ -9,7 +9,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const SHARED = ['i18n.js', 'lang-nl.js', 'html.js', 'ui.js', 'engine.js', 'query.js', 'vault.js', 'cloud.js', 'demo.js'];
+export const SHARED = ['i18n.js', 'lang-nl.js', 'lang-fa.js', 'html.js', 'ui.js', 'engine.js', 'query.js', 'vault.js', 'cloud.js', 'demo.js'];
 export const read = f => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');   // the same page from a Windows checkout
 // a part as plain function-body code again: without its import lines and export words (see scripts/modules.mjs)
 export const stripModuleLines = code => code

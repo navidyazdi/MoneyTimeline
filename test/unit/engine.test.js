@@ -303,10 +303,10 @@ test('categories: rename, merge, hide and budgets', () => {
   assert.equal(merged[3], items[3], 'items without the category are untouched');
   assert.equal(items[1].category, 'Food', 'the original list is not changed');
   // budgets move along with a rename; when merging, the target keeps its own budget
-  assert.deepEqual(E.renameInCategories({ budgets: { Food: 300 }, hidden: ['Food'] }, 'Food', 'Eating'), { hidden: [], added: [], budgets: { Eating: 300 } });
+  assert.deepEqual(E.renameInCategories({ budgets: { Food: 300 }, hidden: ['Food'] }, 'Food', 'Eating'), { hidden: [], added: [], budgets: { Eating: 300 }, icons: {} });
   assert.deepEqual(E.renameInCategories({ budgets: { Food: 300, Groceries: 900 } }, 'Food', 'Groceries').budgets, { Groceries: 900 });
   const n = E.normCategories({ hidden: ['Other', 'Other', ' '], added: ['Kids'], budgets: { Kids: '250', Bad: -5, '': 10 } });
-  assert.deepEqual(n, { hidden: ['Other'], added: ['Kids'], budgets: { Kids: 250 } });
+  assert.deepEqual(n, { hidden: ['Other'], added: ['Kids'], budgets: { Kids: 250 }, icons: {} });
   // categories never change the projection
   const st = { startMonth: '2027-01', horizon: 12, openingCurrent: 1000 };
   const a = E.compute(E.normSettings(st), items), b = E.compute(E.normSettings(Object.assign({ categories: { budgets: { Groceries: 1 }, hidden: ['Groceries'] } }, st)), merged);
@@ -601,4 +601,20 @@ test('am I on track: below zero, an overdrawn current account, below the buffer,
   // the current account below zero while savings cover it
   v = E.verdict(plan(Object.assign({}, base, { openingCurrent: 100, openingSavings: 5000 }), [sal, rent(3200)]).c);
   assert.deepEqual([v.tone, v.key, v.i], ['warn', 'overdrawn', 0]);
+});
+
+test('category icons: the app’s own, a guess from the name, yours, none, and they move along with a rename', () => {
+  const none = E.normCategories({});
+  assert.equal(E.catIconFor(none, 'Housing'), '🏠');
+  assert.equal(E.catIconFor(none, 'Loans & debts'), '💰');
+  assert.equal(E.catIconFor(none, 'Children'), '🧸', 'a guess from the name');
+  assert.equal(E.catIconFor(none, 'Huisdieren'), '🐾', 'Dutch names too');
+  assert.equal(E.catIconFor(none, 'Zzz'), '');
+  const mine = E.normCategories({ icons: { Housing: '🏡', Children: '', Bad: '<b>', Long: 'x'.repeat(30) } });
+  assert.deepEqual(mine.icons, { Housing: '🏡', Children: '' }, 'unsafe or long icons are dropped');
+  assert.equal(E.catIconFor(mine, 'Housing'), '🏡');
+  assert.equal(E.catIconFor(mine, 'Children'), '', 'no icon when you chose none');
+  assert.deepEqual(E.renameInCategories({ icons: { Food: '🍕' } }, 'Food', 'Eating').icons, { Eating: '🍕' });
+  assert.deepEqual(E.renameInCategories({ icons: { Food: '🍕', Groceries: '🛒' } }, 'Food', 'Groceries').icons, { Groceries: '🛒' }, 'merging keeps the icon of the one you merge into');
+  assert.ok(E.DEFAULT_CATS.concat(E.SYSTEM_CATS).every(k => E.CAT_ICONS[k]), 'every built-in category has an icon');
 });

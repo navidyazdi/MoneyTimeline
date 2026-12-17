@@ -2784,4 +2784,9 @@
   "Your plan runs from {} to {}, so this shows {} to {}.": "Je plan loopt van {} tot {}, dus dit toont {} tot {}.",
   "This period is outside your plan, which runs from {} to {}.": "Deze periode valt buiten je plan, dat loopt van {} tot {}.",
   "No money comes in or goes out in this period.": "In deze periode komt er geen geld binnen en gaat er niets uit.",
+  "Or type or paste any emoji": "Of typ of plak een emoji",
+  "No icon": "Geen icoon",
+  "Back to the suggested icon": "Terug naar het voorgestelde icoon",
+  "Change the icon": "Icoon wijzigen",
+  "Icon of {}": "Icoon van {}",
 });

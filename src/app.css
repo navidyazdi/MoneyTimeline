@@ -1965,3 +1965,16 @@ select.sel2-native { position: absolute !important; inset: auto; width: 1px !imp
   .cf-list { grid-template-columns: minmax(0, 1fr); }
   .cf-lab, .cf-amt, .cf-sub { font-size: 11.5px; }
 }
+
+/* ---------- category icons (state.js catIcon) ---------- */
+.cat-ico { display: inline-block; margin-right: .38em; font-size: 1.02em; line-height: 1; font-style: normal; }
+.cat-ico-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 8px; vertical-align: middle; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.cat-ico-btn:hover, .cat-ico-btn[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.cat-ico-none { color: var(--muted); font-size: 15px; font-weight: 600; }
+.ico-pick { padding: 6px; width: min(300px, calc(100vw - 32px)); }
+.ico-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.menu .ico-opt { display: grid; place-items: center; padding: 0; height: 34px; font-size: 18px; border-radius: 8px; }
+.menu .ico-opt.on { background: var(--accent-wash); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ico-own { display: flex; flex-direction: column; gap: 4px; margin: 10px 4px 6px; font-size: 12.5px; color: var(--muted); }
+.ico-own input { height: 34px; font-size: 16px; }
+.ico-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px 2px; }

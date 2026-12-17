@@ -1,6 +1,6 @@
   import { $, DATE_LOCALE, DEFAULT_CATS, E, fmtDate, html, mIdx, mLong, raw } from './core.js';
   import { chip } from './info.js';
-  import { exact, money, settings, signed, state } from './state.js';
+  import { catLabel, exact, money, settings, signed, state } from './state.js';
   import { cbxTrigger, setCbx, txAmountHtml } from './combobox.js';
   import { applyListSearch, searchBox, searchText } from './listsearch.js';
   import { aiBtn } from './vault-ui.js';
@@ -17,7 +17,7 @@
     return html`<ol class="tx-line">${Array.from(days.entries()).map(([iso, ts]) => {
       const net = ts.reduce((a, t) => a + t.amount, 0), d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
       const faded = ts[0].k >= full ? html` style="opacity:${ts[0].k >= full + 2 ? .2 : .5}"` : '';
-      return html`<li class="tl-day"${faded}><div class="tl-date"><b>${wd.format(d)} ${d.getDate()}</b><span class="${net < 0 ? 'neg' : 'pos'}">${signed(net)}</span></div><ul>${ts.map(t => html`<li class="tl-tx ${t.amount < 0 ? 'out' : 'in'}" data-action="txn-edit" data-id="${t.id}" title="Click to edit"><i class="tl-dot" aria-hidden="true"></i><span class="tl-main">${txnLabel(t)}${t.cat ? html`<span class="tag">${t.cat}</span>` : raw('<span class="tag tl-open">No category</span>')}</span><span class="tl-amt">${txAmountHtml(t)}</span></li>`)}</ul></li>`;
+      return html`<li class="tl-day"${faded}><div class="tl-date"><b>${wd.format(d)} ${d.getDate()}</b><span class="${net < 0 ? 'neg' : 'pos'}">${signed(net)}</span></div><ul>${ts.map(t => html`<li class="tl-tx ${t.amount < 0 ? 'out' : 'in'}" data-action="txn-edit" data-id="${t.id}" title="Click to edit"><i class="tl-dot" aria-hidden="true"></i><span class="tl-main">${txnLabel(t)}${t.cat ? html`<span class="tag">${catLabel(t.cat)}</span>` : raw('<span class="tag tl-open">No category</span>')}</span><span class="tl-amt">${txAmountHtml(t)}</span></li>`)}</ul></li>`;
     })}</ol>`;
   }
   // everything else the bank sent with a transaction, folded away
@@ -94,7 +94,7 @@
     const cats = Array.from(new Set(Array.from(planned.keys()).concat(Array.from(actual.keys()), Object.keys(budgets)))).sort((a, b) => (actual.get(b) || 0) - (actual.get(a) || 0));
     let tp = 0, ta = 0, tb = 0;
     const budgetCell = (k, av) => { const b = budgets[k]; if (!b) return raw('<td class="num muted">—</td>'); tb += b; return html`<td class="num">${money(b)}${av > b + 0.5 ? html`<span class="note warn">${money(av - b)} over</span>` : ''}</td>`; };
-    const rowsHtml = cats.map(k => { const pv = planned.get(k) || 0, av = actual.get(k) || 0; tp += pv; ta += av; const d = av - pv; return html`<tr><td>${k}</td><td class="num">${money(pv)}</td>${budgetCell(k, av)}<td class="num">${money(av)}</td><td class="num"><span class="${Math.abs(d) < 0.5 ? '' : d > 0 ? 'neg' : 'pos'}">${signed(d)}</span></td></tr>`; });
+    const rowsHtml = cats.map(k => { const pv = planned.get(k) || 0, av = actual.get(k) || 0; tp += pv; ta += av; const d = av - pv; return html`<tr><td>${catLabel(k)}</td><td class="num">${money(pv)}</td>${budgetCell(k, av)}<td class="num">${money(av)}</td><td class="num"><span class="${Math.abs(d) < 0.5 ? '' : d > 0 ? 'neg' : 'pos'}">${signed(d)}</span></td></tr>`; });
     const uncategorized = txns.filter(t => !t.cat).length;
     const opts = categoryOptions();
     // newest first; the first 10 in full, a few more fading out, the rest behind "Show all"

@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.28.0',
+    version: '0.29.0',
     released: '2026-12-16',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.29.0', '2026-12-16', 'Every category has an icon. The app\'s own categories come with one (🏠 Housing, 🛒 Groceries, 🚗 Car & transport…), and the ones you add get one from their name (🧸 for children, 🐾 for pets, also in Dutch); you can change any of them in Edit plan, Categories: tap the icon, pick one or type any emoji, or choose No icon. The icons show in Cash flow, Month by month, Edit plan, Bank transactions, the spending table and the category list.'],
     ['0.28.0', '2026-12-16', 'New page: Cash flow, where the money goes. A flow chart shows what comes in (each income), the money in, and where it goes: what you keep, split over your current account, savings and budget pots, and every category with the items in it (or, with By type, regular costs, loans and debts and one-time spending with their categories). Choose a month, quarter, year, the whole plan or your own dates, and step back and forward with the arrows. On top: money in, money out, in minus out and your savings rate. Point at a part to light up its path and see its amount and share; double-click an item to change it. A list under the chart has the same numbers, and on a phone it shows what is in each group. The numbers are the same as in Month by month, also for a few days: dated payments count on their day, the rest is spread over the month. Under More on a phone.'],
     ['0.27.5', '2026-12-11', 'About’s What’s new shows the 5 newest versions, which makes the app smaller. Every version is in CHANGELOG.md on GitHub, linked from About as Every version on GitHub.'],
     ['0.27.4', '2026-12-11', 'Money Timeline is open source now: About links to the source code on GitHub, and the README has the download links for the Android app, the HTML file and the demo. On a computer, the optional check for new versions now works for everyone (it no longer says the project isn’t public).'],
     ['0.27.3', '2026-11-30', 'A new contact address: Report a bug and Request a feature now write to moneytimeline@navidyazdi.com.'],
-    ['0.27.2', '2026-11-30', 'Security fixes from a review. No other web site can show the app inside a frame of its own to trick you into a click (the app on your computer and the web app both refuse it). When you connect a cloud backup, the app only listens to its own sign-in window. An encrypted backup file that was tampered with to ask for billions of rounds of key stretching is refused at once instead of freezing the page. The build on GitHub now runs fixed, checked versions of its tools.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

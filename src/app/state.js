@@ -29,6 +29,7 @@
     rules: [],
     draftOffer: null,
     actMonth: null,
+    actCat: '',
     actAcct: '',        // the Bank page: show one account's transactions (0.33)
     csv: null,
     catRenaming: null,

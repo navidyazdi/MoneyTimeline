@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.31.0 (17 Dec 2026)
+
+Money Timeline speaks Persian (فارسی). Choose it in Settings, Language: the whole app turns right to left, with the menu on the right and arrows that point the way you read, while amounts keep their sign and currency in the right order (−€1,200) and the cash flow chart still runs from left to right. Dates use Persian month names on the usual calendar. Your own words and the demo plans stay as they are.
+
 ## 0.30.0 (17 Dec 2026)
 
 An easier start. An empty plan offers two ways in: fill in your plan yourself (recommended: you know what’s coming, about 10 minutes), or start blank with your bank statement. That one says plainly what it can and can’t do: it finds the payments that come back every month and you add them with one click each, but a statement can’t show a yearly bill, a raise, a loan that ends or a trip you save for. After the import, the Bank page shows what to do next until your plan has something in it. And Edit plan has a clearer name: Income & costs (Inkomsten en kosten).

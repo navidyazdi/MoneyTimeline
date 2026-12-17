@@ -41,7 +41,7 @@
         const dayN = Math.max(0, Math.ceil(left / 86400000));
         const when = o.status === 'soon' ? (o.task && o.end !== o.start ? 'From ' + fmtDate(o.start) + ' until ' + fmtDate(o.end) : fmtDate(o.start)) + (live ? ' · 08:00' : '') : (o.end !== o.start ? 'Until ' : 'Due ') + fmtDate(o.end);
         const label = o.status === 'done' ? raw('<span class="cd-days">\u2713 Done</span>') : o.status === 'overdue' ? html`<span class="cd-days late"><b>${Math.round((Date.now() - o.at) / 86400000) || 1}</b> days overdue</span>`
-          : html`<span class="cd-days"><b>${dayN}</b> ${dayN === 1 ? 'day' : 'days'} ${o.status === 'open' ? 'left' : 'to go'}</span>`;
+          : html`<span class="cd-days"><b>${dayN}</b> ${(dayN === 1 ? 'day ' : 'days ') + (o.status === 'open' ? 'left' : 'to go')}</span>`;
         return html`<div class="cd-item${live ? ' live' : ''}${o.status !== 'soon' ? ' cd-task ' + o.status : ''}${state.justDone === o.item.id + '|' + o.start ? ' just' : ''}" data-at="${o.at}"${editAttr(o.item)} style="--dot:${t.color}">
           <div class="cd-top"><i class="dot" style="background:${t.color}"></i><b>${uname(o.item.name, 'Untitled')}</b>${o.item.tentative ? raw('<span class="tag">possible</span>') : ''}${o.reminded && o.status === 'soon' && o.start > addDays(todayIso(), COUNTDOWN_DAYS) ? raw('<span class="tag">reminder</span>') : ''}</div>
           <div class="cd-when">${when}${o.item.cost && o.item.countCost !== false ? ` · ${money(o.item.cost)}` : ''}</div>

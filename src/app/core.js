@@ -59,7 +59,9 @@
   setDateLocale(DATE_LOCALE);
   export const dateOf = i => new Date(Math.floor(i / 12), i % 12, 15);
   export const yy = i => String(Math.floor(i / 12)).slice(-2);
-  export const mShort = i => SHORT_M.format(dateOf(i)) + ' ’' + yy(i);
+  // the year after a short date: ’26; in a right-to-left language the full year (an apostrophe there lands on the wrong side)
+  const yMark = mi => document.documentElement.dir === 'rtl' ? ' ' + Math.floor(mi / 12) : ' ’' + yy(mi);
+  export const mShort = i => SHORT_M.format(dateOf(i)) + yMark(i);
   export const mLong = i => LONG_M.format(dateOf(i));
   export const mMid = i => MID_M.format(dateOf(i));
   export const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
@@ -68,11 +70,11 @@
   export const dateFmt = () => { try { return prefs && prefs.dateFormat === 'num' ? 'num' : 'dmy'; } catch (e) { return 'dmy'; } };
   export const dLabel = (mi, day) => { const d = Math.min(day, daysIn(mi)); return dateFmt() === 'num' ? pad2(d) + '/' + pad2((mi % 12) + 1) : d + ' ' + SHORT_M.format(dateOf(mi)); };
   export const dFull = (mi, day) => !day ? mLong(mi) : dLabel(mi, day) + (dateFmt() === 'num' ? '/' : ' ') + Math.floor(mi / 12);
-  export const dShort = (mi, day) => !day ? mShort(mi) : dateFmt() === 'num' ? dFull(mi, day) : dLabel(mi, day) + ' ’' + yy(mi);
+  export const dShort = (mi, day) => !day ? mShort(mi) : dateFmt() === 'num' ? dFull(mi, day) : dLabel(mi, day) + yMark(mi);
   // a day with the year only when it isn't this year: 23 Sep, or 23 Sep ’28 (23/09/28) (asked 2026-11-10: the day chart left the year out)
-  export const dYear = (mi, day) => Math.floor(mi / 12) === Math.floor(NOW_I / 12) ? dLabel(mi, day) : dLabel(mi, day) + (dateFmt() === 'num' ? '/' + yy(mi) : ' ’' + yy(mi));
+  export const dYear = (mi, day) => Math.floor(mi / 12) === Math.floor(NOW_I / 12) ? dLabel(mi, day) : dLabel(mi, day) + (dateFmt() === 'num' ? '/' + yy(mi) : yMark(mi));
   export const todayIso = () => isoOf(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
-  export const fmtDate = iso => { const mi = mIdx(iso.slice(0, 7)); return dateFmt() === 'num' ? dFull(mi, +iso.slice(8, 10)) : dLabel(mi, +iso.slice(8, 10)) + ' ’' + yy(mi); };
+  export const fmtDate = iso => { const mi = mIdx(iso.slice(0, 7)); return dateFmt() === 'num' ? dFull(mi, +iso.slice(8, 10)) : dLabel(mi, +iso.slice(8, 10)) + yMark(mi); };
   export const fmtStamp = ms => { const d = new Date(ms); return fmtDate(isoOf(d.getFullYear(), d.getMonth(), d.getDate())) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   export const uid =() => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

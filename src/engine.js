@@ -1608,6 +1608,126 @@
     return out.sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
   }
 
+  /* ---------- bills and subscriptions: what is due in a month, and what the bank already paid ---------- */
+  // A bill is a regular cost (not a budget pot, and not everyday spending spread over the month like groceries,
+  // unless it is a subscription), a loan payment or a debt payment. Regular income is listed apart, the same way.
+  const SUBS_CAT = 'Subscriptions';
+  function billKind(r) {
+    if (r.group === 'loans') return 'loan';
+    if (r.group === 'debts') return 'debt';
+    if (r.group === 'income') return 'income';
+    if (r.group === 'costs' && (!spreads(r.item) || r.item.category === SUBS_CAT)) return 'cost';
+    return '';
+  }
+  const cents = v => Math.round(v * 100) / 100;
+  // The bills of month i of the plan (c from compute), with txns your bank transactions. o: { today: 'YYYY-MM-DD',
+  // soon: days that count as "due soon" (7) }.
+  // Each bill: { id, item, name, kind ('cost', 'loan', 'debt' or 'income'), day (0: no day set), date, amount (the
+  // whole amount of that month), category, sub (a subscription: category Subscriptions), every (1, 2, 3, 6, 12),
+  // times (paid in that many set months a year, 0: by every), status, inDays (days from today to the date), txn }.
+  // Paid: a bank payment in the same month with the same name (payeeKey, as in priceChanges), the same direction and
+  // about the same amount (20% or 1 either way); each payment pays one bill. A bill whose date passed is overdue only
+  // when your bank transactions reach that date, otherwise nobody knows yet ('past').
+  // status: 'paid' | 'overdue' | 'soon' (within o.soon days, today included) | 'later' | 'past' | 'noday' (no day set).
+  // Totals of the bills (income not counted): total, paid, left, overdue (how many), count, paidCount; year: the
+  // next 12 months from this one (as far as the plan goes) { total, months }, months: [{ mi, total }] for each of them.
+  // subs: each subscription { id, item, name, monthly, yearly (paid over those 12 months), every, times } and their
+  // subsMonthly and subsYear; later: the payments of costs that don't come every month, in those 12 months, by month.
+  function billsFor(c, txns, i, o) {
+    o = o || {};
+    const today = DATE_RE.test(o.today || '') ? o.today : '', soon = o.soon == null ? 7 : num(o.soon);
+    const out = { mi: c.S + i, bills: [], income: [], total: 0, paid: 0, left: 0, overdue: 0, count: 0, paidCount: 0, year: { total: 0, months: 0 }, months: [], subs: [], subsMonthly: 0, subsYear: 0, later: [], bankTo: '' };
+    if (!(i >= 0 && i < c.H)) return out;
+    const mi = c.S + i, ym = mKey(mi), dim = daysIn(mi), y = Math.floor(mi / 12);
+    const tx = (txns || []).filter(t => t && DATE_RE.test(t.date || '') && Math.abs(+t.amount) > 0);
+    out.bankTo = tx.reduce((a, t) => t.date > a ? t.date : a, '');
+    const inMonth = tx.filter(t => t.date.slice(0, 7) === ym).map(t => ({ t, key: payeeKey(t.name || t.desc) })).filter(x => x.key);
+    // the whole amount of a month: in a first month that starts mid-month, also what was paid before the start day
+    const at = (r, k) => k === 0 && r.full0 > (r.values[0] || 0) ? r.full0 : (r.values[k] || 0);
+    const oftenOf = (r, kind) => kind === 'cost' || kind === 'income' ? { every: EVERY[r.item.every] ? +r.item.every : 1, times: payMonthsOf(r.item).length } : { every: kind === 'loan' ? 1 : 0, times: 0 };
+    const last = Math.min(c.H - 1, i + 11);
+    c.rows.forEach(r => {
+      const kind = billKind(r);
+      if (!kind) return;
+      const it = r.item, often = oftenOf(r, kind);
+      const category = kind === 'cost' ? (it.category || 'Other') : kind === 'income' ? 'Income' : 'Loans & debts';
+      const base = { id: it.src && it.virtual ? it.src : it.id, item: it, name: it.name || '', kind, category, sub: kind === 'cost' && it.category === SUBS_CAT, every: often.every, times: often.times };
+      const amount = at(r, i);
+      if (amount > 0.004) {
+        const day = Math.min(dayOfRow(r, mi), dim);
+        (kind === 'income' ? out.income : out.bills).push(Object.assign({}, base, { day, date: day ? isoOf(y, mi % 12, day) : '', amount: cents(amount) }));
+      }
+      if (kind === 'income') return;
+      // the next 12 months: subscriptions, and what doesn't come every month
+      let yearly = 0, firstK = -1;
+      for (let k = i; k <= last; k++) {
+        const v = at(r, k);
+        if (!(v > 0.004)) continue;
+        yearly += v;
+        if (firstK < 0) firstK = k;
+        if (kind === 'cost' && (often.every > 1 || often.times)) {
+          const m = c.S + k, d = Math.min(dayOfRow(r, m), daysIn(m));
+          out.later.push(Object.assign({}, base, { mi: m, day: d, date: d ? isoOf(Math.floor(m / 12), m % 12, d) : '', amount: cents(v) }));
+        }
+      }
+      if (base.sub && yearly > 0.004) {
+        const inf = c.info[it.id], m = c.S + firstK;
+        const monthly = inf && inf.perMonthAt ? inf.perMonthAt(Math.max(mi, m)) || inf.perMonthAt(m) : yearly / 12;
+        out.subs.push(Object.assign({}, base, { monthly: cents(monthly), yearly: cents(yearly) }));
+      }
+    });
+    const order = (a, b) => (a.day || 99) - (b.day || 99) || b.amount - a.amount || a.name.localeCompare(b.name);
+    out.bills.sort(order); out.income.sort(order);
+    // paid: the closest bank payment by amount, then by day
+    const used = new Set();
+    const match = (b, sign) => {
+      const nm = payeeKey(b.name);
+      if (nm.length < 3) return null;
+      let best = null, bestScore = Infinity;
+      inMonth.forEach((x, k) => {
+        if (used.has(k) || Math.sign(+x.t.amount) !== sign) return;
+        if (!(x.key.includes(nm) || (x.key.length >= 3 && nm.includes(x.key)))) return;
+        const a = Math.abs(+x.t.amount), diff = Math.abs(a - b.amount);
+        if (diff > Math.max(1, b.amount * 0.2)) return;
+        const score = diff * 100 + Math.abs(+x.t.date.slice(8, 10) - (b.day || 15));
+        if (score < bestScore) { bestScore = score; best = k; }
+      });
+      if (best == null) return null;
+      used.add(best);
+      const t = inMonth[best].t;
+      return { date: t.date, amount: cents(Math.abs(+t.amount)), name: t.name || t.desc || '' };
+    };
+    const lastIso = isoOf(y, mi % 12, dim);
+    const statusOf = b => {
+      if (b.txn) return 'paid';
+      const when = b.date || lastIso;
+      if (today && when < today) return out.bankTo >= when ? 'overdue' : 'past';
+      if (!b.date) return 'noday';
+      return today && b.inDays <= soon ? 'soon' : 'later';
+    };
+    [[out.bills, -1], [out.income, 1]].forEach(([list, sign]) => list.forEach(b => {
+      b.txn = match(b, sign);
+      b.inDays = today && b.date ? utcDays(b.date) - utcDays(today) : null;
+      b.status = statusOf(b);
+    }));
+    out.bills.forEach(b => {
+      out.total += b.amount; out.count++;
+      if (b.status === 'paid') { out.paid += b.amount; out.paidCount++; }
+      if (b.status === 'overdue') out.overdue++;
+    });
+    out.total = cents(out.total); out.paid = cents(out.paid); out.left = cents(out.total - out.paid);
+    for (let k = i; k <= last; k++) {
+      const t = c.rows.reduce((a, r) => { const kind = billKind(r); return kind && kind !== 'income' ? a + at(r, k) : a; }, 0);
+      out.months.push({ mi: c.S + k, total: cents(t) });
+    }
+    out.year = { total: cents(out.months.reduce((a, m) => a + m.total, 0)), months: out.months.length };
+    out.subs.sort((a, b) => b.yearly - a.yearly || a.name.localeCompare(b.name));
+    out.subsMonthly = cents(out.subs.reduce((a, s) => a + s.monthly, 0));
+    out.subsYear = cents(out.subs.reduce((a, s) => a + s.yearly, 0));
+    out.later.sort((a, b) => a.mi - b.mi || (a.day || 99) - (b.day || 99) || b.amount - a.amount);
+    return out;
+  }
+
   /* ---------- money rhythm: the days of the month most money comes in and goes out ---------- */
   // Over the next months of the plan (from month i, at most 12), the dated money in and out by day of the month; the
   // busiest day is where a 3-day window around it holds the most, so "around the 24th" means most money lands then.
@@ -1856,7 +1976,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,

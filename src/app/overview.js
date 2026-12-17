@@ -12,6 +12,7 @@
   import { renderCountdown, renderGoalsCard, renderHeatmap, renderHistory, renderPayoffs, renderPeople, slideIn } from './widgets.js';
   import { renderNetWorth } from './networth.js';
   import { openDayChart } from './daychart.js';
+  import { renderReview, reviewRangeNow } from './review.js';
   import { renderActuals } from './bank.js';
   import { setPick } from './picker.js';
   import { rangeText, renderAgendaCard, renderAgendaTab } from './agenda.js';
@@ -54,6 +55,7 @@
     renderUserBanners();
     renderNoteCount();
     renderBannerCard();
+    renderReview(empty ? null : c);   // the month that ended, in review (review.js)
     if (!empty) {
       renderVerdict(c);
       renderWhatIf(c);
@@ -270,6 +272,8 @@
     return html`<span class="kpi-sub acct-list">${join(c.accts.map(a => { const v = at ? at[a.id] : c.acctBal[a.id][i]; return html`<span class="acct-item">${uname(a.name)} <b class="${a.type === 'current' && v < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'acct', id: a.id, i, day: state.selDay || undefined }))}>${money(v)}</b></span>`; }), ' · ')}</span>`;
   }
   export function sumOf(arr, from, to) { let s = 0; for (let i = from; i < to; i++) s += arr[i]; return s; }
+  // a month that ended and that the month in review covers (review.js)
+  const canLookBack = mi => { if (mi >= NOW_I) return false; const rr = reviewRangeNow(); return !!rr && mi >= rr.first; };
   function renderSnapshot(c) {
     const i = state.sel, mi = c.S + i, dim = daysIn(mi);
     const d = state.selDay ? Math.min(state.selDay, dim) : 0;
@@ -305,7 +309,7 @@
     let vsAvg = '';
     if (c.H > 1 && Math.abs(diff) >= 1) vsAvg = chip(diff > 0 ? 'good' : 'warn', `${money(Math.abs(diff))} ${diff > 0 ? 'above' : 'below'} your average`);
 
-    $('#snapHead').innerHTML = html`<h2 id="snapTitle">${d ? dFull(mi, d) : mLong(mi)}</h2><p class="sub">Month ${i + 1} of ${c.H} in your plan${i === 0 && c.sd > 1 ? `, counted from ${dLabel(mi, c.sd)}` : ''}${d ? `. Balances are as of ${dl}; money in and out cover the whole month. Items without a day are spread evenly across the month.` : '.'}</p>`;
+    $('#snapHead').innerHTML = html`<h2 id="snapTitle">${d ? dFull(mi, d) : mLong(mi)}</h2><p class="sub">Month ${i + 1} of ${c.H} in your plan${i === 0 && c.sd > 1 ? `, counted from ${dLabel(mi, c.sd)}` : ''}${d ? `. Balances are as of ${dl}; money in and out cover the whole month. Items without a day are spread evenly across the month.` : '.'}</p>${canLookBack(mi) ? html`<button type="button" class="btn small ghost snap-review" data-action="review-open" data-m="${mi}">Review this month</button>` : ''}`;
     $('#snap').innerHTML = html`
       <div class="kpi lead has-day-nav">
         <button type="button" class="day-nav prev" data-action="day-step" data-d="-1" aria-label="${MTI18n.t('The day before')}" title="${MTI18n.t('The day before')}"${c.S + i === c.S && (d || dim) <= (c.sd || 1) ? raw(' disabled') : ''}>${DAY_PREV}</button>

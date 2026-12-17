@@ -1,7 +1,8 @@
-  import { $, $$, dayOf, html, mLong, mShort, num, onAction, raw, uname } from './core.js';
+  import { $, $$, NOW_I, dayOf, html, mLong, mShort, num, onAction, raw, uname } from './core.js';
   import { impBadge } from './info.js';
   import { CFG, catIcon, noteOf, plain, splain, state, xa } from './state.js';
   import { editAttr } from './focus.js';
+  import { reviewRangeNow } from './review.js';
   import { selectMonth } from './actions.js';
   // the icon of a row's category (as Cash flow and Dashboards group them)
   const rowIcon = r => {
@@ -108,9 +109,12 @@
     const left = c.leftover[i];
     // each account under its total when there is more than one of the kind (0.33)
     const subSums = type => { const of = (c.accts || []).filter(a => a.type === type); return of.length > 1 ? of.map(a => { const v = c.acctBal[a.id][i]; return html`<div class="ml-sum sub${type === 'current' && v < -0.5 ? ' warn' : ''}"><span>${uname(a.name)}</span><span class="a"${raw(xa({ what: 'acct', id: a.id, i }))}>${plain(v)}</span></div>`; }) : ''; };
+    // a month that ended: its review (review.js); on a phone this list is Month by month
+    const rr = c.months[i] < NOW_I ? reviewRangeNow() : null, review = rr && c.months[i] >= rr.first ? html`<button type="button" class="btn small ml-review" data-action="review-open" data-m="${c.months[i]}">Review this month</button>` : '';
     box.innerHTML = html`<div class="ml-strip" role="group" aria-label="Months">${strip}</div>
       <div class="ml-body">
         <div class="ml-tiles"><div class="ml-tile${flag(c.total[i])}"><span>Total balance</span><b${raw(xa({ what: 'total', i }))}>${plain(c.total[i])}</b></div><div class="ml-tile${left < -0.5 ? ' warn' : ''}"><span>Left over</span><b class="${left < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'left', i }))}>${splain(left)}</b></div></div>
+        ${review}
         ${groups.length ? html`<div class="ml-groups">${groups}</div>` : raw('<p class="muted">Nothing in this month yet. Add items in Income & costs.</p>')}
         <div class="ml-accts"><div class="ml-ah">At the end of ${mLong(c.months[i])}</div>${sum('Current account', c.current[i], c.current[i] < 0 ? 'warn' : '', 'cur')}${subSums('current')}${sum('Savings', c.savings[i], '', 'sav')}${subSums('savings')}${c.pots.length ? sum('Budget pots', c.potTotal[i], '', 'pots') : ''}${sum('Total balance', c.total[i], 'big', 'total')}${c.debtLines.length ? sum('Debt remaining', c.debt[i], 'quiet') : ''}</div>
         <p class="ml-hint">Tap an item to change it · tap a number twice to see where it comes from · swipe for the next month</p>

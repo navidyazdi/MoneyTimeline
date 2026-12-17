@@ -1973,6 +1973,130 @@
     return Object.assign({ tone: 'good', key: change >= 0 ? 'growing' : 'shrinking', change }, at(H - 1));
   }
 
+  /* ---------- month in review: how a month that ended went ---------- */
+  const NO_CAT = 'Not categorized', IGNORE_CAT = 'Ignore (transfer)';
+  // Bank transactions of one month, the way the Bank page counts them: Income is money in, transfers are left out, the
+  // rest is spending per category (a refund lowers its category). byCat: Map name -> spent.
+  function bankTotals(list, rules) {
+    const byCat = new Map();
+    let inn = 0, unc = 0;
+    list.forEach(t => {
+      const a = num(t.amount), k = t.cat || categorize(t, rules);
+      if (k === IGNORE_CAT) return;
+      if (k === 'Income') { inn += a; return; }
+      if (!k) unc++;
+      const key = k || NO_CAT;
+      byCat.set(key, (byCat.get(key) || 0) - a);
+    });
+    let out = 0;
+    byCat.forEach(v => { out += v; });
+    return { inn, out, kept: inn - out, count: list.length, uncategorized: unc, byCat };
+  }
+  // The plan to look back at month mi with: the plan itself while mi is in it. A check-in moves the plan's start on, so
+  // a month before the start is looked at with the same items run from the month before it (what the plan says those
+  // months hold); balances are unknown then (known: false), as the opening balances are of a later date. A check-in
+  // also moved the first payment of a running loan to the new start: before that start it was running too.
+  // c0: the plan computed already (optional). Returns { c, i, known, real (the plan itself) }.
+  function reviewPlan(st, items, mi, c0) {
+    const c = c0 || compute(st, items);
+    if (mi >= c.S) return { c, i: mi - c.S, known: true, real: c };
+    const from = mi - 1, startKey = st.startMonth;
+    const movedOn = (st.history || []).some(h => h && String(h.date || '').slice(0, 7) === startKey);
+    const its = items.map(it => movedOn && it.kind === 'loan' && it.mode !== 'until' && it.start === startKey ? Object.assign({}, it, { start: mKey(from) }) : it);
+    const sh = compute(Object.assign({}, st, { startMonth: mKey(from), startDay: 1, horizon: 12, openingCurrent: 0, openingSavings: 0, pots: {} }), its);
+    return { c: sh, i: 1, known: false, real: c };
+  }
+  // How month i of plan c went. o: { txns, rules, items, history (check-ins), known (false: balances unknown),
+  // S (the plan's own start, for prices), next: { c, i, known } (where to look ahead; default the month after in c) }.
+  // Without bank transactions in the month it is a review of the plan only (bank: null). Amounts are positive;
+  // diff = actual − planned (more than planned is above zero).
+  function monthReview(c, i, o) {
+    o = o || {};
+    const mi = c.S + i, ym = mKey(mi), known = o.known !== false, rules = o.rules || [];
+    const from = i === 0 && c.sd > 1 ? c.sd : 1;   // a plan that started mid-month counts from its first day
+    const at = k => ({ inn: c.totalIn[k], out: c.totalOut[k], kept: c.totalIn[k] - c.totalOut[k], aside: c.setAside[k] });
+    const plan = Object.assign(at(i), { left: c.leftover[i], debtPay: c.T.loans[i] + c.T.debts[i], end: known ? c.total[i] : null, endCur: known ? c.current[i] : null });
+    const prev = i > 0 ? at(i - 1) : null;
+    // spending per category: planned (as the Bank page has it) and, with bank transactions, what really went out
+    const planCats = c.catsByMonth[i] || new Map();
+    let planOut = 0;
+    planCats.forEach(v => { planOut += v; });
+    const okTx = t => t && DATE_RE.test(t.date || '') && Number.isFinite(+t.amount);
+    const txns = (o.txns || []).filter(t => okTx(t) && t.date.slice(0, 7) === ym && +t.date.slice(8, 10) >= from);
+    let bank = null, cats;
+    if (txns.length) {
+      const b = bankTotals(txns, rules), prevTx = (o.txns || []).filter(t => okTx(t) && t.date.slice(0, 7) === mKey(mi - 1));
+      const pb = prevTx.length ? bankTotals(prevTx, rules) : null;
+      bank = { inn: b.inn, out: b.out, kept: b.kept, count: b.count, uncategorized: b.uncategorized, planIn: plan.inn, planOut, planKept: plan.inn - planOut, prev: pb ? { inn: pb.inn, out: pb.out, kept: pb.kept } : null };
+      const names = new Set(Array.from(planCats.keys()).concat(Array.from(b.byCat.keys())));
+      cats = Array.from(names).map(name => { const planned = planCats.get(name) || 0, actual = b.byCat.get(name) || 0; return { name, planned, actual, diff: actual - planned }; })
+        .filter(x => Math.abs(x.planned) >= 0.5 || Math.abs(x.actual) >= 0.5).sort((a, b2) => b2.actual - a.actual || b2.planned - a.planned);
+    } else {
+      cats = Array.from(planCats.entries()).map(([name, planned]) => ({ name, planned, actual: null, diff: null })).filter(x => x.planned >= 0.5).sort((a, b2) => b2.planned - a.planned);
+    }
+    // over and under the plan: more than a few euros and 5% of the plan; "not categorized" isn't a category you planned
+    const tol = x => Math.max(5, Math.abs(x.planned) * 0.05);
+    const real = cats.filter(x => bank && x.name !== NO_CAT);
+    const over = real.filter(x => x.diff > tol(x)).sort((a, b2) => b2.diff - a.diff).slice(0, 3);
+    const under = real.filter(x => -x.diff > tol(x)).sort((a, b2) => a.diff - b2.diff).slice(0, 3);
+    // net worth and debt: only with known balances
+    const nwShown = c.hasAssets || c.debtLines.length > 0 || c.excludedLines.length > 0;
+    const netChange = known && i > 0 && nwShown ? c.netWorth[i] - c.netWorth[i - 1] : null;
+    const debtDown = known && c.debtLines.length ? (i === 0 ? c.debtNow : c.debt[i - 1]) - c.debt[i] : null;
+    // your real balance: the check-in closest to the month's end (from the 24th to the 7th of the next month)
+    const endIso = isoOf(Math.floor(mi / 12), mi % 12, daysIn(mi)), nextFirst = mKey(mi + 1) + '-01';
+    const near = h => Math.abs(utcDays(h.date) - utcDays(nextFirst));
+    const ck = (o.history || []).filter(h => h && DATE_RE.test(h.date || '') && h.date >= ym + '-24' && h.date <= mKey(mi + 1) + '-07').sort((a, b2) => near(a) - near(b2))[0];
+    const checkin = ck ? { date: ck.date, actual: num(ck.actualTotal), planned: ck.planned ? num(ck.plannedTotal) : null } : null;
+    // prices that changed: as the bank showed them by the end of this month, with the change in this month
+    const prices = o.items ? priceChanges((o.txns || []).filter(t => okTx(t) && t.date <= endIso), o.items, o.S != null ? o.S : c.S, []).filter(p => p.m === mi) : [];
+    // a look at the month after: big one-time items and bills that don't come every month
+    const nx = o.next || { c, i: i + 1, known };
+    let next = null;
+    if (nx.c && nx.i >= 0 && nx.i < nx.c.H) {
+      const C = nx.c, k = nx.i;
+      const once = C.rows.filter(r => (r.group === 'spend' || r.group === 'extra') && r.values[k] >= 0.5)
+        .map(r => ({ name: r.item.name || '', amount: r.values[k], dir: r.group === 'extra' ? 'in' : 'out', day: dayOf(r.item), category: r.group === 'extra' ? '' : (r.item.category || 'Other') }))
+        .sort((a, b2) => b2.amount - a.amount).slice(0, 4);
+      const bills = C.rows.filter(r => (r.group === 'costs' || r.group === 'budget') && r.values[k] >= 0.5 && ((EVERY[r.item.every] && +r.item.every > 1) || payMonthsOf(r.item).length))
+        .map(r => ({ name: r.item.name || '', amount: r.values[k], day: dayOf(r.item), every: EVERY[r.item.every] ? +r.item.every : 0, category: r.item.category || 'Other' }))
+        .sort((a, b2) => b2.amount - a.amount).slice(0, 4);
+      next = { mi: C.S + k, inn: C.totalIn[k], out: C.totalOut[k], kept: C.totalIn[k] - C.totalOut[k], end: nx.known === false ? null : C.total[k], once, bills };
+    }
+    const empty = !txns.length && plan.inn < 0.5 && plan.out < 0.5 && plan.aside < 0.5;
+    // one answer: with the bank, spending against the plan; without it, what the plan expected
+    let verdict;
+    if (bank && planOut < 0.5 && plan.inn < 0.5) verdict = { key: 'bank-only', tone: 'neutral', amount: bank.kept };
+    else if (bank) {
+      const d = bank.out - planOut, t = Math.max(25, planOut * 0.03);
+      verdict = d > t ? { key: 'over', tone: 'warn', amount: d } : d < -t ? { key: 'under', tone: 'good', amount: -d } : { key: 'onplan', tone: 'good', amount: Math.abs(d) };
+    } else if (empty) verdict = { key: 'empty', tone: 'neutral', amount: 0 };
+    else verdict = plan.kept >= -0.5 ? { key: 'plan-kept', tone: 'good', amount: plan.kept } : { key: 'plan-short', tone: 'warn', amount: -plan.kept };
+    return { mi, ym, i, from: from > 1 ? from : 0, known, empty, plan, prev, bank, cats, over, under, netChange, debtDown, checkin, prices, next, verdict };
+  }
+  // The review of month mi (months since year 0) of a plan: works out the plan to use (reviewPlan) and looks ahead with
+  // the plan itself where it covers the next month. o: { txns, rules, c (the plan computed already) }.
+  function reviewMonth(st, items, mi, o) {
+    o = o || {};
+    const r = reviewPlan(st, items, mi, o.c), real = r.real, n = mi + 1;
+    const next = n >= real.S && n < real.S + real.H ? { c: real, i: n - real.S, known: true } : { c: r.c, i: r.i + 1, known: r.known };
+    return monthReview(r.c, r.i, { txns: o.txns, rules: o.rules, items, history: st.history, known: r.known, next, S: real.S });
+  }
+  // The months you can look back at: from the first month your plan, a check-in, your bank transactions or your change
+  // history know about, to the last month that ended (at most two years back). o: { txns, firstAt (ISO date of the
+  // first change), nowMi }. Returns { first, last } or null.
+  function reviewRange(st, o) {
+    o = o || {};
+    const last = o.nowMi - 1, cands = [];
+    if (okMonth(st.startMonth)) cands.push(mIdx(st.startMonth));
+    (st.history || []).forEach(h => { if (h && DATE_RE.test(h.date || '')) cands.push(mIdx(h.date.slice(0, 7)) - 1); });
+    (o.txns || []).forEach(t => { if (t && DATE_RE.test(t.date || '')) cands.push(mIdx(t.date.slice(0, 7))); });
+    if (o.firstAt && DATE_RE.test(String(o.firstAt).slice(0, 10))) cands.push(mIdx(String(o.firstAt).slice(0, 7)));
+    if (!cands.length || !Number.isFinite(last)) return null;
+    const first = Math.max(last - 23, Math.min(...cands));
+    return first <= last ? { first, last } : null;
+  }
+
   /* ---------- new versions (GitHub releases) ---------- */
   // "0.16.1" or "v0.16.1" -> [0, 16, 1]; null when it isn't a version
   const versionParts = v => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? [+m[1], +m[2], +m[3]] : null; };
@@ -2106,7 +2230,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,

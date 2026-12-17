@@ -1,4 +1,4 @@
-  import { $, $$, DATE_RE, fmtDate, html, join, mIdx, mMid, num, okMonth, raw } from './core.js';
+  import { $, $$, DATE_RE, fmtDate, html, join, mIdx, mLong, mMid, num, okMonth, raw } from './core.js';
   import { KINDS, KIND_ORDER } from './info.js';
   import { HELP } from './help-texts.js';
   import { exact, fmtInputNum, money, state } from './state.js';
@@ -8,6 +8,7 @@
   import { TOURS, TOUR_GUIDES, startTour } from './tour.js';
   import { PAGE_TOUR_LIST } from './page-tours.js';
   import { catDetail } from './widgets.js';
+  import { openReview, reviewRangeNow } from './review.js';
   import { allCategories } from './bank.js';
   import { openDialog } from './dialog.js';
   import { setTab } from './actions.js';
@@ -50,6 +51,12 @@
      ['Remove demo data', 'Take the demo out of your plan and backups', 'remove-demo', 'example clear clean backup'],
      ['Write a quick note', 'Alt+N, add it to your plan later', 'notes-open', 'note notes jot memo remember later'],
      ['Add a banner', 'Your own message at the top of the page', 'banner-add', 'banner message reminder']].forEach(([n, s, a, x]) => add('Actions', n, s, () => { if (a === 'selfcheck') setTab('about'); runAction(a); }, x));
+    // month in review: the last month that ended, and each month before it you can look back at (review.js)
+    const rr = reviewRangeNow();
+    if (rr) {
+      add('Actions', 'Month in review', `How ${mLong(rr.last)} went`, () => openReview(rr.last), 'recap summary look back last month report how did it go');
+      for (let m = rr.last; m >= rr.first; m--) { const mi = m; add('Month in review', `${mLong(mi)} in review`, 'Money in and out, categories, against your plan', () => openReview(mi), 'recap summary look back month review'); }
+    }
     ['data', 'overview', 'advanced'].concat(PAGE_TOUR_LIST, TOUR_GUIDES).forEach(k => add('Tours and guides', TOURS[k].title, TOURS[k].steps.length + ' steps', () => startTour(k), 'tour guide help how do i start learn'));
     if (hasLock()) add('Actions', 'Lock now', 'Hide the app until you enter your password', () => runAction('lock-now'), 'password');
     // the fields of the Settings page, and of Starting point on Income & costs (bug found 2026-11-03: search couldn't find Starting point)

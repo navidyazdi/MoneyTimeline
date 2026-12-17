@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.35.0',
+    version: '0.36.0',
     released: '2026-12-17',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.36.0', '2026-12-17', 'Keep track of what you buy. Add a purchase with the store, a note, the receipt (a photo or PDF) and how long the warranty lasts, and find it under Income & costs, Purchases. Money Timeline reminds you before the warranty or the return window ends. Receipts stay on your device (and on your own server with the Docker app), are encrypted with your password, and go along in downloaded backups.'],
     ['0.35.0', '2026-12-17', 'When a month ends, Overview shows “November in review”: how much came in, went out and what you kept, against your plan and the month before. Open it for your biggest categories, where you spent more or less than planned, prices that changed, and what’s coming next month. It uses your bank transactions when you have them and tells you when it’s your plan only. Look back at earlier months from Month by month, a month’s header or search.'],
     ['0.34.0', '2026-12-17', 'You can now have more than one account: a joint account next to your own, or a second savings account. Add them under Starting point and pick the account when you add an item. Month by month and the Overview show each balance on its own, and you get a warning when one account runs below zero even if your total is fine. Bank imports and check-ins work per account too.'],
     ['0.33.0', '2026-12-17', 'New page: Bills. See what you pay this month by due day: your bank import ticks off what\'s paid, and the page warns you about bills that are overdue or due in the next few days. Subscriptions show what each one costs a month and a year, with a total. Bills that don\'t come every month, like car tax or a yearly insurance, show with their month for the next 12 months, and prices that changed can be updated right there.'],
     ['0.32.0', '2026-12-17', 'Bank shows prices that changed: when your bank paid a monthly bill or income at another amount than your plan has, twice in a row (your insurance went from €132 to €139.50, a subscription got dearer, a raise), it says so with both amounts. Update the plan takes the new amount, also for items with a yearly increase; Keep leaves the plan as it is and asks again only when the price moves once more.'],
-    ['0.31.0', '2026-12-17', 'Money Timeline speaks Persian (فارسی). Choose it in Settings, Language: the whole app turns right to left, with the menu on the right and arrows that point the way you read, while amounts keep their sign and currency in the right order (−€1,200) and the cash flow chart still runs from left to right. Dates use Persian month names on the usual calendar. Your own words and the demo plans stay as they are.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];
@@ -40,6 +40,9 @@
     holiday: { label: 'Holiday', color: 'var(--s4)' },
     task: { label: 'Task or deadline', color: 'var(--s3)' },
     other: { label: 'Other', color: 'var(--s6)' },
+    // made from a purchase (engine.js: purchaseEvents), not chosen in the event window
+    warranty: { label: 'Warranty', color: 'var(--s2)', auto: true },
+    returnby: { label: 'Return window', color: 'var(--s4)', auto: true },
   };
   export const IMP_SVG = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.1v4.6" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.7" r="1.15" fill="var(--surface)"/></svg>');
   export const impBadge = () => html`<span class="imp" role="img" aria-label="Important">${IMP_SVG}</span>`;

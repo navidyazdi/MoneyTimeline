@@ -318,6 +318,13 @@
         <div class="ls-bar" id="catSearch"></div>
         <div class="table-wrap"><table class="items" id="catTable"></table></div>
       </div>
+      <div id="purchPanel" hidden>
+        <div class="editor-head">
+          <p>What you bought, with the store, the receipt and how long the warranty lasts. Purchases count as one-time spending in your plan.</p>
+          <span class="ag-actions"><button class="btn primary" data-action="purchase-add">Add purchase</button></span>
+        </div>
+        <div id="purchBody"></div>
+      </div>
     </article>
 
     <article class="card" id="scenarioCard">
@@ -574,6 +581,15 @@
   </form>
 </dialog>
 
+<dialog id="fileDlg" class="file-dlg" aria-labelledby="fileTitle">
+  <form method="dialog" class="dlg-form">
+    <h3 id="fileTitle">Receipt <small class="muted" id="fileCount"></small></h3>
+    <p class="file-name" id="fileName" translate="no"></p>
+    <div class="file-view" id="fileView"></div>
+    <div class="dlg-actions"><button type="button" class="btn ghost" id="filePrev" aria-label="Previous receipt">Previous</button><button type="button" class="btn ghost" id="fileNext" aria-label="Next receipt">Next</button><span class="spacer"></span><button type="button" class="btn" id="fileSave">Save a copy</button><button class="btn primary" value="ok">Close</button></div>
+  </form>
+</dialog>
+
 <div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <form class="lock-box" id="unlockForm">
     <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--accent)"/><path d="M12 50h40" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/><path d="M12 42l11-9 10 5 17-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="20" r="5.5" fill="#fff"/></svg>
@@ -674,6 +690,7 @@
 <script src="app/help-texts.js"></script>
 <script src="app/state.js"></script>
 <script src="app/storage.js"></script>
+<script src="app/files.js"></script>
 <script src="app/boot.js"></script>
 <script src="app/overview.js"></script>
 <script src="app/charts.js"></script>
@@ -697,6 +714,7 @@
 <script src="app/agenda.js"></script>
 <script src="app/dialog.js"></script>
 <script src="app/actions.js"></script>
+<script src="app/purchases.js"></script>
 <script src="app/demos.js"></script>
 <script src="app/notes.js"></script>
 <script src="app/bookmarks.js"></script>

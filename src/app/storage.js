@@ -9,7 +9,14 @@
   // only items the app knows, with an id of plain characters: ids end up in the page (found in a review, 2026-11-05:
   // a backup with an id like x"><img onerror=…> could run script)
   const safeId = id => String(id).replace(/[^\w.:-]/g, '_').slice(0, 100);
-  const cleanItems = arr => Array.isArray(arr) ? arr.filter(x => x && typeof x === 'object' && KINDS[x.kind] && x.id).map(x => safeId(x.id) === x.id ? x : Object.assign({}, x, { id: safeId(x.id) })) : [];
+  // a purchase's details are checked too: only a one-time item can be a purchase (engine.js: normPurchase)
+  const cleanPurchase = x => {
+    if (!('purchase' in x)) return x;
+    const p = x.kind === 'once' ? E.normPurchase(x.purchase) : null, y = Object.assign({}, x);
+    if (p) y.purchase = p; else delete y.purchase;
+    return y;
+  };
+  const cleanItems = arr => Array.isArray(arr) ? arr.filter(x => x && typeof x === 'object' && KINDS[x.kind] && x.id).map(x => cleanPurchase(safeId(x.id) === x.id ? x : Object.assign({}, x, { id: safeId(x.id) }))) : [];
   const clone = o => JSON.parse(JSON.stringify(o));
   // Everything that is saved: the main plan, the scenarios and imported bank transactions
   // Every change to the plan's data (what is saved) goes through here: one place that changes it, so you can see who

@@ -9,6 +9,7 @@
   import { allCategories } from './bank.js';
   import { setPick } from './picker.js';
   import { ask } from './actions.js';
+  import { renderPurchases } from './purchases.js';
   import { applyPrefs, prefs, savePrefs } from './prefs.js';
   import { MENU, closeMenu, openMenu } from './shell.js';
   /* ---------- settings ---------- */
@@ -76,7 +77,7 @@
   }
   function editorSpec(kind, c) {
     const info = it => c.info[it.id] || {};
-    const name = { label: kind === 'debt' ? 'Who or what' : 'Name', key: 'name', get: it => String(it.name || '').toLowerCase(), cell: it => html`<td class="nm"><button type="button" class="imp-btn${it.important ? ' on' : ''}" data-action="important" data-id="${it.id}" aria-pressed="${it.important ? 'true' : 'false'}" aria-label="${it.important ? 'Important, click to remove the mark from' : 'Mark as important:'} ${it.name}" title="${it.important ? 'Important (click to remove)' : 'Mark as important'}">${IMP_SVG}</button><span class="${it.important ? 'is-imp' : ''}">${uname(it.name, 'Untitled')}</span>${it.pot ? raw('<span class="tag">Budget pot</span>') : ''}${acctTag(it)}${it.example ? raw('<span class="tag">Example</span>') : ''}</td>` };
+    const name = { label: kind === 'debt' ? 'Who or what' : 'Name', key: 'name', get: it => String(it.name || '').toLowerCase(), cell: it => html`<td class="nm"><button type="button" class="imp-btn${it.important ? ' on' : ''}" data-action="important" data-id="${it.id}" aria-pressed="${it.important ? 'true' : 'false'}" aria-label="${it.important ? 'Important, click to remove the mark from' : 'Mark as important:'} ${it.name}" title="${it.important ? 'Important (click to remove)' : 'Mark as important'}">${IMP_SVG}</button><span class="${it.important ? 'is-imp' : ''}">${uname(it.name, 'Untitled')}</span>${it.pot ? raw('<span class="tag">Budget pot</span>') : ''}${E.isPurchase(it) ? raw('<span class="tag">Purchase</span>') : ''}${acctTag(it)}${it.example ? raw('<span class="tag">Example</span>') : ''}</td>` };
     const active = { label: 'In plan', help: 'inplan', key: 'active', get: it => it.active === false ? 0 : 1, cell: it => html`<td class="ctl"><input type="checkbox" class="switch" data-action="toggle" data-id="${it.id}" ${it.active === false ? '' : 'checked'} aria-label="Include ${it.name} in the plan"></td>` };
     // the weekend rule only in the tooltip: the table says "Every 1st" (Navid, 0.25.1)
     const dayNote = it => dayOf(it) ? html`<span class="note">on the ${ordinal(dayOf(it))}</span>` : '';   // loans: under Monthly
@@ -245,11 +246,14 @@
     KIND_ORDER.forEach(x => { counts[x] = 0; });
     state.items.forEach(it => { if (counts[it.kind] != null) counts[it.kind]++; });
     $('#kindTabs').innerHTML = join([KIND_ORDER.map(x => html`<button class="subtab" role="tab" aria-selected="${x === k}" data-action="kind" data-kind="${x}">${KINDS[x].tab}<span class="count">${counts[x]}</span></button>`),
-      html`<button class="subtab subtab-sep" role="tab" aria-selected="${k === 'categories'}" data-action="kind" data-kind="categories">Categories</button>`]);
-    // categories are a sub-tab of their own, not a card under every list
-    $('#itemsPanel').hidden = k === 'categories';
+      html`<button class="subtab subtab-sep" role="tab" aria-selected="${k === 'purchases'}" data-action="kind" data-kind="purchases">Purchases<span class="count">${state.items.filter(E.isPurchase).length}</span></button>`,
+      html`<button class="subtab" role="tab" aria-selected="${k === 'categories'}" data-action="kind" data-kind="categories">Categories</button>`]);
+    // categories and purchases are sub-tabs of their own, not a card under every list
+    $('#itemsPanel').hidden = k === 'categories' || k === 'purchases';
     $('#catPanel').hidden = k !== 'categories';
+    $('#purchPanel').hidden = k !== 'purchases';
     if (k === 'categories') { renderCategories(c); return; }
+    if (k === 'purchases') { renderPurchases(); return; }
     $('#kindHint').textContent = KINDS[k].hint;
     $('#addBtn').textContent = KINDS[k].add;
     $('#nlBtn').hidden = k !== 'expense';

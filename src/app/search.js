@@ -1,4 +1,4 @@
-  import { $, $$, DATE_RE, fmtDate, html, join, mIdx, mLong, mMid, num, okMonth, raw } from './core.js';
+  import { $, $$, DATE_RE, E, fmtDate, html, join, mIdx, mLong, mMid, num, okMonth, raw } from './core.js';
   import { KINDS, KIND_ORDER } from './info.js';
   import { HELP } from './help-texts.js';
   import { exact, fmtInputNum, money, state } from './state.js';
@@ -12,6 +12,7 @@
   import { allCategories } from './bank.js';
   import { openDialog } from './dialog.js';
   import { setTab } from './actions.js';
+  import { newPurchase } from './purchases.js';
   import { openNotes } from './notes.js';
   import { prefs } from './prefs.js';
   import { hasLock, isLocked } from './vault-ui.js';
@@ -37,6 +38,8 @@
     if (prefs.featPeople) tabs.splice(6, 0, ['people', 'People', 'money lent borrowed friends family']);
     tabs.forEach(([t, n, x]) => add('Pages', n, 'Go to ' + n, () => setTab(t), x));
     KIND_ORDER.concat('event').forEach(k => add('Actions', KINDS[k].add, KINDS[k].tab, () => openDialog(k), 'new create ' + KINDS[k].title));
+    add('Actions', 'Add purchase', 'With the receipt and warranty', () => newPurchase(), 'new buy bought receipt warranty return store shop');
+    add('Pages', 'Purchases', 'Income & costs', () => runAction('purchases-open'), 'receipts warranty return bought shopping');
     [['Customize the overview', 'Show, hide, fold and move the overview widgets', 'dash-open', 'layout widgets arrange dashboard'],
      ['Add a chart', 'A chart of your own on a dashboard, made with a query', 'db-add', 'chart graph query dashboard widget new'],
      ['Calendar heatmap', 'Spending and events, day by day', 'heatmap-open', 'calendar heat map days activity'],
@@ -77,7 +80,7 @@
       const amt = it.kind === 'event' ? num(it.cost) : it.kind === 'loan' || it.kind === 'debt' ? num(it.balance) || num(it.amount) : num(it.amount);
       const when = it.start || it.date || it.month || '';
       add('Your plan', it.name || k.title, k.title.charAt(0).toUpperCase() + k.title.slice(1) + (amt ? ' · ' + money(amt) : '') + (when ? ' · ' + (DATE_RE.test(when) ? fmtDate(when) : okMonth(when) ? mMid(mIdx(when)) : '') : ''),
-        () => openDialog(it.kind, it), [it.category, it.note, it.type, amt, fmtInputNum(amt, 2)].join(' '));
+        () => openDialog(it.kind, it), [it.category, it.note, it.type, amt, fmtInputNum(amt, 2)].concat(E.isPurchase(it) ? ['purchase', it.purchase.store, it.purchase.notes] : []).join(' '));
     });
     state.txns.forEach(t => add('Bank transactions', t.name || t.desc || 'Transaction', fmtDate(t.date) + ' · ' + exact(t.amount) + (t.cat ? ' · ' + t.cat : ''),
       () => { setTab('actuals'); openTxn(t.id); }, [t.desc, t.cat, t.type, t.account, t.amount, fmtInputNum(Math.abs(t.amount), 2)].join(' ')));

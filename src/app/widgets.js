@@ -7,6 +7,7 @@
   import { editAttr } from './focus.js';
   import { applyListSearch, searchBox } from './listsearch.js';
   import { pickBtnHtml } from './picker.js';
+  import { agendaItems } from './agenda.js';
   import { arm, ask, toast } from './actions.js';
   import { prefs } from './prefs.js';
   /* ---------- Soon: a countdown to agenda events in the next 14 days (an event starts at 8:00 on its day) ---------- */
@@ -17,7 +18,7 @@
     const now = Date.now(), today = todayIso();
     const at = (iso, h, m) => { const [y, mo, d] = iso.split('-').map(Number); return new Date(y, mo - 1, d, h, m || 0, 0).getTime(); };
     const rank = { overdue: 0, open: 1, soon: 2, done: 3 };
-    return attention(state.items, today, { days: COUNTDOWN_DAYS, includeDone: true })
+    return attention(agendaItems(), today, { days: COUNTDOWN_DAYS, includeDone: true })
       .map(o => Object.assign({}, o, { at: o.status === 'soon' ? at(o.start, 8) : at(o.end, 23, 59) }))
       .filter(o => (o.status !== 'soon' && o.status !== 'done') || o.at > now - 16 * 3600 * 1000 || (o.status === 'done' && o.end >= today))   // today's events stay until the evening
       .sort((a, b) => rank[a.status] - rank[b.status] || a.at - b.at).slice(0, 6);
@@ -43,7 +44,7 @@
         const label = o.status === 'done' ? raw('<span class="cd-days">\u2713 Done</span>') : o.status === 'overdue' ? html`<span class="cd-days late"><b>${Math.round((Date.now() - o.at) / 86400000) || 1}</b> days overdue</span>`
           : html`<span class="cd-days"><b>${dayN}</b> ${(dayN === 1 ? 'day ' : 'days ') + (o.status === 'open' ? 'left' : 'to go')}</span>`;
         return html`<div class="cd-item${live ? ' live' : ''}${o.status !== 'soon' ? ' cd-task ' + o.status : ''}${state.justDone === o.item.id + '|' + o.start ? ' just' : ''}" data-at="${o.at}"${editAttr(o.item)} style="--dot:${t.color}">
-          <div class="cd-top"><i class="dot" style="background:${t.color}"></i><b>${uname(o.item.name, 'Untitled')}</b>${o.item.tentative ? raw('<span class="tag">possible</span>') : ''}${o.reminded && o.status === 'soon' && o.start > addDays(todayIso(), COUNTDOWN_DAYS) ? raw('<span class="tag">reminder</span>') : ''}</div>
+          <div class="cd-top"><i class="dot" style="background:${t.color}"></i><b>${o.item.purchaseLabel ? html`<span class="ag-pre">${o.item.purchaseLabel}:</span> ` : ''}${uname(o.item.name, 'Untitled')}</b>${o.item.tentative ? raw('<span class="tag">possible</span>') : ''}${o.reminded && o.status === 'soon' && o.start > addDays(todayIso(), COUNTDOWN_DAYS) ? raw('<span class="tag">reminder</span>') : ''}</div>
           <div class="cd-when">${when}${o.item.cost && o.item.countCost !== false ? ` · ${money(o.item.cost)}` : ''}</div>
           <div class="cd-clock" aria-live="off">${live ? html`${clockUnits(left).map(flipUnit)}<span class="cd-sr">${cdSpoken(left)}</span>` : label}</div>
           ${o.task ? html`<button class="btn small cd-done${o.status === 'done' ? ' ghost' : ''}" data-action="task-done" data-id="${o.item.id}" data-start="${o.start}">${o.status === 'done' ? 'Not done' : '\u2713 Mark done'}</button>` : ''}

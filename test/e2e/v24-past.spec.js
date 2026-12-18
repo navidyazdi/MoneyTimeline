@@ -1,4 +1,4 @@
-// 0.24: past one-time items are hidden in Income & costs (a box shows them), and Month details marks today.
+// 0.24: past one-time items are hidden in Your plan (a box shows them), and Month details marks today.
 const { test, expect } = require('./fixtures');
 
 const pad = n => String(n).padStart(2, '0');
@@ -26,7 +26,7 @@ test('past one-time items are hidden until the box is ticked, and the choice sur
     { id: 'o1', kind: 'once', dir: 'out', name: 'Old bill', amount: 50, month: monthsFrom(-1), day: 3 },
     { id: 'o2', kind: 'once', dir: 'out', name: 'Next bill', amount: 60, month: monthsFrom(2), day: 5 },
     { id: 'o3', kind: 'once', dir: 'in', name: 'Gift', amount: 70, month: monthsFrom(3), day: 5 }]);
-  await page.locator('#tab-plan').click();   // the kind tabs are on Income & costs
+  await page.locator('#tab-plan').click();   // the kind tabs are on Your plan
   await page.locator('[data-action="kind"][data-kind="once"]').first().click();
   const rows = page.locator('#itemsTable tbody tr:not(.grp-row):not(.sec-row)');
   await expect(rows).toHaveCount(2);
@@ -38,7 +38,7 @@ test('past one-time items are hidden until the box is ticked, and the choice sur
   await expect(page.locator('#itemsTable tr.once-past')).toContainText('Old bill');
   await page.reload();
   await expect(page.locator('#sync .st-text')).not.toHaveText('Connecting…');
-  await page.locator('#tab-plan').click();   // the kind tabs are on Income & costs
+  await page.locator('#tab-plan').click();   // the kind tabs are on Your plan
   await page.locator('[data-action="kind"][data-kind="once"]').first().click();
   await expect(page.locator('#oncePast')).toBeChecked();
   await expect(page.locator('#itemsTable')).toContainText('Old bill');

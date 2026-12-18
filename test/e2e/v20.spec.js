@@ -29,7 +29,7 @@ test('the Add menu: the standard items, and the rest (a new goal, an asset, a ta
   await expect(page.locator('.menu')).toBeVisible();   // the + doesn't close the menu
   await expect(plus).toHaveAttribute('aria-expanded', 'true');
   expect(await moreIds(page)).toEqual(expect.arrayContaining(['goal', 'asset', 'pot', 'task', 'note', 'scenario', 'bank', 'chart', 'banner']));
-  expect(await moreIds(page)).not.toContain('person');   // People is off
+  expect(await moreIds(page)).toContain('person');   // People is on by default (0.43)
   // the whole menu stays on screen
   const box = await page.locator('.menu').boundingBox(), vp = page.viewportSize();
   expect(box.y).toBeGreaterThanOrEqual(0);

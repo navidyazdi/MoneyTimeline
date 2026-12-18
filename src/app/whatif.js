@@ -90,7 +90,7 @@
     const found = state.txns.length ? E.recurringPayments(state.txns, state.rules, all, state.recurIgnore) : [];
     // a plan that is still empty (you started from a bank statement): say what the import can and can't do
     const st = settings(), starting = !!state.txns.length && !state.items.some(i => !i.example) && !st.openingCurrent && !st.openingSavings;
-    const guide = starting ? html`<div class="start-guide" role="note"><b>Your plan is still empty.</b><ol><li>${found.length ? 'Add the regular payments below that you expect to keep paying or getting.' : 'No payments come back every month in this file yet: a statement of 3 months or more finds more.'}</li><li>Then fill in what a statement can’t show, in Income & costs: what you have today (Starting point), yearly bills, loans and the goals you save for.</li></ol><button type="button" class="btn small primary" data-action="tab" data-tab="plan">Go to Income & costs</button></div>` : '';
+    const guide = starting ? html`<div class="start-guide" role="note"><b>Your plan is still empty.</b><ol><li>${found.length ? 'Add the regular payments below that you expect to keep paying or getting.' : 'No payments come back every month in this file yet: a statement of 3 months or more finds more.'}</li><li>Then fill in what a statement can’t show, in Your plan: what you have today (Starting point), yearly bills, loans and the goals you save for.</li></ol><button type="button" class="btn small primary" data-action="tab" data-tab="plan">Go to Your plan</button></div>` : '';
     const changed = priceChangesNow();
     const prices = changed.length ? pricesHtml(changed) : '';
     box.hidden = !found.length && !guide && !prices;

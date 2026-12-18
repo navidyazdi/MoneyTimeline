@@ -49,7 +49,7 @@ test('the app keeps at most 5 versions, and CHANGELOG.md has each of them, word 
   for (const [v, d, t] of list) assert.ok(md.includes(`## ${v} (${dayFirst(d)})\n\n${t}\n`), v + ' is in CHANGELOG.md with the same date and text');
 });
 
-// 2026-12-18: the notes still said "Edit plan → Backup" after the page was renamed Income & costs (0.30)
+// 2026-12-18: the notes still said "Edit plan → Backup" after the page was renamed Your plan (0.30)
 test('release notes: the page they send you to is one the app has', async () => {
   const { releaseNotes } = await import('../../scripts/release-notes.mjs');
   const appHtml = fs.readFileSync(path.join(root, 'src/app.html'), 'utf8');

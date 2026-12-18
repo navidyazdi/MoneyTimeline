@@ -65,7 +65,7 @@
     body.push(st('big', 'Total balance', c.total, plain, balFlag, 'total'));
     if (c.debtLines.length) body.push(st('', 'Debt remaining', c.debt, plain));
     const head = html`<thead><tr><th class="sticky" scope="col">Amounts in ${CFG.currency}</th>${c.months.map((mi, i) => html`<th scope="col" class="${(i === sel ? 'sel' : '') + yr(i)}"><button class="mh" data-action="sel-month" data-i="${i}">${mShort(mi)}</button></th>`)}</tr></thead>`;
-    $('#ledger').innerHTML = any || c.openTotal ? html`${head}<tbody>${body}</tbody>` : raw('<tbody><tr class="empty-row"><td>Nothing to show yet. Add items in Income & costs.</td></tr></tbody>');
+    $('#ledger').innerHTML = any || c.openTotal ? html`${head}<tbody>${body}</tbody>` : raw('<tbody><tr class="empty-row"><td>Nothing to show yet. Add items in Your plan.</td></tr></tbody>');
     $('#ledgerItems').checked = shown.length > 0 && shown.every(k => state.ledgerOpen[k]);
     renderMonthList(c);
   }
@@ -115,7 +115,7 @@
       <div class="ml-body">
         <div class="ml-tiles"><div class="ml-tile${flag(c.total[i])}"><span>Total balance</span><b${raw(xa({ what: 'total', i }))}>${plain(c.total[i])}</b></div><div class="ml-tile${left < -0.5 ? ' warn' : ''}"><span>Left over</span><b class="${left < -0.5 ? 'neg' : ''}"${raw(xa({ what: 'left', i }))}>${splain(left)}</b></div></div>
         ${review}
-        ${groups.length ? html`<div class="ml-groups">${groups}</div>` : raw('<p class="muted">Nothing in this month yet. Add items in Income & costs.</p>')}
+        ${groups.length ? html`<div class="ml-groups">${groups}</div>` : raw('<p class="muted">Nothing in this month yet. Add items in Your plan.</p>')}
         <div class="ml-accts"><div class="ml-ah">At the end of ${mLong(c.months[i])}</div>${sum('Current account', c.current[i], c.current[i] < 0 ? 'warn' : '', 'cur')}${subSums('current')}${sum('Savings', c.savings[i], '', 'sav')}${subSums('savings')}${c.pots.length ? sum('Budget pots', c.potTotal[i], '', 'pots') : ''}${sum('Total balance', c.total[i], 'big', 'total')}${c.debtLines.length ? sum('Debt remaining', c.debt[i], 'quiet') : ''}</div>
         <p class="ml-hint">Tap an item to change it · tap a number twice to see where it comes from · swipe for the next month</p>
       </div>`;

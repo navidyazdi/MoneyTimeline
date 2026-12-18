@@ -26,7 +26,7 @@ test('Settings, Language: Persian turns the page right to left, months too, and 
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('#tab-overview')).toContainText('نمای کلی');
-  await expect(page.locator('#tab-plan')).toContainText('درآمد و هزینه‌ها');
+  await expect(page.locator('#tab-plan')).toContainText('برنامهٔ شما');
   await page.locator('#tab-overview').click();
   const monthName = new Intl.DateTimeFormat('fa-IR-u-ca-gregory', { month: 'long' }).format(new Date());
   await expect(page.locator('#monthCard')).toContainText(monthName);

@@ -7,7 +7,7 @@ You need Docker. Node is not needed on your machine.
 All of them use the same app and the same calculation engine.
 
 - **Single HTML file:** open it in a browser; nothing needs to be installed.
-  - A new download holds an empty plan: to bring yours, open it, then Income & costs → Backup → Restore from backup and choose your old page file.
+  - A new download holds an empty plan: to bring yours, open it, then Your plan → Backup → Restore from backup and choose your old page file.
   - Chrome and Edge save into the file itself. Other browsers keep changes in the browser; use Download backup there.
 - **Docker** (http://localhost:8080): the plan is kept in SQLite and every save is kept as a version.
   - On the very first start it takes the plan from `seed/plan.html` (a page file or backup), if there is one.

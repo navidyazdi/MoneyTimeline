@@ -159,3 +159,24 @@ test('Bills on a phone: under More, one column, nothing wider than the screen @p
   await expect(page.locator('#blSubsTotal')).toContainText('€266.88');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('Bills says what it is: the regular costs and loan payments from Your plan, and the way there (0.43)', async ({ page, request }) => {
+  await usePrefs(page, 'en');
+  await usePlan(page, request);
+  await openBills(page);
+  const intro = page.locator('#view-bills .bl-intro');
+  await expect(intro).toContainText('Your bills, one month at a time.');
+  await expect(intro).toContainText('they are the regular costs and loan payments from Your plan');
+  await intro.getByRole('button', { name: 'Add or change a bill in Your plan' }).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Your plan');
+  await expect(page.locator('#view-plan')).toBeVisible();
+});
+
+test('the menu: Your plan comes right after Overview, People is there from the start (0.43)', async ({ page, request }) => {
+  await usePrefs(page, 'en');
+  await usePlan(page, request);
+  const tabs = await page.locator('nav.tabs > .tab:not([hidden])').evaluateAll(els => els.map(e => e.id));
+  expect(tabs.slice(0, 3)).toEqual(['tab-overview', 'tab-plan', 'tab-months']);
+  expect(tabs).toContain('tab-people');
+  await expect(page.locator('#tab-plan .tab-l')).toHaveText('Your plan');
+});

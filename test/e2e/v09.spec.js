@@ -14,8 +14,16 @@ async function usePlan(page, request, settings, items, extra) {
 }
 const saved = async request => (await request.get('/api/plan')).json();
 
-test('People is hidden until switched on; then people, entries and balances, all saved and undoable', async ({ page, request }) => {
+test('People is on by default (0.43) and can be switched off; people, entries and balances, all saved and undoable', async ({ page, request }) => {
+  // saved settings from before 0.43 said off for everyone who never switched it on: it comes on once
+  await page.addInitScript(() => { if (!sessionStorage.getItem('v09-once')) { sessionStorage.setItem('v09-once', '1'); localStorage.setItem('money-timeline-prefs', JSON.stringify({ tourOffered: true, featPeople: false })); } });
   await usePlan(page, request, { startMonth: thisMonth(), horizon: 12 }, [{ id: 'a', kind: 'income', name: 'Salary', amount: 3000 }]);
+  await expect(page.locator('#tab-people')).toBeVisible();
+  // switched off in Settings, it stays off
+  await page.locator('#settingsBtn').click();
+  await page.locator('#set-people').uncheck();
+  await expect(page.locator('#tab-people')).toBeHidden();
+  await page.reload();
   await expect(page.locator('#tab-people')).toBeHidden();
   await page.locator('#settingsBtn').click();
   await page.locator('#set-people').check();

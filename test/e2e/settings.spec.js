@@ -14,7 +14,7 @@ async function usePlan(page, request, settings, items, extra) {
 const ITEMS = [{ id: 'a', kind: 'income', name: 'Salary', amount: 3000 }, { id: 'b', kind: 'expense', name: 'Rent', amount: 1234.5, category: 'Housing' }];
 const openSettings = page => page.locator('#settingsBtn').click();
 
-test('settings: name, number format and colors, and currency moved here from Income & costs', async ({ page, request }) => {
+test('settings: name, number format and colors, and currency moved here from Your plan', async ({ page, request }) => {
   await usePlan(page, request, { startMonth: thisMonth(), horizon: 12 }, ITEMS);
   await page.locator('#tab-plan').click();
   await expect(page.locator('#prefsPanel')).toHaveCount(0);
@@ -80,7 +80,7 @@ test('AI buttons only show when local AI is switched on, and explain what is mis
   await page.locator('#set-ai').check();
   await expect(page.locator('#aiForm')).toBeVisible();
   await expect(page.locator('#aiStatus')).toContainText('Not set up');
-  // the buttons show in the overview, Income & costs, Categories and the Bank tab
+  // the buttons show in the overview, Your plan, Categories and the Bank tab
   await page.locator('#tab-overview').click();
   await expect(page.locator('#viewBar .ai-btn')).toBeVisible();
   await page.locator('#tab-plan').click();

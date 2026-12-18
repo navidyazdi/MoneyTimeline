@@ -17,7 +17,7 @@ const NAMES = [['c1', 'Café Zürich', 40], ['c2', 'Gym', 30], ['c3', 'Gym towel
 const goTo = (page, tab) => page.evaluate(t => { location.hash = '#' + t; }, tab);
 const planTab = async page => { await goTo(page, 'plan'); await page.locator('[data-action="kind"][data-kind="expense"]').click(); };
 
-test('Income & costs: the search box shows from 5 rows, filters by every word, ignores accents, says n of m and Esc clears', async ({ page, request }) => {
+test('Your plan: the search box shows from 5 rows, filters by every word, ignores accents, says n of m and Esc clears', async ({ page, request }) => {
   await usePrefs(page);
   await usePlan(page, request, ST(), NAMES.map(n => cost(...n)));
   await planTab(page);
@@ -37,7 +37,7 @@ test('Income & costs: the search box shows from 5 rows, filters by every word, i
   await expect(page.locator('#itemsTable tbody tr:visible')).toHaveCount(6);
 });
 
-test('Income & costs: no search box with 4 rows', async ({ page, request }) => {
+test('Your plan: no search box with 4 rows', async ({ page, request }) => {
   await usePrefs(page);
   await usePlan(page, request, ST(), NAMES.slice(0, 4).map(n => cost(...n)));
   await planTab(page);
@@ -45,7 +45,7 @@ test('Income & costs: no search box with 4 rows', async ({ page, request }) => {
   await expect(page.locator('.lsearch')).toHaveCount(0);
 });
 
-test('Income & costs: what you typed survives the page redrawing after an edit', async ({ page, request }) => {
+test('Your plan: what you typed survives the page redrawing after an edit', async ({ page, request }) => {
   await usePrefs(page);
   await usePlan(page, request, ST(), NAMES.map(n => cost(...n)));
   await planTab(page);

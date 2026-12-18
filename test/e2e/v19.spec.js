@@ -42,7 +42,7 @@ test('net worth on the overview: money plus what you own minus everything you ow
   await expect.poll(async () => ((await saved(request)).items || []).find(i => i.kind === 'asset'), { timeout: 10000 }).toMatchObject({ name: 'Our flat', amount: 200000, growth: 3, assetType: 'home' });
 });
 
-test('a mortgage left out of debt totals still counts in net worth; Income & costs has an Assets tab with the value at the end', async ({ page, request }) => {
+test('a mortgage left out of debt totals still counts in net worth; Your plan has an Assets tab with the value at the end', async ({ page, request }) => {
   await usePrefs(page);
   await usePlan(page, request, ST(), [MORTGAGE, { id: 'home', kind: 'asset', name: 'Our home', assetType: 'home', amount: 150000, growth: 0 },
     { id: 'car', kind: 'asset', name: 'Car', assetType: 'car', amount: 10000, growth: -20 }]);
@@ -51,7 +51,7 @@ test('a mortgage left out of debt totals still counts in net worth; Income & cos
   // 5,000 + 160,000 − 120,000 at the start of the month (the first payment comes on the 1st: the end of this month is lower)
   await expect(card.locator('.nw-sum')).toContainText('what you own €160,000');
   await expect(card.locator('.nw-sum')).toContainText(/what you owe €11\d,\d{3}/);
-  // Income & costs, Assets
+  // Your plan, Assets
   await page.locator('#tab-plan').click();
   await page.locator('#kindTabs [data-kind="asset"]').click();
   await expect(page.locator('#addBtn')).toHaveText('Add asset');

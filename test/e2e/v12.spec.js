@@ -495,14 +495,14 @@ test('0.12.3: money going out without a day can count at the end of the month', 
   await expect(page.locator('#s-nodayout')).toHaveValue('last');
 });
 
-test('0.12.4: search finds the Starting point fields on Income & costs, and the new choice fits its box', async ({ page, request }) => {
+test('0.12.4: search finds the Starting point fields on Your plan, and the new choice fits its box', async ({ page, request }) => {
   // bug found 2026-11-03: search only knew the fields on the Settings page, so "starting point" found nothing
   await usePlan(page, request, ST(), ITEMS);
   await page.keyboard.press('Control+k');
   await page.locator('#searchInput').fill('money going out');
   const hit = page.locator('#searchResults .sr-opt', { hasText: 'Money going out without a day' });
   await expect(hit).toBeVisible();
-  await expect(hit).toContainText('Income & costs, Starting point');
+  await expect(hit).toContainText('Your plan, Starting point');
   await hit.click();
   await expect(page.locator('#view-plan')).toBeVisible();
   await expect(page.locator('#s-nodayout + .sel2-trigger')).toBeInViewport();

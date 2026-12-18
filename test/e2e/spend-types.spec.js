@@ -1,5 +1,5 @@
 // Fixed, flexible and non-monthly: the month split by the type of each category in the Budgets card, a third grouping
-// in Cash flow, and the type per category under Income & costs, Categories (engine.js: spendSplit, spendTyper).
+// in Cash flow, and the type per category under Your plan, Categories (engine.js: spendSplit, spendTyper).
 const { test, expect } = require('./fixtures');
 
 const payload = (settings, items, extra) => Object.assign({ app: 'money-timeline', version: 2, fileId: 'f-e2e', savedAt: new Date().toISOString(), settings, items, scenarios: [], actuals: { txns: [], rules: [] } }, extra || {});

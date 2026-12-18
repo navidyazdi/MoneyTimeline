@@ -80,7 +80,7 @@ for (const phone of [false, true]) {
     expect(await walkTour(page, 'Tour: Bills')).toEqual(['One month at a time', 'What you pay', 'By the day they are due', 'Subscriptions', 'Not every month']);
     expect(await page.evaluate(() => location.hash)).toBe('#bills');
   });
-  test(`tour of Purchases: Show me around on Income & costs, Purchases is its own tour; every step fits${tag}`, async ({ page, request }) => {
+  test(`tour of Purchases: Show me around on Your plan, Purchases is its own tour; every step fits${tag}`, async ({ page, request }) => {
     await usePrefs(page); await setup(page, request);
     await startPurchases(page, phone);
     expect(await walkTour(page, 'Tour: Purchases')).toEqual(['Add a purchase', 'Your purchases', 'Receipts', 'Warranty and returns']);
@@ -94,7 +94,7 @@ for (const phone of [false, true]) {
   });
 }
 
-test('Show me around follows the sub-tab of Income & costs: Purchases has its own tour, the other lists part 1', async ({ page, request }) => {
+test('Show me around follows the sub-tab of Your plan: Purchases has its own tour, the other lists part 1', async ({ page, request }) => {
   await usePrefs(page); await setup(page, request);
   await page.evaluate(() => { location.hash = '#plan'; });
   const btn = page.locator('#pageTourBtn');

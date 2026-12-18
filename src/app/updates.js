@@ -66,7 +66,7 @@
     const dl = l.download || l.page || RELEASES_PAGE;
     const link = html`<a href="${dl}" target="_blank" rel="noopener noreferrer">${'Download Money Timeline {}'.replace('{}', l.version)}</a>`;
     if (HOST && HOST.name === 'the server') return html`<p>${'You use the app on this computer (Docker). In the folder with the app:'}</p><pre class="db-q" translate="no">git pull\ndocker compose up -d --build app</pre><p>${'Your plan stays in its database. Reload this page when it is done.'}</p>`;
-    return html`<ol class="upd-steps"><li>${link}.</li><li>${'Open the new file in your browser.'}</li><li>${'In Income & costs, under Backup, choose Restore from backup and pick the file you use now: your plan comes along.'}</li></ol><p class="sub">${'Your plan stays in the file you use now until you do this, so nothing is lost. To be safe, download a backup first.'}</p>`;
+    return html`<ol class="upd-steps"><li>${link}.</li><li>${'Open the new file in your browser.'}</li><li>${'In Your plan, under Backup, choose Restore from backup and pick the file you use now: your plan comes along.'}</li></ol><p class="sub">${'Your plan stays in the file you use now until you do this, so nothing is lost. To be safe, download a backup first.'}</p>`;
   }
   // Settings: the switch, a Check now button and what the last check said
   export function renderUpdateCard() {

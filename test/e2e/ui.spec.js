@@ -46,7 +46,7 @@ test('month by month: closed at first, one group opens on its own, "Expand all" 
   await expect(page.locator('#ledger tr.item')).toHaveCount(2);
 });
 
-test('categories are their own sub-tab in Income & costs, with an explanation for "Suggested"', async ({ page, request }) => {
+test('categories are their own sub-tab in Your plan, with an explanation for "Suggested"', async ({ page, request }) => {
   await usePlan(page, request, { startMonth: thisMonth(), horizon: 12 }, [{ id: 'b', kind: 'expense', name: 'Rent', amount: 1000, category: 'Housing' }]);
   await page.locator('#tab-plan').click();
   await expect(page.locator('#catPanel')).toBeHidden();

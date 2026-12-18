@@ -117,7 +117,7 @@ test('banners: your own message on every page, or only on the pages you tick', a
 test('double-click opens an item on every page with an Edit button; outside the overview one click does nothing', async ({ page, request }) => {
   await usePlan(page, request, ST(), ITEMS.concat([{ id: 'ev', kind: 'event', name: 'Dentist', type: 'other', start: thisMonth() + '-20' }]));
   const dlg = page.locator('#dlg');
-  // Income & costs: a double-click on the row
+  // Your plan: a double-click on the row
   await page.locator('#tab-plan').click();
   await page.locator('[data-action="kind"][data-kind="expense"]').click();
   const row = page.locator('#itemsTable tr', { hasText: 'Rent' });

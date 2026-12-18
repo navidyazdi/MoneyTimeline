@@ -41,7 +41,7 @@ export function releaseNotes(html, version, repo) {
     '- `money-timeline.apk`: the Android app. Open it on your phone and allow installing it when Android asks.',
     ...(pages ? [`- iPhone: open ${pages} in Safari, tap Share, then Add to Home Screen.`] : []),
     '',
-    'To keep your own plan: open the new file, go to Income & costs → Backup → Restore from backup and choose your current page file (or a backup .json).' +
+    'To keep your own plan: open the new file, go to Your plan → Backup → Restore from backup and choose your current page file (or a backup .json).' +
       (link ? `\n\nThe newest version is always at ${link}` : ''),
   ].join('\n');
 }

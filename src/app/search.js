@@ -34,12 +34,12 @@
   function searchIndex() {
     const R = [];
     const add = (group, title, sub, go, extra, subHay) => R.push({ group, title, sub: sub || '', go, hay: fold(title + ' ' + (subHay === false ? '' : sub || '') + ' ' + (extra || '')) });
-    const tabs = [['overview', 'Overview', 'dashboard home widgets budgets spending per category'], ['months', 'Month by month', 'ledger table balance per month'], ['flow', 'Cash flow', 'where the money goes sankey sources spending categories savings rate'], ['bills', 'Bills', 'bills subscriptions recurring due paid overdue rent insurance yearly quarterly'], ['dashboards', 'Dashboards', 'charts custom query graphs widgets new relic'], ['plan', 'Income & costs', 'income costs loans debts savings goals'], ['agenda', 'Agenda', 'events birthdays trips holidays tasks calendar'], ['actuals', 'Bank', 'transactions import csv rules categories'], ['settings', 'Settings', 'preferences options'], ['about', 'About', 'version changelog license help how the numbers work']];
+    const tabs = [['overview', 'Overview', 'dashboard home widgets budgets spending per category'], ['months', 'Month by month', 'ledger table balance per month'], ['flow', 'Cash flow', 'where the money goes sankey sources spending categories savings rate'], ['bills', 'Bills', 'bills subscriptions recurring due paid overdue rent insurance yearly quarterly'], ['dashboards', 'Dashboards', 'charts custom query graphs widgets new relic'], ['plan', 'Your plan', 'income costs loans debts savings goals'], ['agenda', 'Agenda', 'events birthdays trips holidays tasks calendar'], ['actuals', 'Bank', 'transactions import csv rules categories'], ['settings', 'Settings', 'preferences options'], ['about', 'About', 'version changelog license help how the numbers work']];
     if (prefs.featPeople) tabs.splice(6, 0, ['people', 'People', 'money lent borrowed friends family']);
     tabs.forEach(([t, n, x]) => add('Pages', n, 'Go to ' + n, () => setTab(t), x));
     KIND_ORDER.concat('event').forEach(k => add('Actions', KINDS[k].add, KINDS[k].tab, () => openDialog(k), 'new create ' + KINDS[k].title));
     add('Actions', 'Add purchase', 'With the receipt and warranty', () => newPurchase(), 'new buy bought receipt warranty return store shop');
-    add('Pages', 'Purchases', 'Income & costs', () => runAction('purchases-open'), 'receipts warranty return bought shopping');
+    add('Pages', 'Purchases', 'Your plan', () => runAction('purchases-open'), 'receipts warranty return bought shopping');
     [['Customize the overview', 'Show, hide, fold and move the overview widgets', 'dash-open', 'layout widgets arrange dashboard'],
      ['Add a chart', 'A chart of your own on a dashboard, made with a query', 'db-add', 'chart graph query dashboard widget new'],
      ['Calendar heatmap', 'Spending and events, day by day', 'heatmap-open', 'calendar heat map days activity'],
@@ -62,7 +62,7 @@
     }
     ['data', 'overview', 'advanced'].concat(PAGE_TOUR_LIST.filter(k => k !== 'review' || rr), TOUR_GUIDES).forEach(k => add('Tours and guides', TOURS[k].title, TOURS[k].steps.length + ' steps', () => startTour(k), 'tour guide help how do i start learn'));
     if (hasLock()) add('Actions', 'Lock now', 'Hide the app until you enter your password', () => runAction('lock-now'), 'password');
-    // the fields of the Settings page, and of Starting point on Income & costs (bug found 2026-11-03: search couldn't find Starting point)
+    // the fields of the Settings page, and of Starting point on Your plan (bug found 2026-11-03: search couldn't find Starting point)
     const fieldCards = (cards, tab, page) => cards.forEach(card => {
       const h = card.querySelector('h2'); const sec = h ? h.childNodes[0].textContent.trim() : page;
       card.querySelectorAll('label').forEach(l => {
@@ -74,7 +74,7 @@
       if (h) add('Settings', sec, page, () => { setTab(tab); setTimeout(() => flash(card), 60); }, ((card.querySelector('.sub') || {}).textContent || '') + ' ' + (card.dataset.search || ''));
     });
     fieldCards($$('#view-settings article.card'), 'settings', 'Settings');
-    fieldCards([$('#startCard')].filter(Boolean), 'plan', 'Income & costs');
+    fieldCards([$('#startCard')].filter(Boolean), 'plan', 'Your plan');
     state.items.forEach(it => {
       const k = KINDS[it.kind]; if (!k) return;
       const amt = it.kind === 'event' ? num(it.cost) : it.kind === 'loan' || it.kind === 'debt' ? num(it.balance) || num(it.amount) : num(it.amount);

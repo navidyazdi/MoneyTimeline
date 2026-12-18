@@ -1,5 +1,5 @@
 // 0.33: purchases. A one-time item with details (store, warranty, return by, notes) and receipts (photos or PDFs),
-// a Purchases list under Income & costs, reminders before a warranty or return window ends, receipts in backups.
+// a Purchases list under Your plan, reminders before a warranty or return window ends, receipts in backups.
 const { test, expect } = require('./fixtures');
 
 const pad = n => String(n).padStart(2, '0');
@@ -45,7 +45,7 @@ test('add a purchase with a receipt photo: in Purchases and the plan, kept after
   await expect(page.locator('#rcList .rc-thumb img')).toHaveCount(1);
   await page.locator('#dlgSave').click();
   await expect(page.locator('#toast')).toContainText('Saved “Washing machine”');
-  // the Purchases list (Income & costs opens on it now): thumbnail, store, warranty
+  // the Purchases list (Your plan opens on it now): thumbnail, store, warranty
   await page.locator('#tab-plan').click();
   await expect(page.locator('#purchPanel')).toBeVisible();
   const row = page.locator('#purchList .pu-row', { hasText: 'Washing machine' });

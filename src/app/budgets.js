@@ -217,7 +217,7 @@
     setCategories({ budgets });
     toast('Budget removed: your plan counts again.');
   });
-  // the types are chosen per category, under Income & costs
+  // the types are chosen per category, under Your plan
   onAction('st-types', () => {
     setTab('plan');
     state.kindTab = 'categories';

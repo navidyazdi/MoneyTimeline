@@ -2,7 +2,7 @@
   /* ---------- about ---------- */
   export const APP = {
     name: 'Money Timeline',
-    version: '0.42.1',
+    version: '0.43.0',
     released: '2026-12-17',
     author: 'Navid',
     email: 'moneytimeline@navidyazdi.com',
@@ -12,11 +12,11 @@
   export const APP_VERSION = APP.version;
   // the newest versions only; every version is in CHANGELOG.md (keep at most 5 here: test/unit/release-notes.test.js)
   export const CHANGELOG = [
+    ['0.43.0', '2026-12-18', 'Income & costs is now called Your plan, and it sits right under Overview in the menu, since that’s where your plan is made. Bills now says what it is: not a second list, but the regular costs and loan payments from Your plan, one month at a time, with what’s paid and what’s still to pay, and a button to change a bill in Your plan. People is now on for everyone (Settings can switch it off). The Android app now also comes as an app bundle for Google Play, and the project page shows what Money Timeline does, with short clips of the demo plan. Also fixed: the privacy sentence on the start screen stayed English in Dutch and Persian.'],
     ['0.42.1', '2026-12-18', 'Google Drive backup is now switched on in the iPhone web app: in Settings, sign in with Google, and your plan is backed up to the same place as the Android app’s.'],
     ['0.42.0', '2026-12-18', 'Money Timeline now works on an iPhone without the App Store: open money.navidyazdi.com in Safari, tap Share, then Add to Home Screen, and it opens like an app, also without a connection. The page shows those two taps in a banner, and where the browser offers to install (Chrome on Android) it is one Install button. Google Drive backup now works in the web app too, with the same backup as the Android app, so a plan moves between an iPhone and an Android phone; when Google’s sign-in has run out and a backup is due, Overview asks for one tap. Without Google, Overview reminds you after a week to save a backup, which on an iPhone goes to iCloud Drive through Save to Files. Also fixed: a few Dutch and Persian texts with an apostrophe stayed English, and the full-screen tip slid in sideways.'],
     ['0.41.0', '2026-12-18', 'A savings goal can now follow the real balance of the account it’s kept in: tick Follow the real balance in the goal window, and its progress is what is really in that account, moved on by the account’s bank transactions. Goals in one account share it, the soonest deadline first, and Overview says how far ahead of or behind the plan each one is. Your spending is now also split into fixed costs, flexible spending and non-monthly bills: the Budgets card shows each part for the month and how much flexible money is left, with about how much a day that is, and Cash flow can group by them too. Each category gets a suggested type, which you can change under Income & costs, Categories. Also fixed: goal names that were translated as if they were words, and a few Persian and Dutch texts.'],
     ['0.40.0', '2026-12-17', 'Show me around now has short tours of Bills, Purchases and the Month in review window. With more than one current or savings account, tick Each account on Overview’s balance chart to see every account as its own line. Bank compares months before your plan starts with your plan, too. And a round of fixes: Persian charts and typed amounts read right, text box hints are translated, and a few texts that stayed English in Dutch and Persian are translated now.'],
-    ['0.39.0', '2026-12-17', 'Bank keeps up with you now: new transactions wait in a To review list, so you can check the category with one tap or mark them all as reviewed. Add a note or tags like “vacation” to any transaction, split a supermarket receipt over groceries and household (budgets count each part), and move a transaction to another of your accounts. The new Merchants and Tags views show who you pay most and what each tag cost, and you can make a rule straight from a merchant.'],
   ];
 
   export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'TRY', 'AED'];

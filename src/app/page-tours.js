@@ -3,8 +3,8 @@
   import { startTour } from './tour.js';
   import { isLocked } from './vault-ui.js';
   /* ---------- Show me around: the tour of the page you are on (sidebar; on a phone under More) ---------- */
-  // page (state.tab) -> the tour that explains it. Income & costs and Overview reuse parts 1 and 2.
-  // Income & costs, Purchases has its own (pageTourOf); the Month in review window has one too, started from the window
+  // page (state.tab) -> the tour that explains it. Your plan and Overview reuse parts 1 and 2.
+  // Your plan, Purchases has its own (pageTourOf); the Month in review window has one too, started from the window
   const PAGE_TOURS = { overview: 'overview', months: 'months', bills: 'bills', dashboards: 'dashboards', plan: 'data', agenda: 'agenda', actuals: 'actuals', people: 'people', settings: 'settings', about: 'about' };
   // the tours that only exist for one page, in the order of the menu (the About page lists them)
   export const PAGE_TOUR_LIST = ['months', 'bills', 'dashboards', 'purchases', 'review', 'agenda', 'actuals', 'people', 'settings', 'about'];
@@ -38,7 +38,7 @@
   new MutationObserver(updatePageTour).observe($('#pageTitle'), { childList: true, characterData: true, subtree: true });
   new MutationObserver(updatePageTour).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('hashchange', updatePageTour);
-  // Income & costs: Purchases has a tour of its own, so switching its sub-tabs changes the button too
+  // Your plan: Purchases has a tour of its own, so switching its sub-tabs changes the button too
   new MutationObserver(updatePageTour).observe($('#kindTabs'), { childList: true });
   // once every part has loaded: isLocked() comes from vault-ui.js, later in the page (calling it now stopped the app)
   queueMicrotask(updatePageTour);

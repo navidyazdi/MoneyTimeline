@@ -411,7 +411,7 @@
     const s = state.scenarios.find(x => x.id === id), col = SC_COLORS[scColorOf(s)][0].toLowerCase();
     ask({
       title: `You’re now in “${planName(id)}”`,
-      body: html`<p>This is a scenario: a copy of your plan to try things out. While it’s open, buttons, highlights and the bar at the top are ${col}, so you can always see you’re not changing your main plan by mistake.</p><p>Your main plan stays ${MAIN_COLORS[accent][0].toLowerCase()} and doesn’t change. Switch back with the plan picker at the top, and pick another color for the scenario under Income & costs → Scenarios.</p><label class="check"><input type="checkbox" id="askNever"> Don’t show this again</label>`,
+      body: html`<p>This is a scenario: a copy of your plan to try things out. While it’s open, buttons, highlights and the bar at the top are ${col}, so you can always see you’re not changing your main plan by mistake.</p><p>Your main plan stays ${MAIN_COLORS[accent][0].toLowerCase()} and doesn’t change. Switch back with the plan picker at the top, and pick another color for the scenario under Your plan → Scenarios.</p><label class="check"><input type="checkbox" id="askNever"> Don’t show this again</label>`,
       ok: 'Got it', cancel: false,
     }).then(() => { const n = $('#askNever'); if (n && n.checked) { prefs.scenarioTip = false; savePrefs(); applyPrefs(); try { localStorage.setItem(PLAN_TIP_KEY, 'off'); } catch (e) { /* ignore */ } } });
   }

@@ -105,7 +105,7 @@ jobs:
           else
             echo "::warning::Couldn't read the signing key's SHA-1"
           fi
-      - name: Build the APK
+      - name: Build the APK and the app bundle (the bundle is what Google Play takes)
         working-directory: mobile/android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -113,8 +113,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease
           v="$(node ../../scripts/release-notes.mjs --version)"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/money-timeline-$v.aab"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/money-timeline-$v.apk"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/money-timeline.apk"
       - name: Put the APK on the release
@@ -125,7 +126,7 @@ jobs:
           v="$(node scripts/release-notes.mjs --version)"
           # the release job makes the release; wait for it (it starts at the same time)
           for i in $(seq 1 30); do gh release view "v$v" >/dev/null 2>&1 && break; sleep 10; done
-          gh release upload "v$v" "money-timeline-$v.apk" money-timeline.apk --clobber
+          gh release upload "v$v" "money-timeline-$v.apk" money-timeline.apk "money-timeline-$v.aab" --clobber
           echo "Android app: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/money-timeline.apk" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name == 'pull_request'

@@ -1,4 +1,4 @@
-// 0.30: two ways to start an empty plan (yourself, recommended, or from a bank statement), and Edit plan is now Income & costs.
+// 0.30: two ways to start an empty plan (yourself, recommended, or from a bank statement), and Edit plan is now Your plan.
 const { test, expect } = require('./fixtures');
 
 const payload = () => ({ app: 'money-timeline', version: 2, fileId: 'f-e2e', savedAt: new Date().toISOString(), settings: { startMonth: '2026-12', horizon: 24 }, items: [], scenarios: [], actuals: { txns: [], rules: [] } });
@@ -30,15 +30,15 @@ test('an empty plan: fill it in yourself (recommended) or start from a bank stat
   await expect(page.locator('#recurBox .recur')).toHaveCount(2);
 });
 
-test('Edit plan is called Income & costs now, in English and Dutch', async ({ page, request }) => {
+test('Edit plan is called Your plan now, in English and Dutch', async ({ page, request }) => {
   await usePrefs(page, 'nl');
   expect((await request.put('/api/plan', { data: payload() })).ok()).toBeTruthy();
   await page.goto('/');
-  await expect(page.locator('#tab-plan .tab-l')).toHaveText('Inkomsten en kosten');
+  await expect(page.locator('#tab-plan .tab-l')).toHaveText('Je plan');
   // only texts with the page's name: other pages draw in the background, so a full list depends on timing (flaky, 2026-12-17)
-  const named = list => list.filter(s => /Edit plan|Income & costs/.test(s));
+  const named = list => list.filter(s => /Edit plan|Your plan/.test(s));
   await expect(page.locator('#welcomeCard .start-note')).toContainText('Je plan maken kan het niet voor je.');
   await page.locator('#tab-plan').click();
-  await expect(page.locator('#pageTitle')).toHaveText('Inkomsten en kosten');
+  await expect(page.locator('#pageTitle')).toHaveText('Je plan');
   expect(named(await page.evaluate(() => MTI18n.missing()))).toEqual([]);
 });

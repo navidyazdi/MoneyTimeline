@@ -135,7 +135,7 @@
       { go: openRv, sel: '#reviewDlg .rv-nav', title: 'Other months', text: 'Step back to earlier months with the arrows. You can also open a review from Month by month or search.' },
     ] },
     salary: { title: 'Add my salary', steps: [
-      { go: goKind('income'), sel: '#addBtn', title: 'Go to Income', text: 'Salary is income: it lives under Income & costs, Income. Click Add income (we’ll open it for you).' },
+      { go: goKind('income'), sel: '#addBtn', title: 'Go to Income', text: 'Salary is income: it lives under Your plan, Income. Click Add income (we’ll open it for you).' },
       { go: () => openDialog('income'), sel: '#f-name', card: false, title: 'Name and amount', text: 'Give it a name like “Salary (net)” and the amount that lands in your account each month.' },
       { go: () => { if (!$('#dlg').open) openDialog('income'); }, sel: '#f-every', title: 'How often', text: 'Monthly for most salaries. A holiday allowance paid in May? Choose “In specific months”, or add it as a one-time item.' },
       { go: () => { if (!$('#dlg').open) openDialog('income'); }, sel: '#dlgSave', title: 'Save', text: 'Optionally add the day it arrives and a yearly raise, then Save. The overview updates right away.', done: closeDlgs },

@@ -119,7 +119,7 @@
     RC.added = []; RC.removed = []; RC.on = false;
   });
 
-  /* ----- the Purchases list (Income & costs, Purchases) ----- */
+  /* ----- the Purchases list (Your plan, Purchases) ----- */
   const boughtOn = it => okMonth(it.month) ? it.month + '-' + String(dayOf(it) || 1).padStart(2, '0') : '';
   const dateOfIso = iso => dFull(mIdx(iso.slice(0, 7)), +iso.slice(8, 10));
   const daysLeft = n => n === 0 ? 'last day today' : n === 1 ? '1 day left' : `${n} days left`;

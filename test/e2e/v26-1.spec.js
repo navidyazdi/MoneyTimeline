@@ -1,4 +1,4 @@
-// 0.26.1 (asked 2026-11-15): Income & costs, One-time shows the amount instead of an In / out column; Month by month uses the
+// 0.26.1 (asked 2026-11-15): Your plan, One-time shows the amount instead of an In / out column; Month by month uses the
 // whole width of a wide screen; hovering an item's name there shows the ? cursor and "Double-click to edit".
 const { test, expect } = require('./fixtures');
 
@@ -18,7 +18,7 @@ const ITEMS = [
   { id: 'o2', kind: 'once', dir: 'out', name: 'Sofa', amount: 900, month: plusMonths(2), day: 20, category: 'Furniture & home' },
 ];
 
-test('One-time in Income & costs: no In / out column, the signed amount right after the name', async ({ page, request }) => {
+test('One-time in Your plan: no In / out column, the signed amount right after the name', async ({ page, request }) => {
   await usePlan(page, request, ITEMS);
   await page.locator('#tab-plan').click();
   await page.locator('[data-action="kind"][data-kind="once"]').click();

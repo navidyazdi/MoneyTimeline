@@ -121,3 +121,30 @@ end-to-end encrypted. The phone makes a random recovery phrase, derives the sync
 and encrypts the plan (AES-256-GCM, as `src/vault.js` does) before anything is sent. The server only stores what it
 can't read, and no email address or account is needed. Update `src/pwa/privacy.html` and the Privacy card in
 `src/app/about.js` before such a feature ships.
+
+### Publishing on Google Play, step by step
+
+Every release from `main` also puts `money-timeline-<version>.aab` (an Android App Bundle, the file Play wants) on the
+GitHub release, signed with the same key as the APK. In Play that key is the **upload key**.
+
+1. **Developer account:** <https://play.google.com/console/signup>, a personal account, the one-time fee, and Google's
+   identity check (an ID, and a phone with the Play Console app). It can take a few days.
+2. **Create app:** name *Money Timeline*, default language English, **App**, **Free**, accept the declarations.
+3. **App content** (Policy, App content), with the answers above: privacy policy
+   <https://money.navidyazdi.com/privacy.html>, ads: none, app access: everything works without signing in, content
+   rating questionnaire (a finance tool, nothing to declare), target audience 18+, data safety: nothing collected or
+   shared, financial features: personal budgeting only, government app: no.
+4. **Store listing:** short description, full description, the icon (`src/pwa/icon-512.png`), a 1024×500 feature
+   graphic and at least two phone screenshots (the demo plan, never a real one).
+5. **Testing, Closed testing:** make a track, add testers by email (a Google Group works), upload the `.aab` from the
+   latest GitHub release, roll it out. When Play asks about signing, choose **Use Play App Signing** (the default).
+   New personal accounts must run a closed test with **at least 12 testers for 14 days in a row** before they can apply
+   for production; the testers install through the opt-in link that Play shows.
+6. **Google Drive backup from Play:** Play re-signs the app with its own key, so Google sign-in needs a second Android
+   client: [Google Drive backup, Google Play](google-drive-backup.md#google-play).
+7. **Production:** after the 14 days, **Apply for production** on the Dashboard, answer the questions about the test,
+   then make a production release with the same `.aab` (or a newer one) and send it for review.
+
+Each new version: upload the `.aab` of that release to the track (the version code comes from `package.json`, so it
+is always higher). The APK on GitHub keeps working next to Play, but the two can't update each other: Android sees two
+different signing keys, so someone switching moves the plan with a backup.

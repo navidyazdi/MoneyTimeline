@@ -454,7 +454,7 @@
     if (t.id === 'actMonth') { state.actMonth = t.value; renderActuals(state.c); }
     if (t.dataset && t.dataset.txn) {
       const x = state.txns.find(y => y.id === t.dataset.txn), cat = matchCategory(t.value);
-      if (x && cat === null) { toast(`“${t.value}” isn’t a category. Pick one from the list, or add it under Income & costs → Categories.`); t.value = x.cat || ''; }
+      if (x && cat === null) { toast(`“${t.value}” isn’t a category. Pick one from the list, or add it under Your plan → Categories.`); t.value = x.cat || ''; }
       else if (x) { x.cat = cat; x.manual = !!cat; renderActuals(state.c); persistLocal(); }
     }
     // picking a bank by hand sets its columns (and adds the column names for banks whose files have none)
@@ -496,7 +496,7 @@
     closeDialog();
     if (fromNote) { updatePlan({ notes: state.notes.filter(n => n.id !== fromNote.id) }); renderNoteCount(); }
     // the list it is in shows next (a purchase saved from anywhere but the One-time list: Purchases); set before the
-    // redraw, so Income & costs already shows it (it used to change only on the next redraw)
+    // redraw, so Your plan already shows it (it used to change only on the next redraw)
     if (kind !== 'event') state.kindTab = item.purchase && state.kindTab !== 'once' ? 'purchases' : kind;
     upsertItem(item);
     receiptsSaved();

@@ -70,7 +70,7 @@
   });
   // a click anywhere else puts the row back
   document.addEventListener('click', ev => { if ($('.edit-pill') && !ev.target.closest('.edit-focus')) clearEditPills(); }, true);
-  // Everywhere a row has an Edit button (Income & costs, the agenda, …): a double-click on the row opens it too.
+  // Everywhere a row has an Edit button (Your plan, the agenda, …): a double-click on the row opens it too.
   // The row is the nearest element around the click that holds exactly one Edit button.
   function rowEditBtn(target) {
     if (!target.closest || target.closest('button, a, input, select, textarea, summary, label, dialog, [data-edit], .edit-pill, [data-x]')) return null;
@@ -87,7 +87,7 @@
     if (window.getSelection) window.getSelection().removeAllRanges();
     b.click();
   });
-  // 0.27: on a phone one tap opens an item in Month by month's list and in Income & costs (a number keeps its double-tap breakdown)
+  // 0.27: on a phone one tap opens an item in Month by month's list and in Your plan (a number keeps its double-tap breakdown)
   document.addEventListener('click', ev => {
     if (!ev.target.closest || !matchMedia('(max-width: 720px)').matches) return;
     if (ev.target.closest('[data-x], button, a, input, select, textarea, label, summary, dialog')) return;

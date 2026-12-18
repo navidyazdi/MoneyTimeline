@@ -1546,7 +1546,7 @@ html.locked .app, html.locked .toast, html.locked .tip, html.locked .help-pop, h
 }
 
 
-/* 0.27 phone: Income & costs */
+/* 0.27 phone: Your plan */
 .start-fold { display: none; }
 @media (max-width: 720px) {
   .start-fold { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
@@ -2437,3 +2437,7 @@ button.pu-thumb:focus-visible, button.rc-thumb:focus-visible { outline: 2px soli
 .bkr-card .bkr-main { flex: 1; min-width: 220px; }
 .bkr-card h2 { margin: 0 0 4px; font-size: 16px; }
 .bkr-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+/* Bills: what the page is, and that its bills come from Your plan (0.43) */
+.bl-intro { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.bl-intro p { flex: 1 1 320px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.bl-intro b { color: var(--ink); }

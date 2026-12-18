@@ -11,7 +11,7 @@
   const ICON_OK = raw('<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
   const ICON_LATE = raw('<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16.2v.1"/></svg>');
   const ICON_SOON = raw('<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>');
-  // how often, in the words of Income & costs
+  // how often, in the words of Your plan
   const oftenText = b => b.kind === 'debt' ? 'Debt' : b.times ? b.times + '× a year' : EVERY[b.every] || 'Monthly';
   const billDay = (mi, day) => day ? dLabel(mi, day) : 'No day';
   const bankDay = iso => dLabel(mIdx(iso.slice(0, 7)), +iso.slice(8, 10));
@@ -53,7 +53,7 @@
       <div class="kpi"><span class="kpi-label">Left to pay</span><span class="kpi-value amt">${money(r.left)}</span><span class="kpi-sub${r.overdue ? ' neg' : ''}">${r.overdue ? `${money(overdueSum)} overdue` : 'Nothing overdue'}</span></div>
       <div class="kpi"><span class="kpi-label">Bills a year</span><span class="kpi-value amt">${money(r.year.total)}</span><span class="kpi-sub">${r.year.months < 12 ? `The next ${r.year.months} months, to the end of your plan` : `The next 12 months, about ${money(r.year.total / 12)} a month`}</span></div>`;
     // this month's bills, then the money coming in
-    const empty = html`<div class="bl-empty"><p><b>No bills in ${mLong(mi)}.</b></p><p class="sub">Add rent, insurance, subscriptions and other costs that repeat in Income & costs, with the day they are paid. Loans and debts show here too.</p><button type="button" class="btn small primary" data-action="bl-add">Add a regular cost</button></div>`;
+    const empty = html`<div class="bl-empty"><p><b>No bills in ${mLong(mi)}.</b></p><p class="sub">Add rent, insurance, subscriptions and other costs that repeat in Your plan, with the day they are paid. Loans and debts show here too.</p><button type="button" class="btn small primary" data-action="bl-add">Add a regular cost</button></div>`;
     const income = r.income.length ? html`<h3 class="bl-h3">Money coming in</h3><ul class="bl-list bl-in">${r.income.map(b => billRow(b, mi))}</ul>` : '';
     const note = !r.bills.length ? '' : !hasBank ? html`<p class="bl-note">When you import your bank statement on the Bank page, the bills you paid get a check mark here. <button type="button" class="btn small ghost" data-action="tab" data-tab="actuals">Go to Bank</button></p>`
       : r.overdue ? html`<p class="bl-note">Paid already? A bill counts as paid when your bank shows a payment in the same month with its name and about its amount. Give it the name your bank uses.</p>` : '';
@@ -74,7 +74,7 @@
     const box = $('#blLater');
     box.innerHTML = html`<div class="card-head"><div><h2>Not every month</h2><p class="sub">Quarterly, yearly and other bills in the next 12 months, so they don’t catch you out.</p></div></div>
       ${r.later.length ? html`<ul class="bl-list bl-later">${r.later.map(b => html`<li class="bl-row" data-id="${b.id}"><span class="bl-day"><b translate="no">${mMid(b.mi)}</b>${b.day ? html`<small>${dLabel(b.mi, b.day)}</small>` : ''}</span><span class="bl-main"><button type="button" class="bl-name" data-action="edit" data-id="${b.id}">${uname(b.name, 'Untitled')}</button><small>${catLabel(b.category)} · ${oftenText(b)}</small></span><span class="bl-amt">${exact(b.amount)}</span></li>`)}</ul>`
-        : html`<p class="sub bl-empty">Everything in your plan comes every month. Bills you pay a few times a year, like car tax or a yearly insurance, show here with their month: choose how often in Income & costs.</p>`}`;
+        : html`<p class="sub bl-empty">Everything in your plan comes every month. Bills you pay a few times a year, like car tax or a yearly insurance, show here with their month: choose how often in Your plan.</p>`}`;
   }
   // a monthly bill (or income) your bank paid at another price, twice in a row: the same rows and buttons as on Bank
   function renderPrices() {

@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.43.0 (18 Dec 2026)
+
+Income & costs is now called Your plan, and it sits right under Overview in the menu, since that’s where your plan is made. Bills now says what it is: not a second list, but the regular costs and loan payments from Your plan, one month at a time, with what’s paid and what’s still to pay, and a button to change a bill in Your plan. People is now on for everyone (Settings can switch it off). The Android app now also comes as an app bundle for Google Play, and the project page shows what Money Timeline does, with short clips of the demo plan. Also fixed: the privacy sentence on the start screen stayed English in Dutch and Persian.
+
 ## 0.42.1 (18 Dec 2026)
 
 Google Drive backup is now switched on in the iPhone web app: in Settings, sign in with Google, and your plan is backed up to the same place as the Android app’s.

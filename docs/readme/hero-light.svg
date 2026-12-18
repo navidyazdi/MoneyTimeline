@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" role="img" aria-label="A made-up family's balance over the next three years: €54,823 with their plan, €25,215 with plan B, by 30 Nov 2029">
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif; fill: #111827; }
+  .muted { fill: #6b7280; font-size: 12px; } .h { font-size: 19px; font-weight: 700; } .sub { fill: #6b7280; font-size: 13.5px; }
+  .lg { font-size: 13px; font-weight: 600; } .big-a { fill: #0e7c66; font-size: 15px; font-weight: 700; } .big-b { fill: #7c5cd6; font-size: 15px; font-weight: 700; }
+  .t1 { font-size: 13px; font-weight: 700; } .ta { fill: #0e7c66; font-size: 13px; font-weight: 600; } .tb { fill: #7c5cd6; font-size: 13px; font-weight: 600; }
+  .grid { stroke: #eceff3; stroke-width: 1; } .buf { stroke: #d97706; stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .la, .lb { fill: none; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
+  .la { stroke: #0e7c66; animation: drawA 13s ease-in-out infinite; } .lb { stroke: #7c5cd6; animation: drawB 13s ease-in-out infinite; }
+  .area { fill: rgba(14,124,102,.10); animation: area 13s ease-out infinite; }
+  .dot-a { fill: #ffffff; stroke: #0e7c66; stroke-width: 3; } .dot-b { fill: #ffffff; stroke: #7c5cd6; stroke-width: 3; }
+  .scrub { stroke: #6b7280; stroke-width: 1; stroke-dasharray: 3 4; }
+  .tipbox { fill: #ffffff; stroke: #e5e7eb; filter: drop-shadow(0 6px 14px rgba(17,24,39,.10)); }
+  .ends { animation: ends 13s ease-out infinite; } .tip1 { animation: tip1 13s ease-out infinite; } .tip2 { animation: tip2 13s ease-out infinite; }
+  @keyframes drawA { 0%, 2.31% { stroke-dashoffset: 1; opacity: 1 } 21.54%, 93.08% { stroke-dashoffset: 0; opacity: 1 } 96.92%, 100% { stroke-dashoffset: 0; opacity: 0 } } @keyframes drawB { 0%, 8.46% { stroke-dashoffset: 1; opacity: 1 } 27.69%, 93.08% { stroke-dashoffset: 0; opacity: 1 } 96.92%, 100% { stroke-dashoffset: 0; opacity: 0 } }
+  @keyframes area { 0%, 18.46% { opacity: 0 } 26.15%, 93.08% { opacity: 1 } 96.92%, 100% { opacity: 0 } }
+  @keyframes ends { 0%, 27.69% { opacity: 0; transform: translateY(6px) } 30.38%, 93.08% { opacity: 1; transform: none } 96.15%, 100% { opacity: 0; transform: none } } @keyframes tip1 { 0%, 33.85% { opacity: 0; transform: translateY(6px) } 36.54%, 56.92% { opacity: 1; transform: none } 60.00%, 100% { opacity: 0; transform: none } } @keyframes tip2 { 0%, 60.77% { opacity: 0; transform: translateY(6px) } 63.46%, 90.00% { opacity: 1; transform: none } 93.08%, 100% { opacity: 0; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .la, .lb, .area, .ends { animation: none; stroke-dashoffset: 0; } .tip1 { animation: none; opacity: 0; } .tip2 { animation: none; } }
+</style>
+<rect width="900" height="400" rx="16" fill="#ffffff"/>
+<text x="30" y="36" class="h">How much you’ll have, and when</text>
+<text x="30" y="58" class="sub">A made-up family’s next three years, with their plan and a plan B side by side</text>
+<g transform="translate(540 30)"><circle cx="6" cy="0" r="5" fill="#0e7c66"/><text x="18" y="4.5" class="lg">Their plan</text>
+  <circle cx="112" cy="0" r="5" fill="#7c5cd6"/><text x="124" y="4.5" class="lg">Plan B: Sanne works 3.5 days</text>
+  <line x1="0" x2="14" y1="24" y2="24" class="buf"/><text x="20" y="28" class="muted">Safety buffer €6,000</text></g>
+<line x1="70" x2="870" y1="354" y2="354" class="grid"/><text x="60" y="358" text-anchor="end" class="muted">€0</text><line x1="70" x2="870" y1="316.57142857142856" y2="316.57142857142856" class="grid"/><text x="60" y="320.57142857142856" text-anchor="end" class="muted">€10k</text><line x1="70" x2="870" y1="279.1428571428571" y2="279.1428571428571" class="grid"/><text x="60" y="283.1428571428571" text-anchor="end" class="muted">€20k</text><line x1="70" x2="870" y1="241.71428571428572" y2="241.71428571428572" class="grid"/><text x="60" y="245.71428571428572" text-anchor="end" class="muted">€30k</text><line x1="70" x2="870" y1="204.28571428571428" y2="204.28571428571428" class="grid"/><text x="60" y="208.28571428571428" text-anchor="end" class="muted">€40k</text><line x1="70" x2="870" y1="166.85714285714286" y2="166.85714285714286" class="grid"/><text x="60" y="170.85714285714286" text-anchor="end" class="muted">€50k</text><line x1="70" x2="870" y1="129.42857142857142" y2="129.42857142857142" class="grid"/><text x="60" y="133.42857142857142" text-anchor="end" class="muted">€60k</text><line x1="70" x2="870" y1="92" y2="92" class="grid"/><text x="60" y="96" text-anchor="end" class="muted">€70k</text>
+<text x="70" y="378" text-anchor="middle" class="muted">Dec ’26</text><text x="207.14285714285714" y="378" text-anchor="middle" class="muted">Jun ’27</text><text x="344.2857142857143" y="378" text-anchor="middle" class="muted">Dec ’27</text><text x="481.42857142857144" y="378" text-anchor="middle" class="muted">Jun ’28</text><text x="618.5714285714286" y="378" text-anchor="middle" class="muted">Dec ’28</text><text x="755.7142857142857" y="378" text-anchor="middle" class="muted">Jun ’29</text>
+<line x1="70" x2="870" y1="331.54285714285714" y2="331.54285714285714" class="buf"/>
+<path d="M70.0 278.4 L92.9 273.9 L115.7 272.4 L138.6 273.5 L161.4 268.2 L184.3 255.6 L207.1 252.3 L230.0 261.9 L252.9 258.9 L275.7 255.8 L298.6 252.6 L321.4 249.4 L344.3 232.3 L367.1 228.2 L390.0 225.1 L412.9 221.7 L435.7 219.1 L458.6 215.7 L481.4 212.3 L504.3 208.8 L527.1 205.4 L550.0 201.7 L572.9 197.8 L595.7 193.8 L618.6 190.0 L641.4 185.2 L664.3 215.1 L687.1 209.3 L710.0 204.3 L732.9 198.5 L755.7 192.2 L778.6 183.5 L801.4 174.9 L824.3 166.3 L847.1 157.6 L870.0 148.8 L 870 354 L 70 354 Z" class="area"/>
+<path d="M70.0 279.8 L92.9 276.7 L115.7 276.6 L138.6 279.1 L161.4 275.2 L184.3 264.1 L207.1 262.2 L230.0 273.2 L252.9 271.6 L275.7 270.0 L298.6 270.2 L321.4 270.4 L344.3 256.7 L367.1 256.2 L390.0 256.7 L412.9 257.0 L435.7 258.0 L458.6 258.3 L481.4 258.5 L504.3 258.6 L527.1 258.9 L550.0 258.8 L572.9 258.5 L595.7 258.2 L618.6 258.0 L641.4 257.1 L664.3 290.9 L687.1 289.0 L710.0 287.9 L732.9 286.0 L755.7 283.6 L778.6 278.7 L801.4 274.0 L824.3 269.3 L847.1 264.5 L870.0 259.6" class="lb" pathLength="1"/>
+<path d="M70.0 278.4 L92.9 273.9 L115.7 272.4 L138.6 273.5 L161.4 268.2 L184.3 255.6 L207.1 252.3 L230.0 261.9 L252.9 258.9 L275.7 255.8 L298.6 252.6 L321.4 249.4 L344.3 232.3 L367.1 228.2 L390.0 225.1 L412.9 221.7 L435.7 219.1 L458.6 215.7 L481.4 212.3 L504.3 208.8 L527.1 205.4 L550.0 201.7 L572.9 197.8 L595.7 193.8 L618.6 190.0 L641.4 185.2 L664.3 215.1 L687.1 209.3 L710.0 204.3 L732.9 198.5 L755.7 192.2 L778.6 183.5 L801.4 174.9 L824.3 166.3 L847.1 157.6 L870.0 148.8" class="la" pathLength="1"/>
+<g class="ends">
+  <circle cx="870" cy="148.8051183095691" r="5" class="dot-a"/><circle cx="870" cy="259.62542858189056" r="5" class="dot-b"/>
+  <text x="858" y="134.8051183095691" text-anchor="end" class="big-a">€54,823 on 30 Nov 2029</text>
+  <text x="858" y="245.62542858189056" text-anchor="end" class="big-b">€25,215 with plan B</text>
+</g>
+<g class="tip1"><line x1="344.2857142857143" x2="344.2857142857143" y1="88" y2="354" class="scrub"/>
+      <circle cx="344.2857142857143" cy="232.28192078571433" r="5" class="dot-a"/><circle cx="344.2857142857143" cy="256.6516636428572" r="5" class="dot-b"/>
+      <rect x="358.2857142857143" y="94" width="232" height="85" rx="10" class="tipbox"/>
+      <text x="372.2857142857143" y="120" class="t1">On 31 Dec 2027</text><text x="372.2857142857143" y="141" class="ta">Their plan: €32,520</text><text x="372.2857142857143" y="162" class="tb">Plan B: €26,009</text></g>
+<g class="tip2"><line x1="664.2857142857143" x2="664.2857142857143" y1="88" y2="354" class="scrub"/>
+      <circle cx="664.2857142857143" cy="215.1040396728287" r="5" class="dot-a"/><circle cx="664.2857142857143" cy="290.93804602104296" r="5" class="dot-b"/>
+      <rect x="418.28571428571433" y="94" width="232" height="85" rx="10" class="tipbox"/>
+      <text x="432.28571428571433" y="120" class="t1">Lowest point of plan B</text><text x="432.28571428571433" y="141" class="tb">€16,849 on 28 Feb 2029</text><text x="432.28571428571433" y="162" class="muted">still above the safety buffer</text></g>
+</svg>

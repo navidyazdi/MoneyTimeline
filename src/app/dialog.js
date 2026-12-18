@@ -355,13 +355,14 @@
         fInput('name', 'Name', it.name, { wide: true, ph: 'New car' }),
         fInput('target', 'Target amount', it.target, { type: 'money', help: 'goal' }),
         fPick('deadline', 'Reach it by', it.deadline || mKey(mIdx(S) + 11), 'month'),
-        fInput('have', 'Already saved for it', it.have, { type: 'money', hint: 'This is part of your savings balance already' }),
+        fInput('have', 'Already saved for it', it.have, { type: 'money', hint: 'This is part of your savings balance already', when: 'follow!=1' }),
         fInput('monthly', 'Set aside per month (optional)', it.monthly, { type: 'money', hint: 'Leave empty to set aside exactly what\u2019s needed' }),
         acctField('account', 'Set aside from', it.account, 'current'),
         acctField('toAccount', 'Kept in', it.toAccount, 'savings'),
+        fCheck('follow', 'Follow the real balance of the account it\u2019s kept in', !!it.follow, { hint: 'Its progress is what is really in that account: the balance you entered or checked in, and the account\u2019s bank transactions. Goals in the same account share it, the soonest deadline first.' }),
         fCheck('spend', 'Spend it at the deadline (paid from savings)', !!it.spend),
         fInput('category', 'Category of the spending', it.category, { list: 'catList', ph: 'Car & transport', when: 'spend=1' }),
-        raw('<p class="calc-note" id="goalCalc"></p>'),
+        raw('<p class="calc-note" id="goalFrom" data-when="follow=1"></p><p class="calc-note" id="goalCalc"></p>'),
         impField(it),
         catList(),
       ]),
@@ -372,6 +373,7 @@
         const have = optAmount('have'); if (have) out.have = have;
         const mo = optAmount('monthly'); if (mo) out.monthly = mo;
         readAcct(out, v, 'account'); readAcct(out, v, 'toAccount');
+        if (formVal('follow') === '1') out.follow = true;
         if (formVal('spend') === '1') { out.spend = true; out.category = (v('category') || 'Savings goal').slice(0, 60); }
       },
     },
@@ -552,7 +554,13 @@
     }
     const gc = $('#goalCalc', dlg);
     if (gc) {
-      const g = goalSchedule({ target: pa(formVal('target')), have: pa(formVal('have')), deadline: formVal('deadline'), monthly: pa(formVal('monthly')) }, mIdx(settings().startMonth), 1);
+      const draft = { id: (editing && editing.id) || '\u0000new', kind: 'goal', follow: true, target: pa(formVal('target')), deadline: formVal('deadline'), toAccount: formVal('toAccount') || undefined };
+      // following an account: what this goal has is its share of that account's balance on the plan start
+      const follow = formVal('follow') === '1', st = settings();
+      const have = follow ? num(E.followHave(st, state.items.filter(x => !editing || x.id !== editing.id).concat(draft))[draft.id]) : pa(formVal('have'));
+      const g = goalSchedule({ target: draft.target, have, deadline: draft.deadline, monthly: pa(formVal('monthly')) }, mIdx(st.startMonth), 1);
+      const gf = $('#goalFrom', dlg);
+      if (gf) gf.textContent = g.target > 0 ? `${money(g.have)} of the account\u2019s balance on the start date counts for it.` : '';
       gc.textContent = g.target > 0 ? `Needed: ${money(g.needed)} a month for ${g.n} ${g.n === 1 ? 'month' : 'months'}.` + (g.short > 0.5 ? ` At ${money(g.per)} a month you\u2019d be ${money(g.short)} short.` : g.reachedMi != null ? ` Reached in ${mLong(g.reachedMi)}.` : '') : 'Enter a target to see what to set aside each month.';
     }
   }

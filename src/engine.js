@@ -114,6 +114,8 @@
   }
 
   /* ---------- spending categories ---------- */
+  // what kind of spending a category is (0.41): see spendTypeOf
+  const SPEND_TYPES = { fixed: 'Fixed', flexible: 'Flexible', nonmonthly: 'Non-monthly' };
   const DEFAULT_CATS = ['Housing', 'Car & transport', 'Subscriptions', 'Groceries', 'Insurance', 'Utilities', 'Travel', 'Furniture & home', 'Going out', 'Health', 'Gifts', 'Education', 'Other'];
   // named by the app itself, so they can't be renamed or hidden
   const SYSTEM_CATS = ['Loans & debts', 'Income', 'Ignore (transfer)'];
@@ -127,7 +129,10 @@
     // icons: an emoji per category you chose ('' = none); the rest get one from catIconFor
     const icons = {};
     if (d.icons && typeof d.icons === 'object') Object.keys(d.icons).forEach(k => { const v = d.icons[k]; if (catName(k) && typeof v === 'string' && v.trim().length <= 16 && !/[<>&"]/.test(v)) icons[catName(k)] = v.trim(); });
-    return { hidden: names(d.hidden), added: names(d.added), budgets, icons };
+    // types (0.41): fixed, flexible or non-monthly per category, only where you chose one (spendTypeOf has the rest)
+    const types = {};
+    if (d.types && typeof d.types === 'object') Object.keys(d.types).forEach(k => { if (catName(k) && SPEND_TYPES[d.types[k]]) types[catName(k)] = d.types[k]; });
+    return { hidden: names(d.hidden), added: names(d.added), budgets, icons, types };
   }
   // the icon of a category: the one you chose, the app's own for its categories, or a guess from the name
   const CAT_ICONS = { 'Housing': '🏠', 'Car & transport': '🚗', 'Subscriptions': '📺', 'Groceries': '🛒', 'Insurance': '☂️', 'Utilities': '💡', 'Travel': '✈️', 'Furniture & home': '🛋️', 'Going out': '🍽️', 'Health': '🩺', 'Gifts': '🎁', 'Education': '🎓', 'Other': '📦', 'Loans & debts': '💰', 'Income': '💵', 'Ignore (transfer)': '🔁', 'Goals': '🎯', 'Savings': '🐷' };
@@ -176,7 +181,9 @@
     if (budgets[from] != null) { if (budgets[to] == null) budgets[to] = budgets[from]; delete budgets[from]; }
     const icons = Object.assign({}, c.icons);
     if (icons[from] != null) { if (icons[to] == null) icons[to] = icons[from]; delete icons[from]; }
-    return { hidden: swap(c.hidden).filter(n => n !== to), added: swap(c.added), budgets, icons };
+    const types = Object.assign({}, c.types);
+    if (types[from] != null) { if (types[to] == null) types[to] = types[from]; delete types[from]; }
+    return { hidden: swap(c.hidden).filter(n => n !== to), added: swap(c.added), budgets, icons, types };
   }
 
   /* ---------- amounts that change over time ---------- */
@@ -412,6 +419,95 @@
     const achieved = Math.min(target, have + per * n);
     return { target, have, dl, n, needed, per, contrib, progress, reachedMi, achieved, short: Math.max(0, target - achieved) };
   }
+  /* ---------- savings goals that follow an account (0.41) ----------
+     A goal with follow: true takes its progress from the real balance of the savings account it is kept in
+     (toAccount), not from what you typed as "already saved". Several goals in one account share its balance in order
+     of their deadlines, the soonest first, each up to its target: the goal you need first is filled first, so you see
+     at once whether it is covered, and what is left over after all targets is free money. (Sharing in proportion would
+     make every goal look a bit behind, even when the nearest one is fully covered.) At the plan start the real balance
+     is the account's balance you entered or checked in; bank transactions of that account after it move it on
+     (goalReal). After the last thing known, the plan's own contributions take over. */
+  const follows = it => !!it && it.kind === 'goal' && it.follow === true && it.active !== false;
+  // the goals that follow each account, in the order they get its money (deadline, then their order in the plan).
+  // A goal whose deadline is before the plan start is over: it takes no share.
+  function followGroups(st, items) {
+    const accts = accountsOf(st), groups = new Map(), S = mIdx(st.startMonth);
+    (items || []).forEach((it, k) => {
+      if (!follows(it)) return;
+      const dl = idxOr(it.deadline, Infinity);
+      if (dl < S) return;
+      const id = resolveAccount(accts, it.toAccount, 'savings');
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push({ it, k, dl });
+    });
+    groups.forEach(list => list.sort((a, b) => a.dl - b.dl || a.k - b.k));
+    return { accts, groups };
+  }
+  // an account's balance shared out over its goals at the end of month mi (a goal spent at an earlier deadline is gone)
+  function shareOut(amount, list, mi) {
+    let left = Math.max(0, num(amount));
+    const out = {};
+    list.forEach(({ it, dl }) => {
+      if (it.spend && dl < mi) { out[it.id] = 0; return; }
+      const v = Math.min(Math.max(0, num(it.target)), left);
+      out[it.id] = v; left -= v;
+    });
+    return out;
+  }
+  // what each goal that follows an account has at the plan start: its share of the account's balance then
+  function followHave(st, items) {
+    const S = mIdx(st.startMonth), { accts, groups } = followGroups(st, items), out = {};
+    groups.forEach((list, id) => {
+      const a = accts.find(x => x.id === id);
+      Object.assign(out, shareOut(a ? a.opening : 0, list, S));
+    });
+    return out;
+  }
+  // How the goals that follow an account really stand. c: the plan computed (compute). txns: your bank transactions
+  // (t.acct: the account they are of; none is the main current account). today: ISO date; later ones don't count yet.
+  // Returns { [goal id]: { acct, date (the last day known), bank (transactions since the plan start), amount (its share
+  // then), planned (what the plan expected it to have then), diff, progress (per plan month: real while known, then
+  // the plan's contributions on top), achieved, short, reachedMi, at(mi): its share at the end of month mi, or null } }
+  function goalReal(st, items, c, txns, today) {
+    const { accts, groups } = followGroups(st, items), out = {}, S = c.S, H = c.H;
+    const startIso = isoOf(Math.floor(S / 12), S % 12, c.sd || 1);
+    const endOf = mi => isoOf(Math.floor(mi / 12), mi % 12, daysIn(mi));
+    const ok = t => t && DATE_RE.test(t.date || '') && Number.isFinite(+t.amount) && (!today || t.date <= today);
+    const sum = list => list.reduce((s, t) => s + num(t.amount), 0);
+    groups.forEach((list, id) => {
+      const a = accts.find(x => x.id === id), open = a ? num(a.opening) : 0;
+      const tx = (txns || []).filter(t => ok(t) && resolveAccount(accts, t.acct, null) === id).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+      const after = tx.filter(t => t.date >= startIso);
+      // the real balance at the end of a day: the balance on the start date moved on (or back) by the transactions
+      const balAt = iso => iso >= startIso ? open + sum(after.filter(t => t.date <= iso)) : open - sum(tx.filter(t => t.date > iso && t.date < startIso));
+      const date = after.length ? after[after.length - 1].date : startIso, known = mIdx(date.slice(0, 7)), k = known - S;
+      const shareNow = shareOut(balAt(date), list, known);
+      // a month's end is known from the first transaction of the account to the last thing known
+      const at = mi => {
+        if (mi === known) return shareNow;
+        if (mi > known || !tx.length || tx[0].date > endOf(mi)) return null;
+        return shareOut(balAt(endOf(mi)), list, mi);
+      };
+      list.forEach(({ it }) => {
+        const g = c.info[it.id];
+        if (!g || !g.contrib) return;
+        const amount = shareNow[it.id] || 0, kk = Math.min(k, H - 1);
+        // this month's contribution is still to come when the last day known is before its day
+        const due = k < H && +date.slice(8, 10) < effDay(it, known, c.late) ? g.contrib[kk] : 0;
+        const planned = due ? (kk > 0 ? g.progress[kk - 1] : g.have) : g.progress[kk];
+        let run = amount + due;
+        const progress = g.progress.map((p, j) => {
+          if (j < kk) { const s = at(S + j); return s ? s[it.id] || 0 : p; }
+          if (j > kk) run += g.contrib[j];
+          return Math.min(g.target, run);
+        });
+        const achieved = Math.min(g.target, amount + due + g.contrib.reduce((s, v, j) => s + (j > kk ? v : 0), 0));
+        const r = progress.findIndex(p => p >= g.target - 0.005);
+        out[it.id] = { acct: id, date, bank: after.length, amount, planned, diff: amount - planned, progress, achieved, short: Math.max(0, g.target - achieved), reachedMi: amount >= g.target - 0.005 ? known : r >= 0 ? S + r : null, at: mi => { const s = at(mi); return s ? s[it.id] || 0 : null; } };
+      });
+    });
+    return out;
+  }
   // Agenda: every occurrence of the events between two dates (yearly events repeat; ranges keep their length)
   function occurrences(items, fromIso, toIso) {
     const out = [];
@@ -563,6 +659,7 @@
     const accts = accountsOf(st), acctType = {};
     accts.forEach(a => { acctType[a.id] = a.type; });
     const res = (a, type) => resolveAccount(accts, a, type);
+    const followHv = followHave(st, rawItems);
     // the kind of account a one-time item or agenda cost uses: 'current', 'savings' or a budget pot
     const acctOf = a => { a = a || 'current'; if (a.startsWith('pot:')) return potIds.has(a.slice(4)) ? a : 'current'; if (acctType[a]) return acctType[a]; return a === 'savings' ? 'savings' : 'current'; };
     // When the plan starts mid-month, only what is still to come in that month counts: dated items on or after the
@@ -692,7 +789,10 @@
           }
         }
       } else if (it.kind === 'goal') {
-        const g = goalSchedule(it, S, H);
+        // a goal that follows an account starts from its share of that account's balance (followHave)
+        const fh = followHv[it.id];
+        const g = goalSchedule(fh != null ? Object.assign({}, it, { have: fh }) : it, S, H);
+        if (fh != null) g.follow = res(it.toAccount, 'savings');
         info[it.id] = g;
         if (!on) continue;
         goals.push({ item: it, g });
@@ -910,7 +1010,8 @@
   const flowCategory = r => r.group === 'loans' || r.group === 'debts' ? 'Loans & debts' : (r.item.category || 'Other');
   const FLOW_TYPES = { costs: 'Regular costs', loans: 'Loans & debts', debts: 'Loans & debts', spend: 'One-time' };
   // The flow chart's tree: sources -> money in -> groups -> what is in them. view 'category': categories with the
-  // items in them; view 'type': regular costs, loans & debts and one-time spending with the categories in them.
+  // items in them; view 'type': regular costs, loans & debts and one-time spending with the categories in them;
+  // view 'spend' (0.41): fixed, flexible and non-monthly with the categories in them (o.typeOf: category => type).
   // Labels are in English (the page translates them); `user` marks names the user typed. Small parts beyond the
   // limits go together in one node (more: how many).
   function flowTree(f, view, o) {
@@ -945,19 +1046,22 @@
     }
     // money out: groups and what is in them
     const gMap = new Map();
+    const typeOf = view === 'spend' ? (o.typeOf || (k => spendTypeOf(k, null, null))) : null;
     f.rows.filter(r => r.dir === 'out').forEach(r => {
-      const gl = view === 'type' ? FLOW_TYPES[r.group] || 'One-time' : flowCategory(r);
+      const gl = view === 'spend' ? SPEND_TYPES[typeOf(flowCategory(r))] : view === 'type' ? FLOW_TYPES[r.group] || 'One-time' : flowCategory(r);
       const isLoan = r.group === 'loans' || r.group === 'debts';
-      const cl = view === 'type' && !isLoan ? (r.item.category || 'Other') : r.name;
+      // the second step: categories (by type, and in 'spend' also Loans & debts), else the items
+      const byCat = view === 'spend' || (view === 'type' && !isLoan);
+      const cl = view === 'spend' ? flowCategory(r) : byCat ? (r.item.category || 'Other') : r.name;
       const g = gMap.get(gl) || { label: gl, user: false, value: 0, kids: new Map() };   // category names are translated when they are the app's own
       g.value += r.amount;
-      const ck = cl.trim().toLowerCase(), ch = g.kids.get(ck) || { label: cl, user: !(view === 'type' && !isLoan), category: view === 'type' && !isLoan, value: 0, items: [] };
+      const ck = cl.trim().toLowerCase(), ch = g.kids.get(ck) || { label: cl, user: !byCat, category: byCat, value: 0, items: [] };
       ch.value += r.amount; ch.items.push(r.item); g.kids.set(ck, ch); gMap.set(gl, g);
     });
     const groups = top([...gMap.values()], o.groups, rest => ({ label: 'Everything else', value: rest.reduce((a, x) => a + x.value, 0), more: rest.length, kids: new Map() }));
     groups.forEach((g, gi) => {
       const gid = 'g' + gi;
-      add({ id: gid, col: 2, type: 'group', label: g.label, user: !g.more && g.user, category: !g.more && view !== 'type' ? g.label : null, value: g.value, more: g.more || 0, color: gi });
+      add({ id: gid, col: 2, type: 'group', label: g.label, user: !g.more && g.user, category: !g.more && view !== 'type' && view !== 'spend' ? g.label : null, value: g.value, more: g.more || 0, color: gi });
       links.push({ s: 'in', t: gid, value: g.value });
       const kids = [...g.kids.values()];
       // a group with only itself in it shows no second step
@@ -1544,7 +1648,7 @@
     return canUndoAlone(log, k) ? applyChanges(flatNow, log[k].ch, 'before') : null;
   }
   const KIND_WORDS = { income: 'income', expense: 'regular cost', loan: 'loan', debt: 'debt', once: 'one-time item', saving: 'savings transfer', goal: 'savings goal', event: 'event' };
-  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', toAccount: 'account it goes to', target: 'target', deadline: 'deadline', have: 'already saved', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done', purchase: 'purchase details' };
+  const FIELD_WORDS = { amount: 'amount', name: 'name', day: 'day', weekend: 'weekend rule', every: 'how often', payMonths: 'months', start: 'first month', end: 'last month', category: 'category', growth: 'yearly increase', growthMonth: 'month of the increase', yearAmounts: 'amounts per year', pot: 'budget pot', spread: 'spread over the month', important: 'important', balance: 'balance', rate: 'interest', payment: 'payment', mode: 'loan type', extraMonthly: 'extra each month', extraFrom: 'extra from', extras: 'one-off repayments', excludeDebt: 'debt totals', plan: 'repayment plan', month: 'date', parts: 'parts', dir: 'direction', account: 'account', toAccount: 'account it goes to', target: 'target', deadline: 'deadline', have: 'already saved', follow: 'follows the account', monthly: 'per month', cost: 'cost', costFrom: 'paid from', costCategory: 'category', countCost: 'count the cost', type: 'type', repeat: 'repeat', tentative: 'possible', note: 'note', task: 'task', remind: 'reminder', doneOn: 'done', purchase: 'purchase details' };
   const SETTING_WORDS = { openingCurrent: 'current account', openingSavings: 'savings', buffer: 'safety buffer', startMonth: 'start date', startDay: 'start date', horizon: 'months to show', currency: 'currency', locale: 'number format', pots: 'budget pots', categories: 'categories', accounts: 'accounts' };
   const fmtNum = v => typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null || v === '' ? 'none' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v);
   const nameOf = (ch, key) => { const v = ch.a || ch.b || {}; return v[key] || ''; };
@@ -2381,6 +2485,90 @@
       rows, others, total: { available: sum(r => r.available), spent: sum(r => r.spent), left: sum(r => r.left), over: rows.filter(r => r.pace === 'over').length } };
   }
 
+  /* ---------- fixed, flexible and non-monthly spending (asked 2026-12-18, like Monarch) ---------- */
+  // Every spending category has a type: fixed costs that are the same every month and hard to change quickly (rent,
+  // insurance, subscriptions, loan payments), flexible spending you steer day by day (groceries, going out, shopping)
+  // and non-monthly costs (yearly or quarterly bills). Per category rather than per item, so bank transactions, which
+  // have a category and no item, fit in too. You can choose a category's type (settings.categories.types); else it is
+  // worked out from the plan's items in it, weighted by what they cost in a year, and for a category without items
+  // from its name. Loans & debts are always fixed.
+  const LOANS_CAT = 'Loans & debts';
+  const FIXED_NAMES = /hous|\brent\b|mortgage|insur|subscri|utilit|phone|mobile|internet|energy|electric|\bgas\b|water|tax|daycare|childcare|school|tuition|educat|loan|debt|lease|hypotheek|huur|wonen|verzeker|abonnement|energie|belasting|opvang|telefoon|lening|schuld/i;
+  const spendTypeByName = name => FIXED_NAMES.test(String(name || '')) ? 'fixed' : 'flexible';
+  // one item's spending: its category, its type and what it costs in a year (null: no spending)
+  function itemSpendType(it) {
+    if (!it || it.active === false) return null;
+    if (it.kind === 'expense') {
+      const cat = it.category || 'Other', pm = payMonthsOf(it).length, every = EVERY[it.every] ? +it.every : 1;
+      let type;
+      if (it.pot) type = 'flexible';                                   // a budget pot is money you spend as you go
+      else if (pm || every > 1) type = 'nonmonthly';
+      else if (dayOf(it) || it.spread === false) type = 'fixed';       // the same amount on one day every month
+      else if (it.spread === true) type = 'flexible';                  // spread over the month: everyday spending
+      else type = spendTypeByName(cat);                                // a monthly cost without a day: its category's name decides
+      return { cat, type, w: num(it.amount) * (pm || 12 / every) };
+    }
+    if (it.kind === 'once' && it.dir !== 'in') return { cat: it.category || 'Other', type: 'flexible', w: num(it.amount) };
+    if (it.kind === 'event' && num(it.cost) > 0 && it.countCost !== false) return { cat: it.costCategory || EV_LABELS[it.type] || 'Other', type: 'flexible', w: num(it.cost) };
+    if (it.kind === 'goal' && it.spend) return { cat: it.category || 'Savings goals', type: 'flexible', w: num(it.target) };
+    return null;
+  }
+  // The type the plan's items give each category: the type with the most money in a year (a tie goes to fixed, then
+  // flexible). Map name -> type.
+  function spendTypeGuesses(items) {
+    const w = new Map();
+    (items || []).forEach(it => {
+      const x = itemSpendType(it);
+      if (!x || !(x.w > 0)) return;
+      const m = w.get(x.cat) || { fixed: 0, flexible: 0, nonmonthly: 0 };
+      m[x.type] += x.w; w.set(x.cat, m);
+    });
+    const out = new Map();
+    w.forEach((m, k) => out.set(k, Object.keys(SPEND_TYPES).reduce((a, t) => m[t] > m[a] + 0.004 ? t : a, 'fixed')));
+    return out;
+  }
+  // The type of a category: yours, else what the items give (guesses from spendTypeGuesses), else from its name.
+  function spendTypeOf(name, cats, guesses) {
+    if (name === LOANS_CAT) return 'fixed';
+    const own = cats && cats.types && cats.types[name];
+    if (SPEND_TYPES[own]) return own;
+    return (guesses && guesses.get(name)) || spendTypeByName(name);
+  }
+  // name => type for a plan's items and categories
+  function spendTyper(items, cats) {
+    const g = spendTypeGuesses(items);
+    return name => spendTypeOf(name, cats, g);
+  }
+  // Month i of plan c split into fixed, flexible and non-monthly: what the plan has (a category's budget the way the
+  // Budgets card counts it, with what a pot kept; loan and debt payments are fixed) and, with bank transactions in the
+  // month, what went out. Spending without a category is counted apart (unsorted). The flexible part has `perDay`
+  // while the month runs: what is left of it per day to go. o: as budgetStatus, plus typeOf (name => type).
+  function spendSplit(c, i, txns, rules, o) {
+    o = o || {};
+    const typeOf = o.typeOf || (name => spendTypeOf(name, null, null));
+    const b = o.status || budgetStatus(c, i, txns, rules, o);   // o.status: budgetStatus of the same month, worked out already
+    const by = {};
+    Object.keys(SPEND_TYPES).forEach(t => { by[t] = { type: t, planned: 0, spent: 0, cats: [] }; });
+    const put = (name, planned, spent) => { const t = by[typeOf(name)]; t.planned += planned; t.spent += spent; if (!t.cats.includes(name)) t.cats.push(name); };
+    b.rows.forEach(r => put(r.name, r.available, r.spent));
+    // loans and debts are bills, not budgets: their payments in the whole month
+    if (i >= 0 && i < c.H) {
+      const loans = c.rows.filter(r => r.group === 'loans' || r.group === 'debts').reduce((a, r) => a + (i === 0 && r.full0 > (r.values[0] || 0) ? r.full0 : (r.values[i] || 0)), 0);
+      if (loans > 0.004) put(LOANS_CAT, loans, 0);
+    }
+    let unsorted = 0;
+    b.others.forEach(x => { if (x.name === NO_CAT) unsorted += x.spent; else put(x.name, 0, x.spent); });
+    const types = Object.keys(SPEND_TYPES).map(k => {
+      const t = by[k];
+      return { type: k, planned: cents(t.planned), spent: cents(t.spent), left: cents(t.planned - t.spent), cats: t.cats };
+    });
+    const flex = types.find(t => t.type === 'flexible');
+    flex.perDay = b.covered && b.when === 'now' && b.daysLeft > 0 && flex.left > 0.5 ? cents(flex.left / b.daysLeft) : null;
+    const sum = f => cents(types.reduce((a, t) => a + t[f], 0));
+    return { mi: b.mi, ym: b.ym, when: b.when, covered: b.covered, final: b.final, asOf: b.asOf, daysLeft: b.daysLeft, hasBank: b.hasBank,
+      types, flex, unsorted: cents(unsorted), total: { planned: sum('planned'), spent: sum('spent') }, empty: types.every(t => t.planned < 0.5 && Math.abs(t.spent) < 0.5) && Math.abs(unsorted) < 0.5 };
+  }
+
   /* ---------- new versions (GitHub releases) ---------- */
   // "0.16.1" or "v0.16.1" -> [0, 16, 1]; null when it isn't a version
   const versionParts = v => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? [+m[1], +m[2], +m[3]] : null; };
@@ -2514,7 +2702,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, SPEND_TYPES, itemSpendType, spendTypeGuesses, spendTypeOf, spendTyper, spendSplit, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule, MAX_TAGS, normTag, normTags, normSplits, normTxn, needsReview, txnParts, splitProblem, tagsUsed, tagTotals, ruleTags, merchants, ruleForPayee, reviewChoices,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,
@@ -2523,7 +2711,7 @@
     FIN_KINDS, ALL_KINDS, assetValue, EVERY, LOAN_MODES, LOCALES, HORIZONS, EV_LABELS,
     DEFAULT_CATS, SYSTEM_CATS, CAT_ICONS, catIconFor, normCategories, categoriesOf, renameCategory, renameInCategories,
     normSettings, accountsOf, resolveAccount, growthFactor, yearAmountsOf, amountAt, payMonthsOf, dayIn, spreads, effDay, recurAmounts, extraAt, loanSchedule, loanRestAt,
-    debtSchedule, debtPayments, goalSchedule, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, FILE_ID_RE, MAX_PURCHASE_FILES, isPurchase, normPurchase, purchaseFileIds,
+    debtSchedule, debtPayments, goalSchedule, followHave, goalReal, occurrences, onceIsPast, isTask, occDone, attention, heatLevels, FILE_ID_RE, MAX_PURCHASE_FILES, isPurchase, normPurchase, purchaseFileIds,
     purchaseStatus, purchaseEvents, PURCHASE_REMIND, compute, effectOf, runningFor, portion, balanceAt,
     projectedAt, loanBalanceAt, checkinDue, checkinLoans, applyCheckin, payoffProgress, planSpan, flowBetween, flowCategory, flowTree,
   };

@@ -1,4 +1,4 @@
-  import { $, $$, E, html, onAction, raw, uid } from './core.js';
+  import { $, $$, E, html, onAction, raw, todayIso, uid } from './core.js';
   import { fmtInputNum, money, pa, settings, state } from './state.js';
   import { persistLocal, saveSettings, updatePlan } from './storage.js';
   import { render } from './overview.js';
@@ -16,6 +16,8 @@
   export const acctName = id => { const a = accounts().find(x => x.id === id); return a ? a.name : ''; };
   // the account an item's field points at (its id, or the main one of the type)
   export const acctValue = (raw0, type) => E.resolveAccount(accounts(), raw0, type);
+  // goals that follow an account (0.41): how they really stand, from the account's balance and its bank transactions
+  export const goalsReal = c => c ? E.goalReal(settings(), state.items, c, state.txns, todayIso()) : {};
   // [[id, name]] for a select
   export const acctOptions = type => accounts().filter(a => !type || a.type === type).map(a => [a.id, a.name]);
   // how many items and bank transactions name an account

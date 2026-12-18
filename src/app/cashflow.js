@@ -1,5 +1,5 @@
   import { $, $$, E, daysIn, fitText, fmtDate, html, mIdx, mKey, mLong, onAction, pad2, raw, sankeyLayout, todayIso } from './core.js';
-  import { catIcon, money, pct, signed, state } from './state.js';
+  import { catIcon, money, pct, settings, signed, state } from './state.js';
   import { hideTip, showTip, tipRow } from './charts.js';
   import { editAttr } from './focus.js';
   import { pickBtnHtml } from './picker.js';
@@ -46,7 +46,7 @@
     $('#cfHead').innerHTML = html`
       <div class="cf-bar">
         <div class="seg cf-per" role="radiogroup" aria-label="Period">${CF_PERIODS.map(([k, t]) => html`<label><input type="radio" name="cfPer" value="${k}"${cf.per === k ? ' checked' : ''}><span>${t}</span></label>`)}</div>
-        <div class="seg cf-view" role="radiogroup" aria-label="Group by">${[['category', 'By category'], ['type', 'By type']].map(([k, t]) => html`<label><input type="radio" name="cfView" value="${k}"${cf.view === k ? ' checked' : ''}><span>${t}</span></label>`)}</div>
+        <div class="seg cf-view" role="radiogroup" aria-label="Group by">${[['category', 'By category'], ['type', 'By type'], ['spend', 'Fixed & flexible']].map(([k, t]) => html`<label><input type="radio" name="cfView" value="${k}"${cf.view === k ? ' checked' : ''}><span>${t}</span></label>`)}</div>
       </div>
       <div class="cf-when">
         ${step ? html`<button type="button" class="btn icon cf-step" data-action="cf-step" data-d="-1" aria-label="Previous"${prevOk ? '' : raw(' disabled')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>` : ''}
@@ -68,7 +68,8 @@
       <div class="kpi"><span class="kpi-label">Money out</span><span class="kpi-value amt">${money(f.out)}</span><span class="kpi-sub">Costs, loans and spending</span></div>
       <div class="kpi"><span class="kpi-label">In minus out</span><span class="kpi-value amt ${f.net < -0.5 ? 'neg' : 'pos'}">${signed(f.net)}</span><span class="kpi-sub">${f.net < -0.5 ? 'Taken from your balance' : 'What you keep'}</span></div>
       <div class="kpi"><span class="kpi-label">Savings rate</span><span class="kpi-value ${rate < 0 ? 'neg' : ''}">${pct(rate)}</span><span class="kpi-sub">Of the money in</span></div>`;
-    const tree = E.flowTree(f, cf.view);
+    // fixed & flexible (0.41): each category's type, yours or the one the plan suggests
+    const tree = E.flowTree(f, cf.view, cf.view === 'spend' ? { typeOf: E.spendTyper(state.items, settings().categories) } : null);
     // on a narrow screen the chart has three columns; what is in each group is in the list under it
     const shown = narrow ? { nodes: tree.nodes.filter(n => n.col < 3), links: tree.links } : tree;
     const W = Math.max(300, host.clientWidth), rows = Math.max(...[0, 1, 2, 3].map(k => shown.nodes.filter(n => n.col === k).length));

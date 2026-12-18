@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.41.0 (18 Dec 2026)
+
+A savings goal can now follow the real balance of the account it’s kept in: tick Follow the real balance in the goal window, and its progress is what is really in that account, moved on by the account’s bank transactions. Goals in one account share it, the soonest deadline first, and Overview says how far ahead of or behind the plan each one is. Your spending is now also split into fixed costs, flexible spending and non-monthly bills: the Budgets card shows each part for the month and how much flexible money is left, with about how much a day that is, and Cash flow can group by them too. Each category gets a suggested type, which you can change under Income & costs, Categories. Also fixed: goal names that were translated as if they were words, and a few Persian and Dutch texts.
+
 ## 0.40.0 (17 Dec 2026)
 
 Show me around now has short tours of Bills, Purchases and the Month in review window. With more than one current or savings account, tick Each account on Overview’s balance chart to see every account as its own line. Bank compares months before your plan starts with your plan, too. And a round of fixes: Persian charts and typed amounts read right, text box hints are translated, and a few texts that stayed English in Dutch and Persian are translated now.

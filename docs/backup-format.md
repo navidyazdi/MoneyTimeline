@@ -117,7 +117,7 @@ Older files may miss fields; the app fills in defaults. Unknown fields are kept 
 | `noDayOut` | `"first"` | money going out without a day of the month counts on the 1st (`"first"`) or on the last day (`"last"`) |
 | `currency` | `"EUR"` | ISO code |
 | `locale` | `"en-US"` | number format |
-| `categories` | | `{ hidden: [names], added: [names], budgets: { name: per month }, icons: { name: emoji } }` (an icon you chose; `""` is no icon; categories without one get the app's own or a guess from the name) |
+| `categories` | | `{ hidden: [names], added: [names], budgets: { name: per month }, icons: { name: emoji }, types: { name: type } }` (an icon you chose; `""` is no icon; categories without one get the app's own or a guess from the name). `types` (0.41 and later): `"fixed"`, `"flexible"` or `"nonmonthly"` for a category whose type you chose; any other value is dropped on load, and a plan without the field loads as before. Categories without a type get one suggested from the plan's items in them (the type with the most money in a year), or from their name. `Loans & debts` is always fixed. |
 | `history` | `[]` | check-ins: `{ date, at, planned, plannedCur, plannedSav, plannedPots, plannedTotal, actualCur, actualSav, actualPots, actualTotal, … }` |
 | `example` | `false` | `true` while the plan is the demo |
 
@@ -204,6 +204,10 @@ The warranty and return reminders are not stored; the agenda makes them from the
 `target`, `deadline` (month), `have` (already saved), `monthly` (fixed amount per month instead of what's needed),
 `spend` with `category` (the money is spent at the deadline). From 0.33 `account` (the current account it is set aside
 from) and `toAccount` (the savings account it is saved in, and spent from); missing: the main ones.
+From 0.41 `follow: true`: the goal follows the real balance of its savings account (`toAccount`) instead of `have`.
+Several goals in one account share its balance in order of their deadlines, the soonest first, each up to its target;
+the balance is the account's balance on the plan start, moved on by bank transactions of that account. Missing or
+false: the goal uses `have` as before (`have` is still kept up to date at a check-in, for when you switch it off).
 
 **`asset`** (0.19.0 and later: what you own, for net worth; it changes no balance)
 

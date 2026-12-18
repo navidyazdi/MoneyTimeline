@@ -4,6 +4,7 @@
   import { CFG, exact, fmtInputNum, money, pa, settings, signed, state } from './state.js';
   import { persistLocal, updatePlan } from './storage.js';
   import { render } from './overview.js';
+  import { acctName, goalsReal } from './accounts.js';
   import { editAttr } from './focus.js';
   import { applyListSearch, searchBox } from './listsearch.js';
   import { pickBtnHtml } from './picker.js';
@@ -336,10 +337,16 @@
     card.hidden = !c.goals.length && !c.pots.length;
     if (card.hidden) return;
     const i = state.sel;
-    const goals = c.goals.map(({ item, g }) => {
+    const real = goalsReal(c);
+    const goals = c.goals.map(({ item, g: plan }) => {
+      // a goal that follows an account: its real share while known, then the plan on top (engine goalReal)
+      const r = real[item.id], g = r ? Object.assign({}, plan, { progress: r.progress, short: r.short, reachedMi: r.reachedMi }) : plan;
       const p = g.progress[i], share = g.target > 0 ? Math.min(1, p / g.target) : 0;
       const status = p >= g.target - 0.5 ? chip('good', 'Reached') : g.short > 0.5 ? chip('warn', `${money(g.short)} short by ${mMid(g.dl)}`) : chip('neutral', `On track for ${mMid(g.reachedMi != null ? g.reachedMi : g.dl)}`);
-      return html`<div class="gl"${editAttr(item)}><div class="gl-top"><span>${item.name}</span><span class="amt">${money(p)} <small class="muted">of ${money(g.target)}</small></span></div><span class="bar-track"><span class="bar-fill" style="display:block;width:${(share * 100).toFixed(1)}%;background:var(--s6)"></span></span><div class="gl-sub">${money(g.per)} a month until ${mMid(g.dl)} ${status}</div></div>`;
+      // how it really stands next to the plan, once the bank says more than the balance on the start date
+      const vs = r && r.bank && Math.abs(r.diff) >= 0.5 ? (r.diff > 0 ? chip('good', `${money(r.diff)} ahead of the plan`) : chip('warn', `${money(-r.diff)} behind the plan`)) : '';
+      const real0 = r ? html`<div class="gl-real"><span class="tag" translate="no">${acctName(r.acct)}</span><span>${r.bank ? `In the account: ${money(r.amount)} on ${fmtDate(r.date)}` : `In the account on the start date: ${money(r.amount)}`}</span>${vs}</div>` : '';
+      return html`<div class="gl"${editAttr(item)}><div class="gl-top">${uname(item.name, 'Untitled')}<span class="amt">${money(p)} <small class="muted">of ${money(g.target)}</small></span></div><span class="bar-track"><span class="bar-fill" style="display:block;width:${(share * 100).toFixed(1)}%;background:var(--s6)"></span></span><div class="gl-sub">${money(g.per)} a month until ${mMid(g.dl)} ${status}</div>${real0}</div>`;
     });
     const pots = c.pots.map(pt => { const b = c.potBal[pt.id][i]; return html`<div class="mc-bal"><span>${pt.name} <small class="muted">${money(num(pt.amount) / (+pt.every || 1))} a month in</small></span><b class="${b < -0.5 ? 'neg' : ''}">${money(b)}</b></div>`; });
     card.innerHTML = html`<div class="card-head"><div><h2>Goals and budget pots${helpBtn('pot')}</h2><p class="sub">Where they stand at the end of ${mLong(c.S + i)}</p></div></div>${goals.length ? html`<div class="gls">${goals}</div>` : ''}${pots.length ? html`<div class="mc-group" style="margin-top:14px"><h3>Budget pots</h3>${pots}</div>` : ''}`;

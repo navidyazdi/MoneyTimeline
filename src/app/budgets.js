@@ -1,4 +1,5 @@
   import { $, E, EVERY, NOW_I, dLabel, fmtDate, html, mLong, onAction, raw, todayIso, uname } from './core.js';
+  import { helpBtn } from './help-texts.js';
   import { catLabel, exact, fmtInputNum, money, pa, settings, state } from './state.js';
   import { persistLocal, updatePlan } from './storage.js';
   import { render } from './overview.js';
@@ -26,6 +27,36 @@
   function budgetsOf(mi) {
     const st = settings(), r = E.reviewPlan(st, state.items, mi, state.c);
     return E.budgetStatus(r.c, r.i, state.txns, state.rules, { today: todayIso(), budgets: st.categories.budgets, known: r.known });
+  }
+  // fixed, flexible and non-monthly (0.41): the same month split by the type of each category, from the same numbers
+  function typesOf(mi, status) {
+    const st = settings(), r = E.reviewPlan(st, state.items, mi, state.c);
+    return E.spendSplit(r.c, r.i, state.txns, state.rules, { today: todayIso(), budgets: st.categories.budgets, known: r.known, status, typeOf: E.spendTyper(state.items, st.categories) });
+  }
+  // three tiles: what went out of each type (or what the plan has, without the bank), and what is left to steer
+  function bgTypesHtml(s) {
+    if (s.empty) return '';
+    const typeTile = t => {
+      const over = s.covered && t.left < -0.5;
+      const fill = !s.covered ? 0 : t.planned > 0 ? Math.min(100, Math.max(0, t.spent / t.planned * 100)) : t.spent > 0.5 ? 100 : 0;
+      return html`<li class="st-t st-${t.type}${over ? ' over' : ''}">
+        <span class="st-name">${E.SPEND_TYPES[t.type]}</span>
+        <span class="st-amt"><b>${money(s.covered ? t.spent : t.planned)}</b>${s.covered ? html`<small>of ${money(t.planned)}</small>` : ''}</span>
+        ${s.covered ? html`<span class="st-bar"><i style="width:${fill.toFixed(1)}%"></i></span>` : ''}
+        <span class="st-cats">${t.cats.length ? t.cats.map(k => html`<span>${catLabel(k)}</span>`) : html`<span>Nothing this month</span>`}</span>
+      </li>`;
+    };
+    const f = s.flex;
+    let line = '';
+    if (s.covered && f.left < -0.5) line = html`<span>Flexible spending over plan: <b class="neg">${money(-f.left)}</b></span>`;
+    else if (s.covered && s.final) line = html`<span>Flexible spending not spent: <b>${money(f.left)}</b></span>`;
+    else if (s.covered) line = html`<span>Flexible spending left: <b>${money(f.left)}</b></span>${f.perDay ? html`<span>About ${money(f.perDay)} a day for the rest of the month</span>` : ''}`;
+    const uns = s.covered && s.unsorted > 0.5 ? html`<span>Not categorized yet: <b>${money(s.unsorted)}</b></span>` : '';
+    return html`<section class="st-split" aria-label="Fixed, flexible and non-monthly">
+      <div class="st-head"><h3>Fixed, flexible and non-monthly${helpBtn('spendtype')}</h3><button type="button" class="btn small ghost" data-action="st-types">Change types</button></div>
+      <ul class="st-types">${s.types.map(typeTile)}</ul>
+      ${line || uns ? html`<p class="rv-mini st-left">${line}${uns}</p>` : ''}
+    </section>`;
   }
   const BG_ICON = raw('<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg>');
   const bgPaceWord = p => ({ ontrack: 'On track', ahead: 'A bit ahead of plan', done: 'Within budget' })[p] || '';
@@ -125,7 +156,8 @@
     else if (!r.covered && r.when !== 'future') note = html`<div class="bg-bank-note"><p>No bank transactions for ${mLong(mi)} yet. Your bank goes up to ${fmtDate(r.bankTo)}.</p><button type="button" class="btn small" data-action="start-bank">Import a newer statement</button></div>`;
     else if (r.covered && !r.final && r.asOf < todayIso()) note = html`<div class="bg-bank-note bg-asof"><p>Your bank goes up to ${fmtDate(r.asOf)}, so this counts what you spent until then.</p><button type="button" class="btn small ghost" data-action="start-bank">Import a newer statement</button></div>`;
     const others = r.covered && r.others.length ? html`<div class="bg-others"><span>Spent without a budget:</span>${r.others.slice(0, 6).map(o => html`<button type="button" class="chip bg-other" data-action="bg-bank" data-cat="${o.name}" data-ym="${r.ym}">${catLabel(o.name)} <span>${money(o.spent)}</span></button>`)}</div>` : '';
-    card.innerHTML = html`${head}${sum}${note}<ul class="bg-rows">${r.rows.map(row => bgRowHtml(row, r))}</ul>${others}`;
+    const types = bgTypesHtml(typesOf(mi, r));
+    card.innerHTML = html`${head}${sum}${note}${types}<ul class="bg-rows">${r.rows.map(row => bgRowHtml(row, r))}</ul>${others}`;
     if (bs.edit) { const inp = $('#bgAmt'); if (inp) { inp.focus(); inp.select(); } }
   }
   const bgRedraw = () => renderBudgets(state.c);
@@ -184,6 +216,14 @@
     state.nextLabel = `Removed the budget for ${k}`;
     setCategories({ budgets });
     toast('Budget removed: your plan counts again.');
+  });
+  // the types are chosen per category, under Income & costs
+  onAction('st-types', () => {
+    setTab('plan');
+    state.kindTab = 'categories';
+    render();
+    const t = $('#catTable');
+    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' });
   });
   // the category's transactions on Bank, in that month
   onAction('bg-bank', b => {

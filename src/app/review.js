@@ -1,6 +1,7 @@
   import { $, DATE_LOCALE, E, EVERY, NOW_I, dFull, dLabel, dateOf, fmtDate, html, mKey, mLong, onAction, raw, uname } from './core.js';
   import { ICON } from './info.js';
   import { catIcon, catLabel, money, settings, signed, state } from './state.js';
+  import { goalsReal } from './accounts.js';
   import { selectMonth, setTab, toast } from './actions.js';
   /* ---------- month in review: how a month that ended went (asked 2026-12-17, like a monthly recap) ----------
      Once a calendar month is over, Overview shows a card "November in review" until you dismiss it (remembered per
@@ -163,6 +164,14 @@
       const d = ck.actual - ck.planned;
       changed.push(html`<li>${Math.abs(d) < 0.5 ? `Your check-in on ${ckDate} matched your plan.` : d > 0 ? `Your check-in on ${ckDate}: ${money(d)} more than your plan expected.` : `Your check-in on ${ckDate}: ${money(-d)} less than your plan expected.`}</li>`);
     }
+    // goals that follow an account: what is really in it for them at the end of the month (from the bank)
+    const real = c ? goalsReal(c) : {};
+    state.items.filter(it => real[it.id] && real[it.id].bank).forEach(it => {
+      const now = real[it.id].at(mi), before = real[it.id].at(mi - 1);
+      if (now == null) return;
+      const d = before == null ? null : now - before, nm = uname(it.name, 'Untitled');
+      changed.push(html`<li>${nm} <span>${d == null || Math.abs(d) < 0.5 ? `has ${money(now)} in its account` : d > 0 ? `has ${money(now)} in its account, ${money(d)} more than a month before` : `has ${money(now)} in its account, ${money(-d)} less than a month before`}</span></li>`);
+    });
     if (r.debtDown != null && r.debtDown > 0.5) changed.push(html`<li>You paid off ${money(r.debtDown)} of debt.</li>`);
     if (r.netChange != null && Math.abs(r.netChange) >= 0.5) changed.push(html`<li>${r.netChange > 0 ? `Your net worth went up by ${money(r.netChange)}.` : `Your net worth went down by ${money(-r.netChange)}.`}</li>`);
     const changedHtml = changed.length ? html`<section class="rv-sec"><h4>What changed</h4><ul class="rv-list rv-plain">${changed}</ul></section>` : '';

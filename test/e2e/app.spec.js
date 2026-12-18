@@ -191,11 +191,12 @@ test('categories: merge one into another everywhere, hide one, budget shows in t
   await expect(page.locator('#askDlg')).toContainText('Merge “Food” into “Groceries”?');
   await page.locator('#askYes').click();   // confirm the merge in the popup
   await expect(row('Food')).toHaveCount(0);
-  await expect(row('Groceries')).toContainText('2 items, 1 bank transaction');
+  // each count on its own (0.41: so it can be translated); the comma between them comes from the style
+  await expect(row('Groceries').locator('.cat-uses > span')).toHaveText(['2 items', '1 bank transaction']);
   await row('Groceries').locator('.cat-budget').fill('700');
   await row('Groceries').locator('.cat-budget').press('Tab');
   await row('Education').locator('.switch').uncheck();
-  await expect.poll(async () => (await (await request.get('/api/plan')).json()).settings.categories, { timeout: 10000 }).toEqual({ hidden: ['Education'], added: [], budgets: { Groceries: 700 }, icons: {} });
+  await expect.poll(async () => (await (await request.get('/api/plan')).json()).settings.categories, { timeout: 10000 }).toEqual({ hidden: ['Education'], added: [], budgets: { Groceries: 700 }, icons: {}, types: {} });
   const saved = await (await request.get('/api/plan')).json();
   expect(saved.items.map(i => i.category)).toEqual(['Groceries', 'Groceries']);
   expect(saved.actuals.txns[0].cat).toBe('Groceries');

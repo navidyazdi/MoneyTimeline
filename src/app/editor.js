@@ -4,7 +4,7 @@
   import { catIcon, catLabel, exact, fmtInputNum, money, pa, potName, settings, signed, state } from './state.js';
   import { lastAction, persistLocal, planName, saveSettings, updatePlan } from './storage.js';
   import { render, sumOf } from './overview.js';
-  import { accounts, acctName, acctValue, multiAccounts, renderAccountsBox } from './accounts.js';
+  import { accounts, acctName, acctValue, goalsReal, multiAccounts, renderAccountsBox } from './accounts.js';
   import { applyListSearch, searchBox, searchText } from './listsearch.js';
   import { allCategories } from './bank.js';
   import { setPick } from './picker.js';
@@ -77,6 +77,9 @@
   }
   function editorSpec(kind, c) {
     const info = it => c.info[it.id] || {};
+    const real = kind === 'goal' ? goalsReal(c) : {};
+    const realOr = it => real[it.id] || info(it);
+    const haveOf = it => real[it.id] ? real[it.id].amount : num(it.have);
     const name = { label: kind === 'debt' ? 'Who or what' : 'Name', key: 'name', get: it => String(it.name || '').toLowerCase(), cell: it => html`<td class="nm"><button type="button" class="imp-btn${it.important ? ' on' : ''}" data-action="important" data-id="${it.id}" aria-pressed="${it.important ? 'true' : 'false'}" aria-label="${it.important ? 'Important, click to remove the mark from' : 'Mark as important:'} ${it.name}" title="${it.important ? 'Important (click to remove)' : 'Mark as important'}">${IMP_SVG}</button><span class="${it.important ? 'is-imp' : ''}">${uname(it.name, 'Untitled')}</span>${it.pot ? raw('<span class="tag">Budget pot</span>') : ''}${E.isPurchase(it) ? raw('<span class="tag">Purchase</span>') : ''}${acctTag(it)}${it.example ? raw('<span class="tag">Example</span>') : ''}</td>` };
     const active = { label: 'In plan', help: 'inplan', key: 'active', get: it => it.active === false ? 0 : 1, cell: it => html`<td class="ctl"><input type="checkbox" class="switch" data-action="toggle" data-id="${it.id}" ${it.active === false ? '' : 'checked'} aria-label="Include ${it.name} in the plan"></td>` };
     // the weekend rule only in the tooltip: the table says "Every 1st" (Navid, 0.25.1)
@@ -134,9 +137,10 @@
         cols: [name,
           { label: 'Target', key: 'target', num: true, get: it => num(it.target), cell: it => html`<td class="num">${money(num(it.target))}</td>` },
           { label: 'By', key: 'deadline', get: it => idxOr(it.deadline, 0), cell: it => html`<td class="nowrap">${okMonth(it.deadline) ? mMid(mIdx(it.deadline)) : '\u2014'}${it.spend ? raw('<span class="note">spent then</span>') : ''}</td>` },
-          { label: 'Saved so far', key: 'have', num: true, get: it => num(it.have), cell: it => html`<td class="num">${money(num(it.have))}</td>` },
+          // a goal that follows an account: its share of the account's real balance (goalsReal), else what you typed
+          { label: 'Saved so far', key: 'have', num: true, get: it => haveOf(it), cell: it => html`<td class="num">${money(haveOf(it))}${it.follow ? html`<span class="note"><span>Follows</span> <span translate="no">${acctName(acctValue(it.toAccount, 'savings'))}</span></span>` : ''}</td>` },
           { label: 'Per month', key: 'per', num: true, get: it => info(it).per || 0, cell: it => { const g = info(it); return html`<td class="num">${money(g.per || 0)}${num(it.monthly) > 0 ? raw('<span class="note">your amount</span>') : raw('<span class="note">needed</span>')}</td>`; } },
-          { label: 'Status', key: 'status', get: it => { const g = info(it); return g.short > 0.5 ? 1 : 0; }, cell: it => { const g = info(it); return html`<td class="nowrap">${g.short > 0.5 ? html`<span class="note warn">${money(g.short)} short by the deadline</span>` : g.reachedMi != null ? `Reached ${mMid(g.reachedMi)}` : '\u2014'}</td>`; } },
+          { label: 'Status', key: 'status', get: it => { const g = realOr(it); return g.short > 0.5 ? 1 : 0; }, cell: it => { const g = realOr(it); return html`<td class="nowrap">${g.short > 0.5 ? html`<span class="note warn">${money(g.short)} short by the deadline</span>` : g.reachedMi != null ? `Reached ${mMid(g.reachedMi)}` : '\u2014'}</td>`; } },
           active] };
       case 'asset': return {
         cols: [name,
@@ -435,10 +439,13 @@
     // a split transaction counts for each category it is in (0.38)
     state.txns.forEach(t => { new Set([t.cat].concat((t.splits || []).map(p => p.cat))).forEach(k => { if (k) txCount.set(k, (txCount.get(k) || 0) + 1); }); });
     const planned = k => (c.cats.get(k) || 0) / Math.max(1, c.catSpan);
+    // fixed, flexible or non-monthly (0.41): yours, or what the plan's items (or the name) suggest
+    const guesses = E.spendTypeGuesses(state.items);
     const names = Array.from(new Set(allCategories().concat(cs.hidden))).sort((a, b) => planned(b) - planned(a) || a.localeCompare(b));
     const row = k => {
       const n = used.get(k) || 0, tx = txCount.get(k) || 0;
-      const usedTxt = [n ? `${n} ${n === 1 ? 'item' : 'items'}` : '', tx ? `${tx} bank ${tx === 1 ? 'transaction' : 'transactions'}` : ''].filter(Boolean).join(', ') || raw('<span class="muted">Not used</span>');
+      const parts = [n ? (n === 1 ? '1 item' : `${n} items`) : '', tx ? (tx === 1 ? '1 bank transaction' : `${tx} bank transactions`) : ''].filter(Boolean);
+      const usedTxt = parts.length ? html`<span class="cat-uses">${parts.map(x => html`<span>${x}</span>`)}</span>` : raw('<span class="muted">Not used</span>');
       const nameCell = state.catRenaming === k
         ? html`<input type="text" id="catRename" class="cat-input" value="${k}" list="catOthers" maxlength="60" aria-label="New name for ${k}" autocomplete="off"><datalist id="catOthers">${names.filter(x => x !== k).map(x => html`<option value="${x}"></option>`)}</datalist><small class="note">Pick an existing name to merge the two.</small>`
         : html`<button type="button" class="cat-ico-btn" data-action="cat-icon" data-cat="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="Icon of ${k}" title="Change the icon">${catIcon(k) || raw('<span class="cat-ico-none">+</span>')}</button><b>${k}</b>${hidden.has(k) ? raw('<span class="tag">Hidden</span>') : ''}${added.has(k) ? raw('<span class="tag">Yours</span>') : ''}`;
@@ -446,18 +453,30 @@
         ? html`<button class="btn small primary" data-action="cat-rename-save" data-cat="${k}">Save</button><button class="btn small ghost" data-action="cat-rename-cancel">Cancel</button>`
         : [html`<button class="btn small" data-action="cat-rename" data-cat="${k}">Rename</button>`, added.has(k) && !n && !tx ? html`<button class="btn small ghost" data-action="cat-remove" data-cat="${k}">Remove</button>` : ''];
       const b = cs.budgets[k];
-      return html`<tr${hidden.has(k) ? raw(' class="off"') : ''}><td class="nm">${nameCell}</td><td>${usedTxt}</td><td class="num">${planned(k) > 0.5 ? money(planned(k)) : '—'}</td>
+      const type = E.spendTypeOf(k, cs, guesses), own = !!cs.types[k];
+      const typeSel = html`<select class="ctl-select cat-type${own ? ' own' : ''}" data-cattype="${k}" aria-label="Type of ${k}" title="${own ? 'Chosen by you' : 'Suggested from your plan'}">${Object.keys(E.SPEND_TYPES).map(t => html`<option value="${t}"${t === type ? raw(' selected') : ''}>${E.SPEND_TYPES[t]}</option>`)}</select>`;
+      return html`<tr${hidden.has(k) ? raw(' class="off"') : ''}><td class="nm">${nameCell}</td><td>${usedTxt}</td><td class="num">${planned(k) > 0.5 ? money(planned(k)) : '—'}</td><td>${typeSel}</td>
         <td class="num"><input type="text" class="cat-budget" inputmode="decimal" data-fmt="money" data-dec="0" data-catbudget="${k}" value="${b ? fmtInputNum(b, 0) : ''}" placeholder="No budget" aria-label="Monthly budget for ${k}" autocomplete="off">${b && planned(k) > b + 0.5 ? raw('<span class="note warn">plan is above budget</span>') : ''}</td>
         <td class="ctl"><input type="checkbox" class="switch" data-cathide="${k}" ${hidden.has(k) ? '' : 'checked'} aria-label="Suggest ${k} when adding items" title="${hidden.has(k) ? 'Hidden: not offered when you add an item or sort a bank transaction. Switch on to offer it again.' : 'Offered in the category list when you add an item or sort a bank transaction. Switch off to hide it.'}"></td>
         <td class="ctl"><span class="acts">${acts}</span></td></tr>`;
     };
     const totalBudget = Object.values(cs.budgets).reduce((a, v) => a + v, 0);
     $('#catSearch').innerHTML = searchBox('categories', names.length, 'Search this list…', '#catTable tbody tr:not(.ls-none)');
-    $('#catTable').innerHTML = html`<thead><tr><th>Category</th><th>Used by</th><th class="num">Planned per month</th><th class="num">Budget per month</th><th class="ctl">Suggested${helpBtn('suggested')}</th><th></th></tr></thead>
+    $('#catTable').innerHTML = html`<thead><tr><th>Category</th><th>Used by</th><th class="num">Planned per month</th><th>Type${helpBtn('spendtype')}</th><th class="num">Budget per month</th><th class="ctl">Suggested${helpBtn('suggested')}</th><th></th></tr></thead>
       <tbody>${names.map(row)}</tbody>
-      <tfoot><tr><td>Total</td><td></td><td class="num">${money(names.reduce((a, k) => a + planned(k), 0))}</td><td class="num">${totalBudget ? money(totalBudget) : '—'}</td><td></td><td></td></tr></tfoot>`;
+      <tfoot><tr><td>Total</td><td></td><td class="num">${money(names.reduce((a, k) => a + planned(k), 0))}</td><td></td><td class="num">${totalBudget ? money(totalBudget) : '—'}</td><td></td><td></td></tr></tfoot>`;
     applyListSearch('categories');
   }
+  // the type of a category: the one the plan suggests again is no choice of yours, so it follows the plan from then on
+  const catTable = $('#catTable');
+  if (catTable) catTable.addEventListener('change', ev => {
+    const t = ev.target, k = t && t.dataset ? t.dataset.cattype : null;
+    if (k == null || !E.SPEND_TYPES[t.value]) return;
+    const types = Object.assign({}, settings().categories.types);
+    if (E.spendTypeOf(k, null, E.spendTypeGuesses(state.items)) === t.value) delete types[k]; else types[k] = t.value;
+    state.nextLabel = t.value === 'fixed' ? `Made ${k} a fixed cost` : t.value === 'flexible' ? `Made ${k} flexible spending` : `Made ${k} a non-monthly cost`;
+    setCategories({ types });
+  });
   // the icon of a category: a few to pick from, or type or paste any emoji
   const ICON_CHOICES = ['🏠', '🚗', '🛒', '🍽️', '☕', '📺', '📱', '💡', '⚡', '💧', '☂️', '🩺', '💊', '✈️', '🏖️', '🛋️', '🎁', '🎓', '📚', '🧸', '🐾', '👕', '💇', '🏋️', '🎉', '🎮', '🎵', '🎨', '🌱', '🧾', '💰', '💵', '💳', '🐷', '🎯', '💼', '🤝', '🔁', '📦', '⭐'];
   onAction('cat-icon', btn => {

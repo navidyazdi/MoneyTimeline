@@ -20,13 +20,16 @@ export function changelog(html) {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dayFirst = iso => { const [y, m, d] = String(iso).split('-').map(Number); return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : String(iso); };
 
+// the web app's own address (the custom domain in Settings, Pages)
+const WEB_APPS = { 'navidyazdi/moneytimeline': 'https://money.navidyazdi.com/' };
+
 export function releaseNotes(html, version, repo) {
   const entry = changelog(html).find(e => e[0] === version);
   if (!entry) throw new Error(`src/app/info.js has no CHANGELOG entry for ${version}`);
   const link = repo ? `https://github.com/${repo}/releases/latest/download/money-timeline.html` : '';
-  // the web app (GitHub Pages, the workflow's pages job): https://owner.github.io/repo/
+  // the web app (GitHub Pages, the workflow's pages job): our own address, or https://owner.github.io/repo/ for a copy
   const [owner, name] = String(repo || '').split('/');
-  const pages = owner && name ? `https://${owner.toLowerCase()}.github.io/${name}/` : '';
+  const pages = WEB_APPS[String(repo || '').toLowerCase()] || (owner && name ? `https://${owner.toLowerCase()}.github.io/${name}/` : '');
   return [
     `**Money Timeline ${version}**, released ${dayFirst(entry[1])}.`,
     '',

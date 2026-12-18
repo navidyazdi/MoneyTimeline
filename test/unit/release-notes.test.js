@@ -31,6 +31,7 @@ test('release notes: the version, the date day first, the changes and the downlo
   assert.match(n, /`money-timeline\.apk`: the Android app/);
   assert.match(n, /iPhone: open https:\/\/someone\.github\.io\/repo\/ in Safari, tap Share, then Add to Home Screen\./);
   assert.doesNotMatch(releaseNotes(fake, '1.2.3'), /iPhone/, 'no address without the repository');
+  assert.match(releaseNotes(fake, '1.2.3', 'navidyazdi/MoneyTimeline'), /iPhone: open https:\/\/money\.navidyazdi\.com\/ in Safari/, 'our own address, not github.io');
   assert.throws(() => releaseNotes(fake, '9.9.9'), /no CHANGELOG entry for 9\.9\.9/);
   assert.throws(() => releaseNotes('nothing here', '1.2.3'), /No CHANGELOG list/);
 });

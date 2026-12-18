@@ -134,7 +134,8 @@ jobs:
           path: money-timeline.apk
           retention-days: 7
 
-  # The phone web app (dist/pwa) on GitHub Pages, for iPhones and any browser: https://<owner>.github.io/<repo>/
+  # The phone web app (dist/pwa) on GitHub Pages, for iPhones and any browser: https://money.navidyazdi.com/ (the custom
+  # domain is set in Settings, Pages; without one it is https://<owner>.github.io/<repo>/)
   # Only the app's code is there; every plan stays on its own phone. Needs Settings, Pages, Source: GitHub Actions
   # once (docs/phone-app.md); until then this job says so and skips. The repository variable GOOGLE_WEB_CLIENT_ID
   # (not a secret: it is in the page) turns on Google Drive backup in the web app (docs/google-drive-backup.md).

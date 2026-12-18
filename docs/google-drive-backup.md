@@ -72,8 +72,8 @@ Menu, **Google Auth Platform** (in older consoles: APIs & Services, **OAuth cons
 
 Then:
 
-- **Branding:** optionally the app's home page (`https://navidyazdi.github.io/MoneyTimeline/`) and the privacy policy
-  link (`https://navidyazdi.github.io/MoneyTimeline/privacy.html`, see [the phone app](phone-app.md#privacy-and-publishing-on-google-play)).
+- **Branding:** optionally the app's home page (`https://money.navidyazdi.com/`) and the privacy policy
+  link (`https://money.navidyazdi.com/privacy.html`, see [the phone app](phone-app.md#privacy-and-publishing-on-google-play)).
   Leave the logo empty unless you want it: a logo makes Google check the branding first.
 - **Data access**, **Add or remove scopes:** type `drive.appdata` in the filter and tick
   **`.../auth/drive.appdata`** ("See, create, and delete its own configuration data in your Google Drive").
@@ -166,9 +166,8 @@ there and back works in an iPhone Home Screen app, where pop-up windows don't. T
 
 1. **Google Auth Platform**, **Clients**, **Create client**, in the **same project** as the Android client.
 2. Application type: **Web application**. Name: `Money Timeline web`.
-3. **Authorized JavaScript origins:** `https://navidyazdi.github.io`
-4. **Authorized redirect URIs:** `https://navidyazdi.github.io/MoneyTimeline/` (with the slash at the end). Add
-   `https://navidyazdi.github.io/moneytimeline/` too, for someone who typed the address in small letters.
+3. **Authorized JavaScript origins:** `https://money.navidyazdi.com`
+4. **Authorized redirect URIs:** `https://money.navidyazdi.com/` (with the slash at the end).
 5. **Create**, and copy the **Client ID** (`….apps.googleusercontent.com`). There is no secret to keep.
 6. Put the client ID in `.github/workflows/release.yml` (the `pages` job, `GOOGLE_WEB_CLIENT_ID`), or set a repository
    variable with that name (Settings, Secrets and variables, Actions, Variables), which takes its place. It is not a
@@ -178,9 +177,8 @@ there and back works in an iPhone Home Screen app, where pop-up windows don't. T
 
 Without the variable the web app has no Google Drive card, and Overview reminds people to save a backup file instead.
 
-On another host, use its address in steps 3 and 4. If Google won't accept `github.io` for a published app (it may
-ask you to verify the domain in Search Console), put the web app on a subdomain of your own, such as
-`app.navidyazdi.com` (GitHub Pages, **Custom domain**), and use that.
+On another address, use that one in steps 3 and 4 (the web app on GitHub Pages without a custom domain is
+`https://<owner>.github.io/<repo>/`: the repository's name exactly as it is spelled, capitals included).
 
 ## What users see
 

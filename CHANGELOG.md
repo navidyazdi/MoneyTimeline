@@ -8,7 +8,7 @@ Google Drive backup is now switched on in the iPhone web app: in Settings, sign 
 
 ## 0.42.0 (18 Dec 2026)
 
-Money Timeline now works on an iPhone without the App Store: open navidyazdi.github.io/MoneyTimeline in Safari, tap Share, then Add to Home Screen, and it opens like an app, also without a connection. The page shows those two taps in a banner, and where the browser offers to install (Chrome on Android) it is one Install button. Google Drive backup now works in the web app too, with the same backup as the Android app, so a plan moves between an iPhone and an Android phone; when Google’s sign-in has run out and a backup is due, Overview asks for one tap. Without Google, Overview reminds you after a week to save a backup, which on an iPhone goes to iCloud Drive through Save to Files. Also fixed: a few Dutch and Persian texts with an apostrophe stayed English, and the full-screen tip slid in sideways.
+Money Timeline now works on an iPhone without the App Store: open money.navidyazdi.com in Safari, tap Share, then Add to Home Screen, and it opens like an app, also without a connection. The page shows those two taps in a banner, and where the browser offers to install (Chrome on Android) it is one Install button. Google Drive backup now works in the web app too, with the same backup as the Android app, so a plan moves between an iPhone and an Android phone; when Google’s sign-in has run out and a backup is due, Overview asks for one tap. Without Google, Overview reminds you after a week to save a backup, which on an iPhone goes to iCloud Drive through Save to Files. Also fixed: a few Dutch and Persian texts with an apostrophe stayed English, and the full-screen tip slid in sideways.
 
 ## 0.41.0 (18 Dec 2026)
 

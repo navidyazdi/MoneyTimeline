@@ -56,7 +56,7 @@ Or open `mobile/android` in Android Studio and press Run. The version comes from
 
 ## iPhone: the web app (no App Store, no Apple developer account)
 
-**Address:** <https://navidyazdi.github.io/MoneyTimeline/>
+**Address:** <https://money.navidyazdi.com/>
 
 On an iPhone or iPad: open that address in **Safari**, tap **Share** (the square with the arrow), then **Add to Home
 Screen**. It gets its own icon, opens full screen like an app, works without a connection (`sw.js` keeps the page) and
@@ -78,6 +78,12 @@ Every push to `main` builds `dist/pwa` and puts it on GitHub Pages (the `pages` 
 
 Until that setting is made, the job skips itself and says so in the run's summary.
 
+**The address `money.navidyazdi.com`:** where the DNS of `navidyazdi.com` is managed, a **CNAME** record from `money` to
+`navidyazdi.github.io`. Then Settings, Pages, **Custom domain**: `money.navidyazdi.com`, **Save**, and once GitHub has
+checked it, tick **Enforce HTTPS**. The old address (`navidyazdi.github.io/MoneyTimeline/`) then sends people there.
+A phone keeps a web app's plan per address: a plan in an app added from the old address stays there, so move it with
+a backup (Download a backup there, Restore it in the new one).
+
 Google Drive backup on the web uses the web client ID in the `pages` job (`GOOGLE_WEB_CLIENT_ID`; a repository variable
 with that name overrides it): see [Google Drive backup](google-drive-backup.md#the-web-client-iphone-web-app). Without
 one the web app works, with file backups only.
@@ -97,7 +103,7 @@ a web app added to the Home Screen. Still: keep a backup (Google Drive, or iClou
 ## Privacy, and publishing on Google Play
 
 The privacy policy is `src/pwa/privacy.html`; the build copies it to `dist/pwa/privacy.html`, so its address is
-<https://navidyazdi.github.io/MoneyTimeline/privacy.html>. Use that address for the Play listing.
+<https://money.navidyazdi.com/privacy.html>. Use that address for the Play listing.
 About in the app has the same points in short (the Privacy card) and the "not financial advice" line.
 
 What the app does, for the Play Console's forms:

@@ -133,3 +133,54 @@ jobs:
           name: money-timeline-apk
           path: money-timeline.apk
           retention-days: 7
+
+  # The phone web app (dist/pwa) on GitHub Pages, for iPhones and any browser: https://<owner>.github.io/<repo>/
+  # Only the app's code is there; every plan stays on its own phone. Needs Settings, Pages, Source: GitHub Actions
+  # once (docs/phone-app.md); until then this job says so and skips. The repository variable GOOGLE_WEB_CLIENT_ID
+  # (not a secret: it is in the page) turns on Google Drive backup in the web app (docs/google-drive-backup.md).
+  pages:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Is GitHub Pages switched on?
+        id: on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = "workflow" ]; then
+            echo "on=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "GitHub Pages is off, or not set to GitHub Actions: the web app wasn't published. Settings, Pages, Source: GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.on.outputs.on == '1'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.on.outputs.on == '1'
+        with:
+          node-version: 24
+      - name: Build the web app
+        if: steps.on.outputs.on == '1'
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: node scripts/build.mjs
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        if: steps.on.outputs.on == '1'
+        with:
+          path: dist/pwa
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        if: steps.on.outputs.on == '1'
+        id: deploy
+      - name: Where it is
+        if: steps.on.outputs.on == '1'
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          echo "Web app: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"

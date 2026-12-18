@@ -37,6 +37,19 @@ test('i18n: texts put together from parts are translated part by part; English o
   I.use('en');
 });
 
+test('i18n: a key with a straight apostrophe matches the page’s curly one, and the other way round', () => {
+  // the welcome screen says “what’s in your current account…”; the dictionaries had “what's” and it stayed English
+  I.add('nl', nl);
+  I.use('nl');
+  assert.equal(I.t('what’s in your current account and savings today.'), nl["what's in your current account and savings today."]);
+  assert.equal(I.t("what's in your current account and savings today."), nl["what's in your current account and savings today."]);
+  I.add('xx', { 'Sam’s plan': 'Het plan van Sam', 'Only what’s left from day {}': 'Alleen wat over is vanaf dag {}' });
+  I.use('xx');
+  assert.equal(I.t("Sam's plan"), 'Het plan van Sam');
+  assert.equal(I.t("Only what's left from day 4"), 'Alleen wat over is vanaf dag 4');
+  I.use('en');
+});
+
 test('lang-nl: every translation keeps the values of its English text', () => {
   const bad = Object.entries(nl).filter(([k, v]) => (k.match(/\{\}/g) || []).length !== holes(v));
   assert.deepEqual(bad, []);

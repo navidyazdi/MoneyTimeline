@@ -141,7 +141,7 @@
   export function offerFile(filename, data, kindLabel) {
     // a host app can hand the file to the viewer its own way
     if (HOST && typeof HOST.download === 'function') {
-      Promise.resolve(HOST.download(filename, data)).then(ok => { if (ok !== false) toast('Saved ' + filename + '.'); }, () => showExportText(kindLabel, data));
+      Promise.resolve(HOST.download(filename, data)).then(ok => { if (ok !== false) { toast('Saved ' + filename + '.'); if (kindLabel === 'backup') document.dispatchEvent(new CustomEvent('mt-backup-saved')); } }, () => showExportText(kindLabel, data));
       return;
     }
     try {

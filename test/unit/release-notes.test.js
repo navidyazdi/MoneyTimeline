@@ -28,6 +28,9 @@ test('release notes: the version, the date day first, the changes and the downlo
   assert.match(n, /Fixed the thing\. It’s better\./);
   assert.doesNotMatch(n, /Older/);
   assert.match(n, /https:\/\/github\.com\/someone\/repo\/releases\/latest\/download\/money-timeline\.html/);
+  assert.match(n, /`money-timeline\.apk`: the Android app/);
+  assert.match(n, /iPhone: open https:\/\/someone\.github\.io\/repo\/ in Safari, tap Share, then Add to Home Screen\./);
+  assert.doesNotMatch(releaseNotes(fake, '1.2.3'), /iPhone/, 'no address without the repository');
   assert.throws(() => releaseNotes(fake, '9.9.9'), /no CHANGELOG entry for 9\.9\.9/);
   assert.throws(() => releaseNotes('nothing here', '1.2.3'), /No CHANGELOG list/);
 });

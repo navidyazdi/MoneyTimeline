@@ -2,6 +2,10 @@
 
 Every version of Money Timeline, newest first. The app shows the latest 5 under About, What’s new.
 
+## 0.42.0 (18 Dec 2026)
+
+Money Timeline now works on an iPhone without the App Store: open navidyazdi.github.io/MoneyTimeline in Safari, tap Share, then Add to Home Screen, and it opens like an app, also without a connection. The page shows those two taps in a banner, and where the browser offers to install (Chrome on Android) it is one Install button. Google Drive backup now works in the web app too, with the same backup as the Android app, so a plan moves between an iPhone and an Android phone; when Google’s sign-in has run out and a backup is due, Overview asks for one tap. Without Google, Overview reminds you after a week to save a backup, which on an iPhone goes to iCloud Drive through Save to Files. Also fixed: a few Dutch and Persian texts with an apostrophe stayed English, and the full-screen tip slid in sideways.
+
 ## 0.41.0 (18 Dec 2026)
 
 A savings goal can now follow the real balance of the account it’s kept in: tick Follow the real balance in the goal window, and its progress is what is really in that account, moved on by the account’s bank transactions. Goals in one account share it, the soonest deadline first, and Overview says how far ahead of or behind the plan each one is. Your spending is now also split into fixed costs, flexible spending and non-monthly bills: the Budgets card shows each part for the month and how much flexible money is left, with about how much a day that is, and Cash flow can group by them too. Each category gets a suggested type, which you can change under Income & costs, Categories. Also fixed: goal names that were translated as if they were words, and a few Persian and Dutch texts.

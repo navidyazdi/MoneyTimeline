@@ -75,7 +75,10 @@ console.log(art ? `built dist/artifact.html (${art.length.toLocaleString('en-US'
 {
   const dir = join(root, 'dist/pwa');
   mkdirSync(dir, { recursive: true });
-  const phoneHost = read(join(root, 'src/hosts/phone-host.js'));
+  // Google Drive backup on the web needs the web client's id (public: it is in the page anyway); without one it is left out
+  const gid = String(process.env.GOOGLE_WEB_CLIENT_ID || '').trim();
+  if (gid && !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(gid)) throw new Error('GOOGLE_WEB_CLIENT_ID is not a Google client id');
+  const phoneHost = read(join(root, 'src/hosts/phone-host.js')).replace('__GOOGLE_WEB_CLIENT_ID__', gid);
   const head = [
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
     '<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">',

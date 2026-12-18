@@ -2569,6 +2569,23 @@
       types, flex, unsorted: cents(unsorted), total: { planned: sum('planned'), spent: sum('spent') }, empty: types.every(t => t.planned < 0.5 && Math.abs(t.spent) < 0.5) && Math.abs(unsorted) < 0.5 };
   }
 
+  /* ---------- the backup reminder in the phone app (0.42) ----------
+     The plan lives only on the phone. What Overview reminds you of: 'again' (Google Drive backup lost its access: sign
+     in again), 'drive' (a Google Drive backup is due and waits for a tap: in the web app Google's sign-in lasts an hour),
+     'file' (no Google Drive backup, and the last backup you saved is more than a week old, or the plan is a week old and
+     was never saved), or ''. o: { hasPlan, drive: { signedIn, due, again }, savedAt, since (when the plan began on this
+     phone), laterUntil (Later was tapped: not before), now } with ISO dates and now in ms. */
+  const REMIND_DAYS = 7;
+  function backupReminder(o) {
+    o = o || {};
+    const now = o.now == null ? Date.now() : o.now, t = iso => (iso && Date.parse(iso)) || 0;
+    if (!o.hasPlan || now < t(o.laterUntil)) return '';
+    const d = o.drive || {};
+    if (d.signedIn) return d.again ? 'again' : d.due ? 'drive' : '';
+    const last = Math.max(t(o.savedAt), t(o.since));
+    return last && now - last >= REMIND_DAYS * 864e5 ? 'file' : '';
+  }
+
   /* ---------- new versions (GitHub releases) ---------- */
   // "0.16.1" or "v0.16.1" -> [0, 16, 1]; null when it isn't a version
   const versionParts = v => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? [+m[1], +m[2], +m[3]] : null; };
@@ -2702,7 +2719,7 @@
   }
 
   return {
-    isDemoId, stripDemo, explain, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, SPEND_TYPES, itemSpendType, spendTypeGuesses, spendTypeOf, spendTyper, spendSplit, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
+    isDemoId, stripDemo, explain, backupReminder, verdict, moneyRhythm, dailyTotals, lowestDay, cushionWords, recurringPayments, priceChanges, payeeKey, bankTotals, reviewPlan, monthReview, reviewMonth, reviewRange, txnSpend, budgetStatus, SPEND_TYPES, itemSpendType, spendTypeGuesses, spendTypeOf, spendTyper, spendSplit, billsFor, whatIfItems, lowAhead, versionNewer, releaseFrom, demoQuestions, composeDemo, demoTitle, normNotes, normBanners, normBookmarks, MAX_BOOKMARKS, bannersFor, BANNER_TONES,
     flattenPlan, unflattenPlan, diffPlans, applyChanges, planAt, describeChanges, addEvent, canUndoAlone, undoOne,
     RULE_FIELDS, txnText, ruleMatches, categorize, describeRule, MAX_TAGS, normTag, normTags, normSplits, normTxn, needsReview, txnParts, splitProblem, tagsUsed, tagTotals, ruleTags, merchants, ruleForPayee, reviewChoices,
     parseCsv, DATE_FORMATS, toIso, parseTypedDate, csvAmount, BANKS, prepareBankRows, guessMapping, txnId, csvRowsToTxns,

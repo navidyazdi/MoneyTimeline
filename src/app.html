@@ -93,6 +93,7 @@
     <div class="view" id="overviewBody" hidden>
       <div class="verdict" id="verdict" role="status"></div>
       <article class="card rv-card" id="reviewCard" hidden></article>
+      <article class="card bkr-card" id="bkRemindCard" hidden></article>
       <div class="card viewbar" id="viewBar">
         <div class="vb-group">
           <div class="vb-block">
@@ -484,7 +485,7 @@
     </article>
 
     <article class="card" id="installCard" data-search="install app window home screen desktop" hidden>
-      <div class="card-head"><div><h2>Install as an app</h2><p class="sub">Open Money Timeline in its own window, like any other app, and start it from your Start menu or home screen. Your plan stays where it is.</p></div><button class="btn small" type="button" id="installBtn">Install as an app</button></div>
+      <div class="card-head"><div><h2>Install as an app</h2><p class="sub">Open Money Timeline in its own window, like any other app, and start it from your Start menu or home screen. Your plan stays where it is.</p><p class="sub" id="installIos" hidden>On an iPhone or iPad: tap Share in Safari’s toolbar, then Add to Home Screen. Do it before you start: the app on your Home Screen keeps its own copy of your plan. To move a plan you started here, download a backup and restore it there.</p></div><button class="btn small" type="button" id="installBtn">Install as an app</button></div>
     </article>
 
     <article class="card" id="addMenuCard" data-search="add menu plus customize items goal asset">
@@ -683,7 +684,8 @@
 
 <div class="tip" id="tip" hidden></div>
 <div class="help-pop" id="helpPop" role="dialog" aria-modal="false" aria-labelledby="helpTitle" hidden><h3 id="helpTitle"></h3><p id="helpBody"></p></div>
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="install-bar" id="installBar" role="region" aria-label="Install the app" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="i18n.js"></script>
 <script src="lang-nl.js"></script>
@@ -744,6 +746,7 @@
 <script src="app/vault-ui.js"></script>
 <script src="app/cloud-ui.js"></script>
 <script src="app/gdrive-ui.js"></script>
+<script src="app/phone-backup.js"></script>
 <script src="app/addmenu.js"></script>
 <script src="app/hide.js"></script>
 <script src="app/shell.js"></script>

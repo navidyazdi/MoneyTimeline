@@ -28,6 +28,7 @@
   import { renderBudgets } from './budgets.js';
   import { applyDashboard, dashCollapse, prefs } from './prefs.js';
   import { lockConf } from './vault-ui.js';
+  import { renderBackupReminder } from './phone-backup.js';
   /* ---------- render ---------- */
   export function render() {
     updateSync();
@@ -57,6 +58,7 @@
     renderNoteCount();
     renderBannerCard();
     renderReview(empty ? null : c);   // the month that ended, in review (review.js)
+    renderBackupReminder();   // the phone app: keep a copy of your plan (phone-backup.js)
     if (!empty) {
       renderVerdict(c);
       renderWhatIf(c);

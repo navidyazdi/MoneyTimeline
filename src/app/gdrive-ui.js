@@ -1,6 +1,6 @@
   import { $, html, onAction, raw } from './core.js';
   import { state } from './state.js';
-  import { FS, VAULT, planPayload } from './storage.js';
+  import { FS, VAULT, flushSave, planPayload } from './storage.js';
   import { getRecord } from './files.js';
   import { whenText } from './editor.js';
   import { ask, restoreData, toast } from './actions.js';
@@ -18,17 +18,26 @@
   // What is kept on the phone (localStorage): the account's email, how often, and the last backup. No token is stored.
   const GD_KEY = 'money-timeline-gdrive';
   const GD_LATEST = 'money-timeline-plan.json';
+  // the Android app's sign-in (GoogleDrivePlugin), or in the web app Google's sign-in for web pages (phone-host.js:
+  // the page goes to Google and comes back, so a sign-in, a backup or a restore goes on after the page opens again)
   const gdPlugin = () => {
     const C = window.Capacitor;
-    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform() || !C.Plugins) return null;
+    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform() || !C.Plugins) {
+      const H = window.MoneyTimelineHost;
+      return (H && H.google) || null;
+    }
     if (typeof C.isPluginAvailable === 'function' && !C.isPluginAvailable('GoogleDrive')) return null;
     return C.Plugins.GoogleDrive || null;
   };
   export const DRIVE = !!(window.MTCloud && window.MTCloud.appdata && gdPlugin());
+  const WEB = DRIVE && !!gdPlugin().web;
+  // web: go to Google to confirm it's you, and do `then` once back (the plan is saved first)
+  const gdGoToGoogle = then => gdPlugin().authorize({ interactive: true, then, email: gdConf.email || '', beforeLeave: flushSave });
   const GD_FREQS = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['off', 'Only when I tap “Back up now”']];
   const gdConf = (() => { try { const v = JSON.parse(localStorage.getItem(GD_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } })() || {};
   if (!window.MTCloud || !window.MTCloud.FREQS.includes(gdConf.freq)) gdConf.freq = 'daily';
-  const GD = { cfg: { ids: {} }, listed: false, token: '', tokenAt: 0, running: false, busy: '', ready: false };
+  // due: in the web app, a backup is due but Google's sign-in of this session ran out (a tap goes on with it)
+  const GD = { cfg: { ids: {} }, listed: false, token: '', tokenAt: 0, running: false, busy: '', ready: false, due: false };
   const gdSave = () => { try { localStorage.setItem(GD_KEY, JSON.stringify(gdConf)); } catch (e) { /* storage unavailable */ } };
 
   // the token for Drive: the phone's, asked again after 50 minutes or when Drive refused it
@@ -52,6 +61,8 @@
     if (code === 'NEEDS_SIGN_IN' || code === 'signin') return 'Money Timeline no longer has access to your Google Drive. Sign in again.';
     if (code === 'NO_ACCESS') return 'Google Drive access wasn’t allowed. Sign in again and tick the box for Google Drive.';
     if (code === 'CANCELED') return 'Sign-in was cancelled.';
+    if (code === 'TAP') return 'Google asks you to confirm it’s you. Tap Back up now.';
+    if (code === 'FAILED' && WEB) return 'Google sign-in didn’t work. Try again.';
     if (code === 'NOT_CONFIGURED') return 'Google doesn’t recognise this copy of the app, so it can’t sign in. Use Download a backup for now.';
     return (e && e.message) || 'Something went wrong.';
   }
@@ -65,19 +76,23 @@
     if (!P || GD.busy) return false;
     GD.busy = 'signin'; renderDriveCard();
     try {
-      const r = await P.authorize({ interactive: true });
+      const r = await P.authorize({ interactive: true, then: GD.then || 'signin', email: gdConf.email || '', beforeLeave: flushSave });   // web: the page goes to Google here
       GD.token = r.accessToken; GD.tokenAt = Date.now();
-      const who = await MC.appdata.account(gdCtx());
-      const same = !!gdConf.email && who.email === gdConf.email;
-      if (!same) { gdConf.wrote = null; gdConf.lastAt = ''; gdConf.lastSize = 0; gdConf.lastFiles = 0; gdConf.lastFilesSize = 0; }   // another account: its own backups
-      gdConf.email = who.email; gdConf.name = who.name; gdConf.again = false; gdConf.lastError = ''; gdConf.lastTry = '';
-      GD.cfg = { ids: {} }; GD.listed = false;
-      gdSave();
-      return same ? 'again' : 'new';
+      return await gdSignedIn();
     } catch (e) {
       if (e && e.code !== 'CANCELED') toast(gdExplain(e));
       return false;
     } finally { GD.busy = ''; renderDriveCard(); }
+  }
+  // signed in: which account it is; 'new' or 'again' as gdSignIn
+  async function gdSignedIn() {
+    const who = await MC.appdata.account(gdCtx());
+    const same = !!gdConf.email && who.email === gdConf.email;
+    if (!same) { gdConf.wrote = null; gdConf.lastAt = ''; gdConf.lastSize = 0; gdConf.lastFiles = 0; gdConf.lastFilesSize = 0; }   // another account: its own backups
+    gdConf.email = who.email; gdConf.name = who.name; gdConf.again = false; gdConf.lastError = ''; gdConf.lastTry = '';
+    GD.cfg = { ids: {} }; GD.listed = false;
+    gdSave();
+    return same ? 'again' : 'new';
   }
   // the copies there are, newest first (and their ids for the next upload)
   async function gdList() {
@@ -89,6 +104,8 @@
   // Back up now (manual) or an automatic backup
   async function gdBackup(manual) {
     if (!DRIVE || !gdConf.email || GD.running) return false;
+    // web: Google's sign-in lasts an hour; Back up now goes to Google to confirm and backs up once back
+    if (manual && WEB) { try { await gdToken(); } catch (e) { if (e && e.code === 'TAP') { await gdGoToGoogle('backup'); return false; } } }
     if (manual && gdPlanCount() === 0 && !(await ask({ title: 'Back up an empty plan?', body: raw('<p>Your plan is empty. Backing it up replaces the latest copy in Google Drive with an empty plan; the day’s and the month’s copies stay.</p>'), ok: 'Back up anyway' }))) return false;
     GD.running = true; renderDriveCard();
     const now = new Date();
@@ -100,11 +117,14 @@
       let size = 0;
       for (const n of w.names) size = (await MC.appdata.put(GD.cfg, n, text, gdCtx())).size;
       Object.assign(gdConf, { lastAt: now.toISOString(), lastSize: size, lastFiles: rc.count, lastFilesSize: rc.size, wrote: w.wrote, lastError: '', lastTry: '', again: false, lastCount: gdPlanCount() });
+      GD.due = false;
       return true;
     } catch (e) {
+      // web, automatic: the sign-in of this session ran out. Not an error: the backup waits for a tap (Overview says so)
+      if (e && e.code === 'TAP') { GD.due = true; driveChanged(); return false; }
       Object.assign(gdConf, { lastError: gdExplain(e), lastTry: now.toISOString(), again: GD_AGAIN.includes(e && e.code) });
       return false;
-    } finally { GD.running = false; gdSave(); renderDriveCard(); }
+    } finally { GD.running = false; gdSave(); driveChanged(); }
   }
   // the receipts your plan refers to (main plan and scenarios) that Drive doesn't have yet, or has with another
   // encryption; returns how many receipts and how many bytes the backup holds for this plan
@@ -151,9 +171,28 @@
   export function driveReady() {
     if (!DRIVE) return;
     GD.ready = true;
-    driveAuto();
+    const back = WEB ? gdPlugin().cameBack() : null;
+    if (back) cameBack(back);
+    else driveAuto();
     renderDriveCard();
   }
+  // web: back from Google, go on with what you tapped (sign in, back up, restore)
+  async function cameBack(back) {
+    if (back.error) { if (back.error !== 'CANCELED') toast(gdExplain({ code: back.error })); else toast('Sign-in was cancelled.'); return; }
+    let r = null;
+    try { GD.busy = 'signin'; renderDriveCard(); r = await gdSignedIn(); } catch (e) { toast(gdExplain(e)); return; } finally { GD.busy = ''; renderDriveCard(); }
+    if (back.then === 'restore') { await gdRestore(); return; }
+    if (back.then === 'backup') { const ok = await gdBackup(true); toast(ok ? 'Backed up to Google Drive.' : gdConf.lastError ? 'Backup failed: ' + gdConf.lastError : 'Not backed up.'); return; }
+    toast(`Signed in as ${gdConf.email}`);
+    if (r === 'new') await gdAfterSignIn(); else driveAuto();
+  }
+  // for the backup reminder on Overview (phone-backup.js): signed in, and a backup that waits for a tap
+  export const driveState = () => ({ on: DRIVE, web: WEB, signedIn: !!gdConf.email, due: GD.due || (!!gdConf.email && !!gdConf.again), again: !!gdConf.again, lastAt: gdConf.lastAt || '' });
+  export const driveBackupNow = async () => { const ok = await gdBackup(true); if (ok) toast('Backed up to Google Drive.'); else if (gdConf.lastError) toast('Backup failed: ' + gdConf.lastError); return ok; };
+  export const driveSignIn = () => gdSignInAndGo();
+  async function gdSignInAndGo() { const r = await gdSignIn(); if (r) { toast(`Signed in as ${gdConf.email}`); if (r === 'new') await gdAfterSignIn(); else driveAuto(); } }
+  // tell the Overview reminder that something changed
+  const driveChanged = () => { renderDriveCard(); document.dispatchEvent(new CustomEvent('mt-backup-changed')); };
   document.addEventListener('visibilitychange', () => driveAuto());
   if (DRIVE) {
     // the app itself says when it goes to the background or comes back (more reliable than the page in a WebView)
@@ -164,6 +203,7 @@
   async function gdRestore() {
     if (!DRIVE || GD.busy) return;
     if ((!gdConf.email || gdConf.again) && !(await gdSignIn())) return;
+    if (WEB) { try { await gdToken(); } catch (e) { if (e && e.code === 'TAP') { await gdGoToGoogle('restore'); return; } toast(gdExplain(e)); return; } }
     GD.busy = 'restore'; renderDriveCard();
     let files;
     try { files = await gdList(); } catch (e) { GD.busy = ''; renderDriveCard(); toast(gdExplain(e)); return; }
@@ -231,7 +271,7 @@
     body.innerHTML = !signedIn ? html`
       <div class="gd-intro"><span class="bk-ico gd-ico" style="--c:var(--s3)">${GD_ICON}</span><p>Sign in with your Google account to back up your plan to your Google Drive. If you lose your phone or reinstall the app, you get your plan back from there.</p></div>
       <div class="ag-actions"><button type="button" class="btn primary" data-action="gd-signin"${busy ? ' disabled' : ''}>${GD.busy === 'signin' ? 'Signing in…' : 'Sign in with Google'}</button><button type="button" class="btn" data-action="gd-restore"${busy ? ' disabled' : ''}>Restore from Google Drive</button></div>
-      <p class="lock-note">Your plan goes to a hidden folder in your own Google Drive that only Money Timeline can open. It never goes through us.</p>`
+      <p class="lock-note">Your plan goes to a hidden folder in your own Google Drive that only Money Timeline can open. It never goes through us.${WEB ? html` <span>The Android app uses the same backup, so you can move your plan between an iPhone and an Android phone.</span>` : ''}</p>`
       : html`
       <dl class="gd-facts">
         <div><dt>Last backup</dt><dd id="gdLast">${last}</dd></div>
@@ -239,7 +279,7 @@
       </dl>
       ${status ? html`<p class="gd-status">${status}</p>` : ''}
       <div class="ag-actions">${gdConf.again ? html`<button type="button" class="btn primary" data-action="gd-signin"${busy ? ' disabled' : ''}>Sign in again</button>` : ''}<button type="button" class="btn${gdConf.again ? '' : ' primary'}" data-action="gd-backup"${busy ? ' disabled' : ''}>${GD.running ? 'Backing up…' : 'Back up now'}</button><button type="button" class="btn" data-action="gd-restore"${busy ? ' disabled' : ''}>Restore</button></div>
-      <div class="prefs set-grid"><label class="field" for="gd-freq"><span>Back up to Google Drive</span><select id="gd-freq">${GD_FREQS.map(([v, l]) => html`<option value="${v}"${gdConf.freq === v ? ' selected' : ''}>${l}</option>`)}</select><small>Automatic backups happen when you open or leave the app and the last one is older than this. The app can’t back up while it is closed.</small></label></div>
+      <div class="prefs set-grid"><label class="field" for="gd-freq"><span>Back up to Google Drive</span><select id="gd-freq">${GD_FREQS.map(([v, l]) => html`<option value="${v}"${gdConf.freq === v ? ' selected' : ''}>${l}</option>`)}</select><small>${WEB ? 'Automatic backups happen when you open or leave the app and the last one is older than this. On the web, Google asks you to confirm it’s you about once an hour: when a backup is due after that, Overview asks you to tap.' : 'Automatic backups happen when you open or leave the app and the last one is older than this. The app can’t back up while it is closed.'}</small></label></div>
       ${!VAULT.on ? html`<div class="bk-note"><p><b>Your backups aren’t encrypted.</b> Turn on encryption, so nobody who gets into your Google account can read your numbers.</p><button type="button" class="btn small" data-action="go-encrypt">Encrypt my plan</button></div>` : html`<div class="bk-note ok"><p>${LOCK_ICON} Backups are encrypted with your password, like your plan.</p></div>`}
       <p class="lock-note">Google Drive keeps your latest plan, plus one copy per weekday and one per month, and your receipts, in a hidden folder that only Money Timeline can open. It counts toward your Google storage.</p>
       <div class="ag-actions"><button type="button" class="btn ghost" data-action="gd-signout"${busy ? ' disabled' : ''}>Sign out</button></div>`;
@@ -251,7 +291,7 @@
     if (r === 'new') await gdAfterSignIn(); else driveAuto();
   });
   onAction('gd-backup', async () => { const ok = await gdBackup(true); toast(ok ? 'Backed up to Google Drive.' : gdConf.lastError ? 'Backup failed: ' + gdConf.lastError : 'Not backed up.'); });
-  onAction('gd-restore', () => { gdRestore(); });
+  onAction('gd-restore', () => { GD.then = 'restore'; gdRestore().finally(() => { GD.then = ''; }); });
   onAction('gd-signout', () => { gdSignOut(); });
   document.addEventListener('change', ev => {
     const t = ev.target;

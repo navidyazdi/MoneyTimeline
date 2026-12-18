@@ -55,7 +55,7 @@ nobody can read it, not even us.
 | ![HTML](https://img.shields.io/badge/-HTML_file-E34F26?logo=html5&logoColor=white) | One file that runs in any browser. Nothing to install: download it, open it, start planning. | [money-timeline.html](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.html) |
 | ![Android](https://img.shields.io/badge/-Android-3DDC84?logo=android&logoColor=white) | Open the APK on your phone and allow installing it when Android asks. | [money-timeline.apk](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline.apk) |
 | ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) | Your own little server at home, with a saved history of every change. | [Run it with Docker](#run-it-with-docker) |
-| ![iPhone](https://img.shields.io/badge/-iPhone-000000?logo=apple&logoColor=white) | Coming soon. | |
+| ![iPhone](https://img.shields.io/badge/-iPhone-000000?logo=apple&logoColor=white) | Open the address in Safari, tap Share, then **Add to Home Screen**. It opens like an app, also offline, with Google Drive or iCloud backup. | [navidyazdi.github.io/MoneyTimeline](https://navidyazdi.github.io/MoneyTimeline/) |
 
 Just curious? Try the [demo](https://github.com/navidyazdi/MoneyTimeline/releases/latest/download/money-timeline-demo.html)
 with a made-up family's plan.

@@ -35,15 +35,18 @@
   function add(code, dict) {
     const L = LANGS[code] || (LANGS[code] = { exact: new Map(), pats: [], vals: new Set() });
     Object.keys(dict || {}).forEach(k => {
-      const key = norm(k), val = dict[k];
-      if (!key || typeof val !== 'string') return;
+      const val = dict[k];
+      if (!norm(k) || typeof val !== 'string') return;
       L.vals.add(norm(val));
-      if (key.includes('{}')) {
-        const p = compile(key, val);
-        if (!p) return;
-        L.pats = L.pats.filter(q => q.key !== key);
-        L.pats.push(p);
-      } else L.exact.set(key, val);
+      // a key written with ' also matches the page's ’ (what’s), and the other way round
+      new Set([norm(k), norm(k).replace(/'/g, '\u2019'), norm(k).replace(/\u2019/g, "'")]).forEach(key => {
+        if (key.includes('{}')) {
+          const p = compile(key, val);
+          if (!p) return;
+          L.pats = L.pats.filter(q => q.key !== key);
+          L.pats.push(p);
+        } else L.exact.set(key, val);
+      });
     });
     L.pats.sort((a, b) => b.len - a.len);
     if (code === lang) cur = L;

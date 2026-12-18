@@ -1346,7 +1346,9 @@ html.locked .app, html.locked .toast, html.locked .tip, html.locked .help-pop, h
 .unlock-hello span { color: var(--ink-2); font-size: 14px; }
 @keyframes welcome { 0% { opacity: 0; transform: translate(-50%, -40%) scale(.96); } 15%, 75% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -56%); } }
 /* the full-screen tip on small screens */
-.fs-tip { position: fixed; right: 16px; bottom: 16px; z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(460px, calc(100vw - 32px)); padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--sh-pop); font-size: 13px; animation: toast-in .25s var(--ease); }
+.fs-tip { position: fixed; right: 16px; bottom: 16px; z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(460px, calc(100vw - 32px)); padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--sh-pop); font-size: 13px; animation: rise-in .25s var(--ease); }
+/* a panel at the bottom comes up a little (the toast has its own: it is centred with translateX) */
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* switching tabs: the new view rises in softly */
 .view:not([hidden]) { animation: view-in .34s cubic-bezier(.2, .7, .2, 1); }
@@ -2418,3 +2420,20 @@ button.pu-thumb:focus-visible, button.rc-thumb:focus-visible { outline: 2px soli
   .bg-edit input { flex: 1 1 8rem; }
 }
 [dir="rtl"] :is(.field select, .ctl-select, .plan-pick select, .sortbar select, #actualsBody select, #ruleCat, #actMonth, #cmpSel) { background-position: left 10px center; }
+
+/* the web app in a browser: how to install it (0.42) */
+.install-bar { position: fixed; inset-inline: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 90; display: flex; align-items: center; gap: 12px; max-width: 520px; margin-inline: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--sh-pop); font-size: 13px; animation: rise-in .25s var(--ease); }
+.install-bar .ib-text { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.install-bar small { color: var(--muted); line-height: 1.4; }
+.install-bar .ib-steps { margin: 2px 0; padding-inline-start: 18px; display: grid; gap: 3px; }
+.install-bar .ib-steps li span { vertical-align: middle; }
+.install-bar .ib-share { vertical-align: middle; color: var(--accent); }
+.install-bar .ib-act { display: flex; flex-direction: column; gap: 6px; }
+/* phones: above the tab bar and the Add button, so both stay usable */
+@media (max-width: 720px) { .install-bar { inset-inline: 10px; bottom: calc(146px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .install-bar { animation: none; } }
+/* keep a copy of your plan (phone app, 0.42) */
+.bkr-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-inline-start: 4px solid var(--accent); }
+.bkr-card .bkr-main { flex: 1; min-width: 220px; }
+.bkr-card h2 { margin: 0 0 4px; font-size: 16px; }
+.bkr-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }

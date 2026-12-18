@@ -1,6 +1,6 @@
-# Google Drive backup in the Android app
+# Google Drive backup: the Android app and the iPhone web app
 
-The Android app can back up the plan to the user's own Google Drive, the way WhatsApp backs up chats:
+The Android app and the web app (on an iPhone: [the web app](phone-app.md#iphone-the-web-app-no-app-store-no-apple-developer-account)) can back up the plan to the user's own Google Drive, the way WhatsApp backs up chats:
 
 - **Settings, Google Drive backup:** Sign in with Google, Back up now, how often (Daily, Weekly, Monthly or
   Only when I tap "Back up now"), the last backup's time and size, Restore and Sign out.
@@ -13,9 +13,13 @@ The Android app can back up the plan to the user's own Google Drive, the way Wha
   Receipts are never deleted from Drive by the app, because an older day's or month's copy may still need them.
 - **A new phone or a fresh install:** the welcome screen offers "Restore from Google Drive".
 
-Nothing goes through a server of ours: the phone talks to Google directly. There is no client ID or secret in the code.
-Google recognises the app by its **package name** and the **SHA-1 fingerprint of the key it is signed with**, which you
-register once in your own Google Cloud project. Until you do, "Sign in with Google" shows *"Google doesn't recognise
+Nothing goes through a server of ours: the phone talks to Google directly. Both apps use the same Google Cloud project
+and so the same hidden folder: a backup made on Android restores on an iPhone and the other way round.
+
+The Android app has no client ID or secret in the code. Google recognises it by its **package name** and the **SHA-1
+fingerprint of the key it is signed with**, which you register once in your own Google Cloud project. The web app
+needs a **web client** in the same project ([below](#the-web-client-iphone-web-app)); its client ID is public by
+design (it is in the page) and there is no secret. Until you do, "Sign in with Google" shows *"Google doesn't recognise
 this copy of the app"*.
 
 This takes about 15 minutes. You need the Google account that should own the project (see the next part about which
@@ -68,8 +72,8 @@ Menu, **Google Auth Platform** (in older consoles: APIs & Services, **OAuth cons
 
 Then:
 
-- **Branding:** optionally the app's home page and the privacy policy link
-  (`https://<your-site>.pages.dev/privacy.html`, see [the phone app](phone-app.md#privacy-and-publishing-on-google-play)).
+- **Branding:** optionally the app's home page (`https://navidyazdi.github.io/MoneyTimeline/`) and the privacy policy
+  link (`https://navidyazdi.github.io/MoneyTimeline/privacy.html`, see [the phone app](phone-app.md#privacy-and-publishing-on-google-play)).
   Leave the logo empty unless you want it: a logo makes Google check the branding first.
 - **Data access**, **Add or remove scopes:** type `drive.appdata` in the filter and tick
   **`.../auth/drive.appdata`** ("See, create, and delete its own configuration data in your Google Drive").
@@ -153,6 +157,30 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -sto
 client for each computer you build on. A test build made without the signing secrets (for example from a fork) has
 a throwaway key and can't sign in; that is expected.
 
+## The web client (iPhone web app)
+
+The web app signs in the way Google's guide for client-side web apps describes: the page goes to Google, the user
+allows access, and Google sends the page back with an access token for `drive.appdata` that lasts an hour. Going
+there and back works in an iPhone Home Screen app, where pop-up windows don't. The token is kept only for that session
+(`sessionStorage`), never on the phone's disk.
+
+1. **Google Auth Platform**, **Clients**, **Create client**, in the **same project** as the Android client.
+2. Application type: **Web application**. Name: `Money Timeline web`.
+3. **Authorized JavaScript origins:** `https://navidyazdi.github.io`
+4. **Authorized redirect URIs:** `https://navidyazdi.github.io/MoneyTimeline/` (with the slash at the end). Add
+   `https://navidyazdi.github.io/moneytimeline/` too, for someone who typed the address in small letters.
+5. **Create**, and copy the **Client ID** (`….apps.googleusercontent.com`). There is no secret to keep.
+6. On GitHub: the repository's **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository
+   variable**: name `GOOGLE_WEB_CLIENT_ID`, value the client ID. (A variable, not a secret: it ends up in the page.)
+7. Push to `main` or re-run the latest workflow: the `pages` job builds the web app with it. `scripts/build.mjs`
+   reads `GOOGLE_WEB_CLIENT_ID` and refuses anything that isn't a Google client ID.
+
+Without the variable the web app has no Google Drive card, and Overview reminds people to save a backup file instead.
+
+On another host, use its address in steps 3 and 4. If Google won't accept `github.io` for a published app (it may
+ask you to verify the domain in Search Console), put the web app on a subdomain of your own, such as
+`app.navidyazdi.com` (GitHub Pages, **Custom domain**), and use that.
+
 ## What users see
 
 1. **Settings, Google Drive backup, Sign in with Google.** Android shows Google's account chooser (when there is more
@@ -171,6 +199,11 @@ a throwaway key and can't sign in; that is expected.
 It needs Google Play services on the phone (all phones with the Play Store have it). Without it the card says so,
 and **Download a backup** still works.
 
+**In the web app** the steps are the same, on Google's own page in Safari or Chrome. Google's access lasts about an
+hour: automatic backups happen while it lasts, and when a backup is due after that, Overview shows **Time for a
+backup** with **Back up now**. One tap goes to Google (the same account, usually no questions) and the backup is made
+when the page comes back. Restore and Sign in from the welcome screen go there and back the same way.
+
 ## When something doesn't work
 
 | The app says | What to check |
@@ -179,6 +212,8 @@ and **Download a backup** still works.
 | The Google Drive API isn't turned on for this app yet | Step 2, in the same project as the client. |
 | Access blocked (on Google's screen) | While in Testing: add the account as a test user, or publish the app. |
 | Money Timeline no longer has access to your Google Drive. Sign in again | Access was removed in the Google account, or (in Testing) 7 days passed. Tap Sign in again. |
+| Web app: Error 400 redirect_uri_mismatch (on Google's screen) | The address the app was opened at isn't in the web client's redirect URIs (step 4 of the web client), letter for letter, with the slash at the end. |
+| Web app: Google sign-in didn't work. Try again | The page came back without the answer it asked for (an old tab, or another site's link). Tap Sign in with Google again. |
 | Google Play services is missing or out of date | The phone has no Play Store (some Huawei phones, for example). Use Download a backup. |
 
 ## For developers
@@ -188,5 +223,6 @@ and **Download a backup** still works.
   It uses Google Identity Services' `AuthorizationClient` for the `drive.appdata` scope and gives the page a
   short-lived access token; silently once allowed.
 - Page: the Drive calls are `MTCloud.appdata` in `src/cloud.js` (unit tests in `test/unit/cloud.test.js`); the card,
-  automatic backups and restore are `src/app/gdrive-ui.js`; the e2e test (`test/e2e/drive-backup.spec.js`) fakes the
-  plugin and Drive's API.
+  automatic backups and restore are `src/app/gdrive-ui.js`; the e2e tests (`test/e2e/drive-backup.spec.js`, and
+  `test/e2e/web-app.spec.js` for the web app) fake the plugin, Google's sign-in page and Drive's API.
+- Web: the sign-in is `google` in `src/hosts/phone-host.js` (the same calls as the plugin, plus `cameBack()`).

@@ -7,9 +7,12 @@ The adapter that does this is `src/hosts/phone-host.js`; `scripts/build.mjs` bui
 Because the plan lives only on the phone, download a backup now and then (More, then Backup).
 If the app is removed, its plan goes with it. Android's own automatic backup is switched off for the app.
 
-In the Android app, **Google Drive backup** (Settings) keeps a copy in the user's own Google Drive, like WhatsApp's chat
-backup, and a new phone can restore it from the welcome screen. It needs a one-time setup in Google Cloud (an Android
-sign-in client for the app's package name and signing key): see **[Google Drive backup](google-drive-backup.md)**.
+**Google Drive backup** (Settings) keeps a copy in the user's own Google Drive, like WhatsApp's chat backup, and a new
+phone can restore it from the welcome screen. The Android app and the iPhone web app use the same backup, so a plan
+moves between them. It needs a one-time setup in Google Cloud: see **[Google Drive backup](google-drive-backup.md)**.
+
+Without Google Drive backup, Overview reminds you when your last saved backup is more than a week old. On an iPhone,
+**Save a backup** opens the share sheet: **Save to Files**, then **iCloud Drive**, puts it in iCloud.
 
 ## Android: the APK
 
@@ -53,32 +56,48 @@ Or open `mobile/android` in Android Studio and press Run. The version comes from
 
 ## iPhone: the web app (no App Store, no Apple developer account)
 
-`dist/pwa` is a plain static site. Put it on any static host with HTTPS, open it in Safari on the iPhone, tap
-Share, then **Add to Home Screen**. It opens full screen like an app, works offline (`sw.js` keeps the page) and
-keeps the plan in the phone's storage. The host only serves the app's code: it never sees the plan.
+**Address:** <https://navidyazdi.github.io/MoneyTimeline/>
 
-### Cloudflare Pages (free)
+On an iPhone or iPad: open that address in **Safari**, tap **Share** (the square with the arrow), then **Add to Home
+Screen**. It gets its own icon, opens full screen like an app, works without a connection (`sw.js` keeps the page) and
+keeps the plan in the phone's storage. The host only serves the app's code: it never sees the plan. On Android, Chrome
+offers **Install** for the same address (the APK above is the full app, with Google Drive backup that works silently).
 
-1. Make a free Cloudflare account and go to Workers & Pages, Create, Pages.
-2. Either connect the GitHub repository (Cloudflare asks for access to it; a private repository is fine) with:
-   - Build command: `node scripts/build.mjs`
-   - Build output directory: `dist/pwa`
-   - Environment variable `NODE_VERSION` = `24`
+The page itself says how: in Safari a banner at the bottom shows the two taps, and Settings keeps them under
+**Install as an app**. Add it to the Home Screen **before you start**: the app on the Home Screen keeps its own storage,
+apart from Safari's. A plan started in Safari moves over with Download a backup and Restore.
 
-   Every push to `main` then updates the site by itself.
-3. Or upload it by hand (Direct Upload): build on your computer and drag the `dist/pwa` folder in, or
-   `npx wrangler pages deploy dist/pwa --project-name money-timeline`.
+### Hosting it: GitHub Pages (free, set up once)
 
-`dist/pwa/_headers` tells Cloudflare (and Netlify) to always check for a new version of the page and the service worker.
+Every push to `main` builds `dist/pwa` and puts it on GitHub Pages (the `pages` job in
+`.github/workflows/release.yml`). It needs one setting:
+
+1. On GitHub, the repository's **Settings**, **Pages**.
+2. **Build and deployment**, **Source**: choose **GitHub Actions**.
+3. Push to `main` (or re-run the latest workflow). The `pages` job prints the address.
+
+Until that setting is made, the job skips itself and says so in the run's summary.
+
+For Google Drive backup on the web, also set the repository **variable** `GOOGLE_WEB_CLIENT_ID` (Settings, Secrets and
+variables, Actions, **Variables**): see [Google Drive backup](google-drive-backup.md#the-web-client-iphone-web-app).
+Without it the web app works, with file backups only.
+
+### Another host
+
+`dist/pwa` is a plain static site and works on any HTTPS host, also under a sub-path. On Cloudflare Pages: connect
+the repository with build command `node scripts/build.mjs`, output directory `dist/pwa`, and environment variables
+`NODE_VERSION` = `24` and (for Google Drive) `GOOGLE_WEB_CLIENT_ID`. `dist/pwa/_headers` tells Cloudflare and Netlify
+to always check for a new version of the page and the service worker.
+
 After an update, close the app on the iPhone and open it again to get the new version.
 
 Good to know on iPhone: Safari can clear a web site's storage when it isn't used for weeks, but not the storage of
-a web app added to the Home Screen. Still: download a backup now and then.
+a web app added to the Home Screen. Still: keep a backup (Google Drive, or iCloud Drive through Files).
 
 ## Privacy, and publishing on Google Play
 
-The privacy policy is `src/pwa/privacy.html`; the build copies it to `dist/pwa/privacy.html`, so once the web app is on
-Cloudflare Pages its address is `https://<your-site>.pages.dev/privacy.html`. Use that address for the Play listing.
+The privacy policy is `src/pwa/privacy.html`; the build copies it to `dist/pwa/privacy.html`, so its address is
+<https://navidyazdi.github.io/MoneyTimeline/privacy.html>. Use that address for the Play listing.
 About in the app has the same points in short (the Privacy card) and the "not financial advice" line.
 
 What the app does, for the Play Console's forms:

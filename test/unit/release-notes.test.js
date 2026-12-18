@@ -44,3 +44,13 @@ test('the app keeps at most 5 versions, and CHANGELOG.md has each of them, word 
   assert.ok(heads.length > list.length, 'the older versions are kept in CHANGELOG.md');
   for (const [v, d, t] of list) assert.ok(md.includes(`## ${v} (${dayFirst(d)})\n\n${t}\n`), v + ' is in CHANGELOG.md with the same date and text');
 });
+
+// 2026-12-18: the notes still said "Edit plan → Backup" after the page was renamed Income & costs (0.30)
+test('release notes: the page they send you to is one the app has', async () => {
+  const { releaseNotes } = await import('../../scripts/release-notes.mjs');
+  const appHtml = fs.readFileSync(path.join(root, 'src/app.html'), 'utf8');
+  const fake = "x\n  const CHANGELOG = [\n    ['1.2.3', '2026-03-09', 'Fixed the thing.'],\n  ];\n";
+  const page = (releaseNotes(fake, '1.2.3').match(/go to (.+?) → Backup/) || [])[1];
+  assert.ok(page, 'the notes say where Backup is');
+  assert.ok(appHtml.includes('<span class="tab-l">' + page.replace(/&/g, '&amp;') + '</span>'), `"${page}" is not the name of a page in the app`);
+});

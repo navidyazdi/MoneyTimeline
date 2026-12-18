@@ -33,7 +33,7 @@ export function releaseNotes(html, version, repo) {
     '- `money-timeline.html`: the app as one file, with an empty plan. Open it in Edge or Chrome, then click the save icon at the top and pick the same file, so every change is saved into it.',
     '- `money-timeline-demo.html`: the same app with a made-up demo family, to look around.',
     '',
-    'To keep your own plan: open the new file, go to Edit plan → Backup → Restore from backup and choose your current page file (or a backup .json).' +
+    'To keep your own plan: open the new file, go to Income & costs → Backup → Restore from backup and choose your current page file (or a backup .json).' +
       (link ? `\n\nThe newest version is always at ${link}` : ''),
   ].join('\n');
 }

@@ -170,8 +170,9 @@ there and back works in an iPhone Home Screen app, where pop-up windows don't. T
 4. **Authorized redirect URIs:** `https://navidyazdi.github.io/MoneyTimeline/` (with the slash at the end). Add
    `https://navidyazdi.github.io/moneytimeline/` too, for someone who typed the address in small letters.
 5. **Create**, and copy the **Client ID** (`….apps.googleusercontent.com`). There is no secret to keep.
-6. On GitHub: the repository's **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository
-   variable**: name `GOOGLE_WEB_CLIENT_ID`, value the client ID. (A variable, not a secret: it ends up in the page.)
+6. Put the client ID in `.github/workflows/release.yml` (the `pages` job, `GOOGLE_WEB_CLIENT_ID`), or set a repository
+   variable with that name (Settings, Secrets and variables, Actions, Variables), which takes its place. It is not a
+   secret: it ends up in the page. Money Timeline's own client ID is in the workflow already.
 7. Push to `main` or re-run the latest workflow: the `pages` job builds the web app with it. `scripts/build.mjs`
    reads `GOOGLE_WEB_CLIENT_ID` and refuses anything that isn't a Google client ID.
 

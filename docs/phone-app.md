@@ -78,9 +78,9 @@ Every push to `main` builds `dist/pwa` and puts it on GitHub Pages (the `pages` 
 
 Until that setting is made, the job skips itself and says so in the run's summary.
 
-For Google Drive backup on the web, also set the repository **variable** `GOOGLE_WEB_CLIENT_ID` (Settings, Secrets and
-variables, Actions, **Variables**): see [Google Drive backup](google-drive-backup.md#the-web-client-iphone-web-app).
-Without it the web app works, with file backups only.
+Google Drive backup on the web uses the web client ID in the `pages` job (`GOOGLE_WEB_CLIENT_ID`; a repository variable
+with that name overrides it): see [Google Drive backup](google-drive-backup.md#the-web-client-iphone-web-app). Without
+one the web app works, with file backups only.
 
 ### Another host
 

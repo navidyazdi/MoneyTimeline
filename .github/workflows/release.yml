@@ -169,7 +169,8 @@ jobs:
       - name: Build the web app
         if: steps.on.outputs.on == '1'
         env:
-          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          # Money Timeline's own web client (public by design: it is in the page); a repository variable overrides it
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID || '555165993053-vvh0vb278crc05qrh886sajql0do8vpn.apps.googleusercontent.com' }}
         run: node scripts/build.mjs
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: steps.on.outputs.on == '1'
